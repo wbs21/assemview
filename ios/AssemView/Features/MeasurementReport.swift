@@ -49,6 +49,8 @@ enum MeasurementReport {
         company: String = "",
         logo: UIImage? = nil,
         headerTemplate: ReportHeaderTemplate = .classic,
+        headerFont: ReportHeaderFont = .system,
+        headerTitleSize: Double = 22,
         sectionFeatures: [SectionFeature] = [],
         sectionTolerance: Double = 0
     ) -> Data? {
@@ -74,6 +76,8 @@ enum MeasurementReport {
                 company: company,
                 logo: logo,
                 template: headerTemplate,
+                font: headerFont,
+                titleSize: headerTitleSize,
                 y: y
             )
             if let modelInfo {
@@ -94,6 +98,8 @@ enum MeasurementReport {
                         title: title,
                         logo: logo,
                         template: headerTemplate,
+                        font: headerFont,
+                        titleSize: headerTitleSize,
                         y: y
                     )
                     y = drawMeasurementHeader(y: y)
@@ -124,6 +130,8 @@ enum MeasurementReport {
                         title: title,
                         logo: logo,
                         template: headerTemplate,
+                        font: headerFont,
+                        titleSize: headerTitleSize,
                         y: featureY
                     )
                     featureY = drawSectionFeatureHeader(
@@ -159,6 +167,8 @@ enum MeasurementReport {
                         title: title,
                         logo: logo,
                         template: headerTemplate,
+                        font: headerFont,
+                        titleSize: headerTitleSize,
                         y: bomY
                     )
                     bomY = drawBOMHeader(bom: bom, documentName: documentName, y: bomY)
@@ -186,7 +196,9 @@ enum MeasurementReport {
                     documentName: documentName,
                     title: title,
                     logo: logo,
-                    template: headerTemplate
+                    template: headerTemplate,
+                    font: headerFont,
+                    titleSize: headerTitleSize
                 )
             }
 
@@ -205,10 +217,14 @@ enum MeasurementReport {
         company: String,
         logo: UIImage?,
         template: ReportHeaderTemplate,
+        font: ReportHeaderFont,
+        titleSize: Double,
         y: CGFloat
     ) -> CGFloat {
         let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
         let fullWidth = pageRect.width - margin * 2
+        let titleSize = min(30, max(16, CGFloat(titleSize)))
+        let titleFont = headerUIFont(font, size: titleSize, weight: .bold)
         var cursor = y
 
         switch template {
@@ -224,11 +240,11 @@ enum MeasurementReport {
             }
             drawText(
                 displayTitle,
-                in: CGRect(x: margin, y: y, width: textWidth, height: 30),
-                font: .systemFont(ofSize: 22, weight: .bold),
+                in: CGRect(x: margin, y: y, width: textWidth, height: titleSize + 8),
+                font: titleFont,
                 color: titleColor
             )
-            cursor = y + 36
+            cursor = y + titleSize + 14
             if !company.isEmpty {
                 drawText(
                     company,
@@ -255,12 +271,12 @@ enum MeasurementReport {
             }
             drawText(
                 displayTitle,
-                in: CGRect(x: margin, y: cursor, width: fullWidth, height: 30),
-                font: .systemFont(ofSize: 22, weight: .bold),
+                in: CGRect(x: margin, y: cursor, width: fullWidth, height: titleSize + 8),
+                font: titleFont,
                 color: titleColor,
                 alignment: .center
             )
-            cursor += 34
+            cursor += titleSize + 12
             if !company.isEmpty {
                 drawText(
                     company,
@@ -279,13 +295,14 @@ enum MeasurementReport {
                 drawLogo(logo, in: CGRect(x: margin, y: y, width: logoSize, height: logoSize))
                 textX = margin + logoSize + 10
             }
+            let minimalSize = max(14, titleSize * 0.82)
             drawText(
                 displayTitle,
-                in: CGRect(x: textX, y: y + 2, width: pageRect.maxX - margin - textX, height: 26),
-                font: .systemFont(ofSize: 18, weight: .bold),
+                in: CGRect(x: textX, y: y + 2, width: pageRect.maxX - margin - textX, height: minimalSize + 8),
+                font: headerUIFont(font, size: minimalSize, weight: .bold),
                 color: titleColor
             )
-            cursor = y + 30
+            cursor = y + minimalSize + 8
             if !company.isEmpty {
                 drawText(
                     company,
@@ -333,15 +350,35 @@ enum MeasurementReport {
         image.draw(in: drawRect)
     }
 
+    private static func headerUIFont(_ style: ReportHeaderFont, size: CGFloat, weight: UIFont.Weight) -> UIFont {
+        let base = UIFont.systemFont(ofSize: size, weight: weight)
+        switch style {
+        case .system:
+            return base
+        case .rounded:
+            guard let descriptor = base.fontDescriptor.withDesign(.rounded) else { return base }
+            return UIFont(descriptor: descriptor, size: size)
+        case .serif:
+            guard let descriptor = base.fontDescriptor.withDesign(.serif) else { return base }
+            return UIFont(descriptor: descriptor, size: size)
+        case .monospaced:
+            return UIFont.monospacedSystemFont(ofSize: size, weight: weight)
+        }
+    }
+
     private static func drawContinuationHeader(
         documentName: String?,
         title: String,
         logo: UIImage?,
         template: ReportHeaderTemplate,
+        font: ReportHeaderFont,
+        titleSize: Double,
         y: CGFloat
     ) -> CGFloat {
         let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
         let fullWidth = pageRect.width - margin * 2
+        let continuationSize = max(10, min(18, CGFloat(titleSize) * 0.6))
+        let titleFont = headerUIFont(font, size: continuationSize, weight: .bold)
         var cursor = y
 
         switch template {
@@ -355,8 +392,8 @@ enum MeasurementReport {
             }
             drawText(
                 displayTitle,
-                in: CGRect(x: margin, y: cursor, width: fullWidth, height: 18),
-                font: .systemFont(ofSize: 13, weight: .bold),
+                in: CGRect(x: margin, y: cursor, width: fullWidth, height: continuationSize + 5),
+                font: titleFont,
                 color: titleColor,
                 alignment: .center
             )
@@ -378,8 +415,8 @@ enum MeasurementReport {
             }
             drawText(
                 displayTitle,
-                in: CGRect(x: textX, y: y + 1, width: pageRect.maxX - margin - textX - 110, height: 18),
-                font: .systemFont(ofSize: 13, weight: .bold),
+                in: CGRect(x: textX, y: y + 1, width: pageRect.maxX - margin - textX - 110, height: continuationSize + 5),
+                font: titleFont,
                 color: titleColor
             )
             drawText(
@@ -399,12 +436,14 @@ enum MeasurementReport {
 
     private static func sectionFeatureColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
         [
-            ("No.", margin, 20),
-            ("Type", margin + 24, 76),
-            ("Size", margin + 104, 156),
-            ("Center", margin + 264, 150),
-            ("Dev. mm", margin + 418, 56),
-            ("Status", margin + 476, pageRect.width - margin * 2 - 476)
+            ("No.", margin, 18),
+            ("Type", margin + 20, 52),
+            ("Size", margin + 74, 126),
+            ("Nominal", margin + 202, 58),
+            ("Tol", margin + 262, 64),
+            ("Δ mm", margin + 328, 48),
+            ("Geom mm", margin + 378, 48),
+            ("Status", margin + 428, pageRect.width - margin * 2 - 428)
         ]
     }
 
@@ -422,24 +461,40 @@ enum MeasurementReport {
         )
         cursor += 25
 
-        let checked = features.filter { $0.deviation != nil }
-        let failed = checked.filter { !$0.passed }.count
-        let maxDeviation = checked.compactMap(\.deviation).max()
-        let status = failed == 0 ? L10n.text("PASS") : L10n.text("FAIL")
-        let statusColor = failed == 0 ? exactColor : approximateColor
-        let summary = L10n.format("Tolerance ±%.3f mm", tolerance)
-            + "  ·  " + L10n.format("Checked %d", checked.count)
-            + "  ·  " + L10n.format("Failed %d", failed)
-            + "  ·  " + L10n.format("Max deviation %@", maxDeviation.map { String(format: "%.3f mm", $0) } ?? "—")
+        let checked = features.filter { $0.status != .unchecked }
+        let nominalChecked = features.filter { $0.nominalDeviation != nil }
+        let nominalFailed = features.filter { $0.status == .nominalFail }.count
+        let geometricFailed = features.filter { $0.status == .geometricFail }.count
+        let statusText: String
+        let statusColor: UIColor
+        if nominalFailed > 0 {
+            statusText = L10n.text("NOM FAIL")
+            statusColor = UIColor(red: 0.78, green: 0.16, blue: 0.16, alpha: 1)
+        } else if geometricFailed > 0 {
+            statusText = L10n.text("GEOM FAIL")
+            statusColor = approximateColor
+        } else {
+            statusText = L10n.text("PASS")
+            statusColor = exactColor
+        }
+        let maxNominal = nominalChecked.compactMap(\.nominalDeviation).map(abs).max()
+        let maxGeometric = features.compactMap(\.deviation).max()
+        let maxText = maxNominal.map { String(format: "%.3f", $0) }
+            ?? maxGeometric.map { String(format: "%.3f", $0) }
+            ?? "—"
+        let summary = "\(L10n.text("Tolerance")) ±\(String(format: "%.3f", tolerance))"
+            + "  ·  \(L10n.text("Nominal")) \(nominalChecked.count) / \(nominalFailed) \(L10n.text("fail"))"
+            + "  ·  \(L10n.text("Geom")) \(geometricFailed) \(L10n.text("fail"))"
+            + "  ·  \(L10n.text("Max Δ")) \(maxText)"
         drawText(
             summary,
-            in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2 - 48, height: 14),
-            font: .systemFont(ofSize: 8.5, weight: .regular),
+            in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2 - 72, height: 14),
+            font: .systemFont(ofSize: 8, weight: .regular),
             color: secondaryColor
         )
         drawText(
-            status,
-            in: CGRect(x: pageRect.maxX - margin - 44, y: cursor - 2, width: 44, height: 16),
+            statusText,
+            in: CGRect(x: pageRect.maxX - margin - 68, y: cursor - 2, width: 68, height: 16),
             font: .systemFont(ofSize: 9, weight: .bold),
             color: statusColor,
             alignment: .right
@@ -453,7 +508,7 @@ enum MeasurementReport {
             drawText(
                 L10n.text(column.title),
                 in: CGRect(x: column.x, y: cursor + 5, width: column.width, height: 13),
-                font: .systemFont(ofSize: 8, weight: .bold),
+                font: .systemFont(ofSize: 7.5, weight: .bold),
                 color: secondaryColor
             )
         }
@@ -470,15 +525,26 @@ enum MeasurementReport {
             "\(index + 1)",
             feature.kind,
             feature.sizeText,
-            feature.centerText,
+            feature.nominalText,
+            feature.toleranceText,
+            feature.nominalDeviationText,
             feature.deviationText,
             feature.statusText
         ]
+        let statusColor: UIColor
+        switch feature.status {
+        case .pass: statusColor = exactColor
+        case .geometricFail: statusColor = approximateColor
+        case .nominalFail: statusColor = UIColor(red: 0.78, green: 0.16, blue: 0.16, alpha: 1)
+        case .unchecked: statusColor = secondaryColor
+        }
         for (columnIndex, column) in columns.enumerated() {
             let color: UIColor
-            if columnIndex == 5 {
-                color = feature.deviation == nil ? secondaryColor : (feature.passed ? exactColor : approximateColor)
-            } else if columnIndex == 0 {
+            if columnIndex == 7 {
+                color = statusColor
+            } else if columnIndex == 5 && feature.status == .nominalFail {
+                color = statusColor
+            } else if columnIndex == 0 || columnIndex == 3 || columnIndex == 4 {
                 color = secondaryColor
             } else {
                 color = titleColor
@@ -486,7 +552,7 @@ enum MeasurementReport {
             drawText(
                 values[columnIndex],
                 in: CGRect(x: column.x, y: y + 4, width: column.width, height: 13),
-                font: .systemFont(ofSize: columnIndex == 2 ? 8.5 : 8, weight: columnIndex == 5 ? .semibold : .regular),
+                font: .systemFont(ofSize: columnIndex == 2 ? 8 : 7.5, weight: columnIndex == 7 ? .semibold : .regular),
                 color: color
             )
         }
@@ -706,7 +772,9 @@ enum MeasurementReport {
         documentName: String?,
         title: String,
         logo: UIImage?,
-        template: ReportHeaderTemplate
+        template: ReportHeaderTemplate,
+        font: ReportHeaderFont,
+        titleSize: Double
     ) {
         var y = margin
         y = drawContinuationHeader(
@@ -714,6 +782,8 @@ enum MeasurementReport {
             title: title,
             logo: logo,
             template: template,
+            font: font,
+            titleSize: titleSize,
             y: y
         )
         drawText(

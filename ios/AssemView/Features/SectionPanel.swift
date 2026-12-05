@@ -3,6 +3,7 @@ import SwiftUI
 struct SectionPanel: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var editingFeature: SectionFeature?
 
     var body: some View {
         NavigationStack {
@@ -124,36 +125,55 @@ struct SectionPanel: View {
                                 .foregroundStyle(.secondary)
                         }
                         HStack {
+                            Text("Max Nominal Deviation")
+                            Spacer()
+                            Text(analysis.maxNominalDeviation.map { String(format: "%.3f mm", $0) } ?? "—")
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack {
                             Text(L10n.format("Checked %d", analysis.checkedCount))
                             Spacer()
-                            Text(analysis.passed ? "PASS" : "FAIL")
+                            Text(analysis.worstStatusTitle)
                                 .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(analysis.passed ? Color.green : Color.orange)
+                                .foregroundStyle(statusColor(analysis.worstStatus))
                         }
                         ForEach(analysis.features) { feature in
-                            HStack(alignment: .top, spacing: 8) {
-                                Text("\(feature.loopIndex + 1)")
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .foregroundStyle(.tertiary)
-                                    .frame(width: 16, alignment: .trailing)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(feature.kind) · \(feature.sizeText)")
-                                        .font(.system(size: 12, weight: .medium))
-                                    Text("Center \(feature.centerText)")
-                                        .font(.system(size: 9, weight: .regular))
-                                        .foregroundStyle(.secondary)
-                                        .monospacedDigit()
-                                }
-                                Spacer(minLength: 4)
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text(feature.deviationText == "—" ? "—" : "\(feature.deviationText) mm")
-                                        .font(.system(size: 10, weight: .medium))
-                                        .monospacedDigit()
-                                    Text(feature.statusText)
-                                        .font(.system(size: 8, weight: .bold))
-                                        .foregroundStyle(feature.deviation == nil ? Color.secondary : (feature.passed ? Color.green : Color.orange))
+                            Button {
+                                editingFeature = feature
+                            } label: {
+                                HStack(alignment: .top, spacing: 8) {
+                                    Text("\(feature.loopIndex + 1)")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(.tertiary)
+                                        .frame(width: 16, alignment: .trailing)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(feature.kind) · \(feature.sizeText)")
+                                            .font(.system(size: 12, weight: .medium))
+                                        Text("Center \(feature.centerText)")
+                                            .font(.system(size: 9, weight: .regular))
+                                            .foregroundStyle(.secondary)
+                                            .monospacedDigit()
+                                        Text("Nominal \(feature.nominalText)  \(feature.toleranceText)  Δ \(feature.nominalDeviationText) mm")
+                                            .font(.system(size: 9, weight: .regular))
+                                            .foregroundStyle(.tertiary)
+                                            .monospacedDigit()
+                                    }
+                                    Spacer(minLength: 4)
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(feature.deviationText == "—" ? "—" : "\(feature.deviationText) mm")
+                                            .font(.system(size: 10, weight: .medium))
+                                            .monospacedDigit()
+                                        Text(feature.statusText)
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(statusColor(feature.status))
+                                    }
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 9, weight: .bold))
+                                        .foregroundStyle(.tertiary)
                                 }
                             }
+                            .buttonStyle(.plain)
                         }
                         if let csv = model.exportSectionFeaturesCSV() {
                             ShareLink(item: csv) {
@@ -170,6 +190,24 @@ struct SectionPanel: View {
                     Button("Done") { dismiss() }
                 }
             }
+            .sheet(item: $editingFeature) { feature in
+                FeatureNominalPanel(model: model, feature: feature)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
         }
     }
+
+    private func statusColor(_ status: FeatureToleranceStatus) -> Color {
+        switch status {
+        case .pass: .green
+        case .geometricFail: .orange
+        case .nominalFail: .red
+        case .unchecked: .secondary
+        }
+    }
+}
+
+private extension SectionAnalysis {
+    var worstStatusTitle: String { worstStatus.title }
 }

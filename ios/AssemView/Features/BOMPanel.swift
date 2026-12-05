@@ -43,7 +43,12 @@ struct BOMPanel: View {
                         }
                         if let url = model.exportBOMOverrides() {
                             ShareLink(item: url) {
-                                Label("Export Overrides", systemImage: "square.and.arrow.up")
+                                Label("Export JSON", systemImage: "doc.text")
+                            }
+                        }
+                        if let csv = model.exportBOMOverridesCSV() {
+                            ShareLink(item: csv) {
+                                Label("Export CSV", systemImage: "tablecells")
                             }
                         }
                     } label: {
@@ -56,7 +61,7 @@ struct BOMPanel: View {
             }
             .fileImporter(
                 isPresented: $showImporter,
-                allowedContentTypes: [.json]
+                allowedContentTypes: [.json, .commaSeparatedText]
             ) { result in
                 switch result {
                 case .success(let url):
@@ -65,7 +70,12 @@ struct BOMPanel: View {
                         if accessed { url.stopAccessingSecurityScopedResource() }
                     }
                     do {
-                        let summary = try model.importBOMOverrides(from: url)
+                        let summary: (quantities: Int, materials: Int, created: Int)
+                        if url.pathExtension.lowercased() == "csv" {
+                            summary = try model.importBOMOverridesCSV(from: url)
+                        } else {
+                            summary = try model.importBOMOverrides(from: url)
+                        }
                         importMessage = L10n.format(
                             "Updated %d quantities and %d materials.",
                             summary.quantities,

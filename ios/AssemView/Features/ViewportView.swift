@@ -299,6 +299,92 @@ struct ViewportView: View {
                     model.bridge.debugEdgeMeasure()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestNominal") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+                    guard let profile = model.sectionProfile else { return }
+                    let before = model.analyzeSection(profile)
+                    guard let feature = before.features.first(where: { $0.measuredValue != nil }) else { return }
+                    let measured = feature.measuredValue ?? 0
+                    model.setFeatureNominal(
+                        featureID: feature.id,
+                        nominal: measured + 0.02,
+                        upperTolerance: 0.01,
+                        lowerTolerance: 0.01
+                    )
+                    let after = model.analyzeSection(profile)
+                    NSLog(
+                        "[AssemView] nominal feature=%@ measured=%.4f nominal=%.4f status=%@ failed=%d",
+                        feature.kind,
+                        measured,
+                        measured + 0.02,
+                        after.features.first(where: { $0.id == feature.id })?.statusText ?? "nil",
+                        after.failedCount
+                    )
+                    NSLog("[AssemView] nominal CSV: %@", model.exportSectionFeaturesCSV()?.path ?? "nil")
+                    if let data = model.makeReportPreviewPDF() {
+                        let url = FileManager.default.temporaryDirectory
+                            .appendingPathComponent("assemview-nominal-preview.pdf")
+                        try? data.write(to: url)
+                        NSLog("[AssemView] nominal preview: %@", url.path)
+                    }
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestHeaderFont") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.reportHeaderFont = .serif
+                    model.reportHeaderTitleSize = 27
+                    model.reportTitle = "Serif Header Report"
+                    model.reportCompany = "Font QA"
+                    NSLog(
+                        "[AssemView] header font=%@ size=%.0f",
+                        model.reportHeaderFont.rawValue,
+                        model.reportHeaderTitleSize
+                    )
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestTemplateRoundTrip") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.reportTitle = "Template Export"
+                    model.reportCompany = "Template QA"
+                    model.reportHeaderFont = .rounded
+                    model.reportHeaderTitleSize = 24
+                    model.saveCurrentReportTemplate(named: "Round Trip")
+                    let url = model.exportReportTemplates()
+                    if let template = model.reportTemplates.first(where: { $0.name == "Round Trip" }) {
+                        model.renameReportTemplate(id: template.id, name: "Renamed Template")
+                    }
+                    var imported = 0
+                    if let url {
+                        imported = (try? model.importReportTemplates(from: url)) ?? 0
+                    }
+                    NSLog(
+                        "[AssemView] templates export=%@ imported=%d count=%d names=%@",
+                        url?.lastPathComponent ?? "nil",
+                        imported,
+                        model.reportTemplates.count,
+                        model.reportTemplates.map(\.name).joined(separator: "|")
+                    )
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestBOMCSV") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    if let part = model.firstPart() {
+                        model.setBOMQuantity(nodeID: part.id, quantity: 4)
+                        if let material = model.materialEntries.first(where: { $0.name == "Copper" }) {
+                            model.setMaterialOverride(nodeID: part.id, materialID: material.id)
+                        }
+                    }
+                    guard let url = model.exportBOMOverridesCSV() else { return }
+                    let summary = try? model.importBOMOverridesCSV(from: url)
+                    NSLog(
+                        "[AssemView] bom csv=%@ import q=%d m=%d c=%d",
+                        url.lastPathComponent,
+                        summary?.quantities ?? -1,
+                        summary?.materials ?? -1,
+                        summary?.created ?? -1
+                    )
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestLongReport") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
                     let records = (1...36).map { index in
@@ -795,6 +881,15 @@ struct ViewportView: View {
         )
     }
 
+    private func toleranceColor(_ status: FeatureToleranceStatus) -> Color {
+        switch status {
+        case .pass: .green
+        case .geometricFail: .orange
+        case .nominalFail: .red
+        case .unchecked: .secondary
+        }
+    }
+
     private func sectionProfileCard(_ profile: SectionProfile) -> some View {
         let analysis = model.analyzeSection(profile)
         return HStack(spacing: 12) {
@@ -817,15 +912,12 @@ struct ViewportView: View {
 
             Spacer(minLength: 8)
 
-            Text(analysis.passed ? "TOL PASS" : "TOL FAIL")
+            Text(analysis.worstStatus.title)
                 .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(analysis.passed ? Color.green : Color.orange)
+                .foregroundStyle(toleranceColor(analysis.worstStatus))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(
-                    (analysis.passed ? Color.green : Color.orange).opacity(0.12),
-                    in: Capsule()
-                )
+                .background(toleranceColor(analysis.worstStatus).opacity(0.12), in: Capsule())
 
             Button {
                 model.sectionProfile = nil

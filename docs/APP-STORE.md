@@ -56,7 +56,7 @@ AssemView 是一款面向 iPhone 和 iPad 的免费开源 STEP 查看器。
 - 精确测量 B-Rep 距离、角度、边长、面积、半径和直径。
 - 顶点吸附、边预览，测量结果可保留为视口标注和历史记录。
 - 剖切轮廓导出 SVG/DXF，包含图层、总尺寸和半径/直径引线。
-- 测量历史导出 CSV，或生成包含模型信息、分组/层级 BOM 与装配汇总（材质/体积/重量）、可导入的 BOM 覆盖、逐零件材质覆盖、剖面特征尺寸与公差校验、可复用报告模板（标题/公司/Logo/页眉）、测量表格、包围盒/哈希和视口截图的 PDF 检验报告。
+- 测量历史导出 CSV，或生成包含模型信息、分组/层级 BOM 与装配汇总（材质/体积/重量）、可导入的 BOM 覆盖、逐零件材质覆盖、剖面特征尺寸的几何/名义公差校验与红绿超差标识、可复用报告模板（标题/公司/Logo/页眉布局/字体/字号，支持导入导出）、BOM CSV 覆盖与批量表格编辑、测量表格、包围盒/哈希和视口截图的 PDF 检验报告。
 - 支持英文和简体中文。
 
 所有处理均在设备本地完成，无需账号、不上传模型、不做跟踪。
@@ -103,10 +103,10 @@ networking/WebKit primitives and no custom cryptography.
    - vertex and edge snapping;
    - section by axis/face/curved face/three points;
    - SVG/DXF/CSV/PDF share sheets;
-   - section feature dimensions and tolerance pass/fail;
-   - BOM quantity/material export, edit and import;
-   - save, apply, preview and reset report templates;
-   - page headers on multi-page PDF reports;
+   - section feature dimensions, nominal/GD&T tolerance and pass/fail colors;
+   - BOM quantity/material export/import as JSON and CSV, plus the BOM Table batch editor;
+   - save, rename, export, import, apply, preview and reset report templates;
+   - header layout/font/title-size variants and page headers on multi-page PDF reports;
    - English and Simplified Chinese;
    - dark/light system appearance and rotation.
 4. Verify the privacy manifest is present in the archive.

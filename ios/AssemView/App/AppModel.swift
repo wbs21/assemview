@@ -45,6 +45,24 @@ enum ReportHeaderTemplate: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+enum ReportHeaderFont: String, CaseIterable, Identifiable, Codable {
+    case system
+    case serif
+    case rounded
+    case monospaced
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .system: L10n.text("System")
+        case .serif: L10n.text("Serif")
+        case .rounded: L10n.text("Rounded")
+        case .monospaced: L10n.text("Monospaced")
+        }
+    }
+}
+
 enum MeasurementMode: String, CaseIterable, Identifiable {
     case smart
     case distance
@@ -312,6 +330,40 @@ struct ReportTemplate: Codable, Identifiable, Equatable {
     var hierarchicalBOM: Bool
     var defaultDensity: Double
     var sectionTolerance: Double
+    var headerFont: ReportHeaderFont?
+    var headerTitleSize: Double?
+    var updatedAt: Date?
+
+    var effectiveHeaderFont: ReportHeaderFont { headerFont ?? .system }
+    var effectiveHeaderTitleSize: Double { headerTitleSize ?? 22 }
+}
+
+struct ReportTemplateDocument: Codable, Equatable {
+    var version: Int
+    var exportedAt: Date
+    var templates: [ReportTemplate]
+}
+
+struct FeatureNominal: Codable, Equatable {
+    var nominal: Double
+    var upperTolerance: Double
+    var lowerTolerance: Double
+}
+
+enum FeatureToleranceStatus: Equatable {
+    case pass
+    case geometricFail
+    case nominalFail
+    case unchecked
+
+    var title: String {
+        switch self {
+        case .pass: L10n.text("PASS")
+        case .geometricFail: L10n.text("GEOM FAIL")
+        case .nominalFail: L10n.text("NOM FAIL")
+        case .unchecked: "—"
+        }
+    }
 }
 
 struct BOMOverrideRow: Codable, Identifiable, Equatable {
@@ -334,6 +386,14 @@ struct BOMOverrideDocument: Codable, Equatable {
     var rows: [BOMOverrideRow]
 }
 
+enum ReportTemplateImportError: LocalizedError {
+    case invalidDocument
+
+    var errorDescription: String? {
+        L10n.text("The selected file is not a valid report template file.")
+    }
+}
+
 enum BOMOverrideImportError: LocalizedError {
     case hashMismatch(String)
     case invalidDocument
@@ -353,9 +413,14 @@ struct SectionFeature: Identifiable, Equatable {
     let loopIndex: Int
     let kind: String
     let sizeText: String
+    let measuredValue: Double?
     let center: [Double]?
     let deviation: Double?
-    let passed: Bool
+    let nominal: FeatureNominal?
+    let nominalDeviation: Double?
+    let status: FeatureToleranceStatus
+
+    var passed: Bool { status == .pass || status == .unchecked }
 
     var centerText: String {
         guard let center, center.count == 2 else { return "—" }
@@ -371,20 +436,43 @@ struct SectionFeature: Identifiable, Equatable {
         return String(format: "%.3f", deviation)
     }
 
-    var statusText: String {
-        guard deviation != nil else { return "—" }
-        return passed ? L10n.text("PASS") : L10n.text("FAIL")
+    var nominalText: String {
+        guard let nominal else { return "—" }
+        return String(format: "%.3f", nominal.nominal)
     }
+
+    var toleranceText: String {
+        guard let nominal else { return "—" }
+        return String(format: "+%.3f/-%.3f", nominal.upperTolerance, nominal.lowerTolerance)
+    }
+
+    var nominalDeviationText: String {
+        guard let nominalDeviation else { return "—" }
+        return String(format: "%+.3f", nominalDeviation)
+    }
+
+    var statusText: String { status.title }
 }
 
 struct SectionAnalysis: Equatable {
     let tolerance: Double
     let features: [SectionFeature]
     let maxDeviation: Double?
+    let maxNominalDeviation: Double?
     let checkedCount: Int
     let failedCount: Int
+    let geometricFailedCount: Int
+    let nominalCheckedCount: Int
+    let nominalFailedCount: Int
 
     var passed: Bool { failedCount == 0 }
+
+    var worstStatus: FeatureToleranceStatus {
+        if nominalFailedCount > 0 { return .nominalFail }
+        if geometricFailedCount > 0 { return .geometricFail }
+        if checkedCount > 0 || nominalCheckedCount > 0 { return .pass }
+        return .unchecked
+    }
 }
 
 struct PresetEntityRef: Codable, Equatable {
@@ -525,6 +613,10 @@ final class AppModel {
            let decoded = try? JSONDecoder().decode([ReportTemplate].self, from: data) {
             reportTemplates = decoded
         }
+        if let data = UserDefaults.standard.data(forKey: "featureNominals"),
+           let decoded = try? JSONDecoder().decode([String: FeatureNominal].self, from: data) {
+            featureNominals = decoded
+        }
     }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
@@ -568,6 +660,15 @@ final class AppModel {
     var sectionTolerance: Double = UserDefaults.standard.object(forKey: "sectionTolerance") as? Double ?? 0.5 {
         didSet { UserDefaults.standard.set(sectionTolerance, forKey: "sectionTolerance") }
     }
+    var reportHeaderFont: ReportHeaderFont = ReportHeaderFont(
+        rawValue: UserDefaults.standard.string(forKey: "reportHeaderFont") ?? ""
+    ) ?? .system {
+        didSet { UserDefaults.standard.set(reportHeaderFont.rawValue, forKey: "reportHeaderFont") }
+    }
+    var reportHeaderTitleSize: Double = UserDefaults.standard.object(forKey: "reportHeaderTitleSize") as? Double ?? 22 {
+        didSet { UserDefaults.standard.set(reportHeaderTitleSize, forKey: "reportHeaderTitleSize") }
+    }
+    var featureNominals: [String: FeatureNominal] = [:]
     var lastFileHash: String?
     var isDemo = true
     var lastFileName: String?
@@ -1244,6 +1345,8 @@ final class AppModel {
             company: reportCompany,
             logo: reportLogoImage,
             headerTemplate: reportHeaderTemplate,
+            headerFont: reportHeaderFont,
+            headerTitleSize: reportHeaderTitleSize,
             sectionFeatures: analysis?.features ?? [],
             sectionTolerance: sectionTolerance
         ) else {
@@ -1363,6 +1466,34 @@ final class AppModel {
         }
     }
 
+    private func featureNominalKey(featureID: Int) -> String {
+        "\(lastFileHash ?? "demo"):\(featureID)"
+    }
+
+    func featureNominal(featureID: Int) -> FeatureNominal? {
+        featureNominals[featureNominalKey(featureID: featureID)]
+    }
+
+    func setFeatureNominal(featureID: Int, nominal: Double, upperTolerance: Double, lowerTolerance: Double) {
+        featureNominals[featureNominalKey(featureID: featureID)] = FeatureNominal(
+            nominal: max(0, nominal),
+            upperTolerance: max(0, upperTolerance),
+            lowerTolerance: max(0, lowerTolerance)
+        )
+        saveFeatureNominals()
+    }
+
+    func clearFeatureNominal(featureID: Int) {
+        featureNominals.removeValue(forKey: featureNominalKey(featureID: featureID))
+        saveFeatureNominals()
+    }
+
+    private func saveFeatureNominals() {
+        if let data = try? JSONEncoder().encode(featureNominals) {
+            UserDefaults.standard.set(data, forKey: "featureNominals")
+        }
+    }
+
     func allPartNodes() -> [AssemblyNode] {
         var result: [AssemblyNode] = []
         func walk(_ node: AssemblyNode) {
@@ -1412,7 +1543,7 @@ final class AppModel {
         }
     }
 
-    private func bomPath(for target: AssemblyNode) -> String {
+    func bomPath(for target: AssemblyNode) -> String {
         func find(_ node: AssemblyNode, path: [String]) -> [String]? {
             let nextPath = path + [node.name]
             if node.id == target.id { return nextPath }
@@ -1492,48 +1623,243 @@ final class AppModel {
         var createdMaterials = 0
 
         for row in document.rows {
-            guard let node = findNode(id: row.nodeID) else { continue }
-            let key = overrideKey(nodeID: node.id)
-            if row.quantity != 1 {
-                bomQuantityOverrides[key] = min(999, max(0, row.quantity))
-                quantityUpdates += 1
-            } else {
-                bomQuantityOverrides.removeValue(forKey: key)
-            }
-
-            guard let name = row.materialName?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !name.isEmpty,
-                  name != "—",
-                  name != L10n.text("Manual"),
-                  name != L10n.text("Mixed") else { continue }
-
-            if row.materialID == nil,
-               let native = node.material,
-               !native.isEmpty,
-               native == name {
-                continue
-            }
-
-            if let materialID = row.materialID,
-               materialEntries.contains(where: { $0.id == materialID }) {
-                materialOverrides[key] = materialID
-                materialUpdates += 1
-            } else if let entry = materialEntries.first(where: { $0.name == name }) {
-                materialOverrides[key] = entry.id
-                materialUpdates += 1
-            } else {
-                let entry = MaterialEntry(
-                    id: UUID().uuidString,
-                    name: name,
-                    density: max(row.density ?? 1.0, 0.0)
-                )
-                materialEntries.append(entry)
-                materialOverrides[key] = entry.id
-                materialUpdates += 1
-                createdMaterials += 1
-            }
+            let result = applyBOMOverride(
+                nodeID: row.nodeID,
+                quantity: row.quantity,
+                materialID: row.materialID,
+                materialName: row.materialName,
+                density: row.density
+            )
+            if result.quantityUpdated { quantityUpdates += 1 }
+            if result.materialUpdated { materialUpdates += 1 }
+            if result.created { createdMaterials += 1 }
         }
 
+        saveBOMOverrides()
+        return (quantityUpdates, materialUpdates, createdMaterials)
+    }
+
+    private func applyBOMOverride(
+        nodeID: String,
+        quantity: Int,
+        materialID: String?,
+        materialName: String?,
+        density: Double?
+    ) -> (quantityUpdated: Bool, materialUpdated: Bool, created: Bool) {
+        guard let node = findNode(id: nodeID) else {
+            return (false, false, false)
+        }
+        let key = overrideKey(nodeID: node.id)
+        var quantityUpdated = false
+        if quantity != 1 {
+            bomQuantityOverrides[key] = min(999, max(0, quantity))
+            quantityUpdated = true
+        } else {
+            bomQuantityOverrides.removeValue(forKey: key)
+        }
+
+        guard let name = materialName?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty,
+              name != "—",
+              name != L10n.text("Manual"),
+              name != L10n.text("Mixed") else {
+            return (quantityUpdated, false, false)
+        }
+
+        if materialID == nil,
+           let native = node.material,
+           !native.isEmpty,
+           native == name {
+            return (quantityUpdated, false, false)
+        }
+
+        if let materialID,
+           materialEntries.contains(where: { $0.id == materialID }) {
+            materialOverrides[key] = materialID
+            return (quantityUpdated, true, false)
+        }
+        if let entry = materialEntries.first(where: { $0.name == name }) {
+            materialOverrides[key] = entry.id
+            return (quantityUpdated, true, false)
+        }
+        let entry = MaterialEntry(
+            id: UUID().uuidString,
+            name: name,
+            density: max(density ?? 1.0, 0.0)
+        )
+        materialEntries.append(entry)
+        materialOverrides[key] = entry.id
+        return (quantityUpdated, true, true)
+    }
+
+    func exportBOMOverridesCSV() -> URL? {
+        var csv = "NodeID,Name,Path,Quantity,Material,MaterialID,Density,VolumeCM3,MassG\n"
+        for node in allPartNodes() {
+            let overrideID = materialOverrideID(for: node)
+            let material: String
+            let materialID: String
+            let density: String
+            if let overrideID,
+               let entry = materialEntries.first(where: { $0.id == overrideID }) {
+                material = entry.name
+                materialID = overrideID
+                density = String(format: "%.4f", entry.density)
+            } else if let native = node.material, !native.isEmpty {
+                material = native
+                materialID = ""
+                density = node.density.map { String(format: "%.4f", $0) } ?? ""
+            } else {
+                material = ""
+                materialID = ""
+                density = ""
+            }
+            let aggregate = bomAggregate(for: node)
+            let volume = aggregate.volumeCM3.map { String(format: "%.4f", $0) } ?? ""
+            let mass = aggregate.massGrams.map { String(format: "%.4f", $0) } ?? ""
+            csv += [
+                node.id,
+                node.name,
+                bomPath(for: node),
+                "\(bomQuantity(for: node))",
+                material,
+                materialID,
+                density,
+                volume,
+                mass
+            ].map(csvField).joined(separator: ",") + "\n"
+        }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("assemview-bom-overrides.csv")
+        do {
+            try csv.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    @discardableResult
+    func importBOMOverridesCSV(from url: URL) throws -> (quantities: Int, materials: Int, created: Int) {
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            throw BOMOverrideImportError.invalidDocument
+        }
+        let rows = parseCSV(text)
+        guard rows.count >= 2 else { throw BOMOverrideImportError.invalidDocument }
+        let header = rows[0].map {
+            $0.replacingOccurrences(of: "\u{FEFF}", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+        }
+        func column(_ names: [String]) -> Int? {
+            for name in names {
+                if let index = header.firstIndex(of: name) { return index }
+            }
+            return nil
+        }
+        guard let quantityColumn = column(["quantity", "qty"]) else {
+            throw BOMOverrideImportError.invalidDocument
+        }
+        let nodeIDColumn = column(["nodeid", "node id", "id"])
+        let nameColumn = column(["name", "part"])
+        let pathColumn = column(["path"])
+        let materialColumn = column(["material"])
+        let materialIDColumn = column(["materialid", "material id"])
+        let densityColumn = column(["density"])
+
+        var quantityUpdates = 0
+        var materialUpdates = 0
+        var createdMaterials = 0
+
+        for row in rows.dropFirst() where !row.isEmpty {
+            func value(_ index: Int?) -> String {
+                guard let index, index < row.count else { return "" }
+                return row[index].trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            var nodeID = value(nodeIDColumn)
+            if nodeID.isEmpty {
+                let name = value(nameColumn)
+                let path = value(pathColumn)
+                let parts = allPartNodes()
+                let match = parts.first { $0.name == name && bomPath(for: $0) == path }
+                    ?? parts.first { $0.name == name }
+                nodeID = match?.id ?? ""
+            }
+            let quantityText = value(quantityColumn)
+            let quantity: Int
+            if let integer = Int(quantityText) {
+                quantity = integer
+            } else if let number = Double(quantityText) {
+                quantity = Int(number.rounded())
+            } else {
+                continue
+            }
+            guard !nodeID.isEmpty else { continue }
+            let materialID = value(materialIDColumn)
+            let density = Double(value(densityColumn))
+            let result = applyBOMOverride(
+                nodeID: nodeID,
+                quantity: quantity,
+                materialID: materialID.isEmpty ? nil : materialID,
+                materialName: value(materialColumn).isEmpty ? nil : value(materialColumn),
+                density: density
+            )
+            if result.quantityUpdated { quantityUpdates += 1 }
+            if result.materialUpdated { materialUpdates += 1 }
+            if result.created { createdMaterials += 1 }
+        }
+
+        saveBOMOverrides()
+        return (quantityUpdates, materialUpdates, createdMaterials)
+    }
+
+    private func parseCSV(_ text: String) -> [[String]] {
+        var rows: [[String]] = []
+        var row: [String] = []
+        var field = ""
+        var inQuotes = false
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            if inQuotes {
+                if character == "\"" {
+                    let next = text.index(after: index)
+                    if next < text.endIndex, text[next] == "\"" {
+                        field.append("\"")
+                        index = next
+                    } else {
+                        inQuotes = false
+                    }
+                } else {
+                    field.append(character)
+                }
+            } else {
+                switch character {
+                case "\"":
+                    inQuotes = true
+                case ",":
+                    row.append(field)
+                    field = ""
+                case "\n":
+                    row.append(field)
+                    rows.append(row)
+                    row = []
+                    field = ""
+                case "\r":
+                    break
+                default:
+                    field.append(character)
+                }
+            }
+            index = text.index(after: index)
+        }
+        if !field.isEmpty || !row.isEmpty {
+            row.append(field)
+            rows.append(row)
+        }
+        return rows
+    }
+
+    private func saveBOMOverrides() {
         if let data = try? JSONEncoder().encode(bomQuantityOverrides) {
             UserDefaults.standard.set(data, forKey: "bomQuantityOverrides")
         }
@@ -1541,7 +1867,18 @@ final class AppModel {
             UserDefaults.standard.set(data, forKey: "materialOverrides")
         }
         saveMaterialEntries()
-        return (quantityUpdates, materialUpdates, createdMaterials)
+    }
+
+    func clearAllBOMQuantities() {
+        let prefix = "\(lastFileHash ?? "demo"):"
+        bomQuantityOverrides = bomQuantityOverrides.filter { !$0.key.hasPrefix(prefix) }
+        saveBOMOverrides()
+    }
+
+    func clearAllMaterialOverrides() {
+        let prefix = "\(lastFileHash ?? "demo"):"
+        materialOverrides = materialOverrides.filter { !$0.key.hasPrefix(prefix) }
+        saveBOMOverrides()
     }
 
     func saveReportTemplates() {
@@ -1565,10 +1902,27 @@ final class AppModel {
             includesSnapshot: reportIncludesSnapshot,
             hierarchicalBOM: bomHierarchical,
             defaultDensity: modelDefaultDensity,
-            sectionTolerance: sectionTolerance
+            sectionTolerance: sectionTolerance,
+            headerFont: reportHeaderFont,
+            headerTitleSize: reportHeaderTitleSize,
+            updatedAt: .now
         )
         reportTemplates.removeAll { $0.name.caseInsensitiveCompare(finalName) == .orderedSame }
         reportTemplates.append(template)
+        reportTemplates.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        saveReportTemplates()
+    }
+
+    func renameReportTemplate(id: String, name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              reportTemplates.contains(where: { $0.id == id }) else { return }
+        reportTemplates.removeAll {
+            $0.id != id && $0.name.caseInsensitiveCompare(trimmed) == .orderedSame
+        }
+        guard let targetIndex = reportTemplates.firstIndex(where: { $0.id == id }) else { return }
+        reportTemplates[targetIndex].name = trimmed
+        reportTemplates[targetIndex].updatedAt = .now
         reportTemplates.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         saveReportTemplates()
     }
@@ -1584,11 +1938,52 @@ final class AppModel {
         bomHierarchical = template.hierarchicalBOM
         modelDefaultDensity = template.defaultDensity
         sectionTolerance = template.sectionTolerance
+        reportHeaderFont = template.effectiveHeaderFont
+        reportHeaderTitleSize = template.effectiveHeaderTitleSize
     }
 
     func deleteReportTemplate(id: String) {
         reportTemplates.removeAll { $0.id == id }
         saveReportTemplates()
+    }
+
+    func exportReportTemplates() -> URL? {
+        let document = ReportTemplateDocument(
+            version: 1,
+            exportedAt: .now,
+            templates: reportTemplates
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(document) else { return nil }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("assemview-report-templates.json")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    @discardableResult
+    func importReportTemplates(from url: URL) throws -> Int {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let data = try? Data(contentsOf: url),
+              let document = try? decoder.decode(ReportTemplateDocument.self, from: data) else {
+            throw ReportTemplateImportError.invalidDocument
+        }
+        for template in document.templates {
+            reportTemplates.removeAll {
+                $0.id == template.id || $0.name.caseInsensitiveCompare(template.name) == .orderedSame
+            }
+            reportTemplates.append(template)
+        }
+        reportTemplates.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        saveReportTemplates()
+        return document.templates.count
     }
 
     func resetReportSettings() {
@@ -1602,6 +1997,8 @@ final class AppModel {
         reportLogoPNG = nil
         modelDefaultDensity = 0
         sectionTolerance = 0.5
+        reportHeaderFont = .system
+        reportHeaderTitleSize = 22
     }
 
     func makeReportPreviewPDF() -> Data? {
@@ -1631,6 +2028,8 @@ final class AppModel {
             company: reportCompany,
             logo: reportLogoImage,
             headerTemplate: reportHeaderTemplate,
+            headerFont: reportHeaderFont,
+            headerTitleSize: reportHeaderTitleSize,
             sectionFeatures: analysis?.features ?? [],
             sectionTolerance: sectionTolerance
         )
@@ -1642,38 +2041,71 @@ final class AppModel {
             let samples = loopIndex < profile.profiles.count ? profile.profiles[loopIndex] : []
             for (primitiveIndex, primitive) in loop.enumerated() {
                 let info = sectionFeatureInfo(primitive)
+                let featureID = loopIndex * 10_000 + primitiveIndex
+                let nominal = featureNominal(featureID: featureID)
                 let deviation = info.points.isEmpty ? nil : maxDeviation(info.points, to: samples)
+                let nominalDeviation: Double?
+                if let nominal, let measured = info.measured {
+                    nominalDeviation = measured - nominal.nominal
+                } else {
+                    nominalDeviation = nil
+                }
+                let nominalFailed: Bool?
+                if let nominal, let nominalDeviation {
+                    nominalFailed = nominalDeviation > nominal.upperTolerance + 1e-9
+                        || nominalDeviation < -nominal.lowerTolerance - 1e-9
+                } else {
+                    nominalFailed = nil
+                }
+                let geometricFailed = deviation.map { $0 > sectionTolerance } ?? false
+                let status: FeatureToleranceStatus
+                if let nominalFailed {
+                    status = nominalFailed ? .nominalFail : .pass
+                } else if deviation != nil {
+                    status = geometricFailed ? .geometricFail : .pass
+                } else {
+                    status = .unchecked
+                }
                 features.append(
                     SectionFeature(
-                        id: loopIndex * 10_000 + primitiveIndex,
+                        id: featureID,
                         loopIndex: loopIndex,
                         kind: info.kind,
                         sizeText: info.size,
+                        measuredValue: info.measured,
                         center: info.center,
                         deviation: deviation,
-                        passed: (deviation ?? 0) <= sectionTolerance
+                        nominal: nominal,
+                        nominalDeviation: nominalDeviation,
+                        status: status
                     )
                 )
             }
         }
-        let checked = features.filter { $0.deviation != nil }
-        let failed = checked.filter { !$0.passed }.count
+        let nominalChecked = features.filter { $0.nominalDeviation != nil }
+        let nominalFailed = nominalChecked.filter { $0.status == .nominalFail }.count
+        let geometricFailed = features.filter { $0.status == .geometricFail }.count
+        let checked = features.filter { $0.status != .unchecked }
         return SectionAnalysis(
             tolerance: sectionTolerance,
             features: features,
-            maxDeviation: checked.compactMap(\.deviation).max(),
+            maxDeviation: features.compactMap(\.deviation).max(),
+            maxNominalDeviation: nominalChecked.compactMap(\.nominalDeviation).map(abs).max(),
             checkedCount: checked.count,
-            failedCount: failed
+            failedCount: nominalFailed + geometricFailed,
+            geometricFailedCount: geometricFailed,
+            nominalCheckedCount: nominalChecked.count,
+            nominalFailedCount: nominalFailed
         )
     }
 
     private func sectionFeatureInfo(
         _ primitive: SectionPrimitive
-    ) -> (kind: String, size: String, center: [Double]?, points: [[Double]]) {
+    ) -> (kind: String, size: String, center: [Double]?, points: [[Double]], measured: Double?) {
         switch primitive {
         case let .line(a, b):
             guard a.count == 2, b.count == 2 else {
-                return (L10n.text("Line"), "—", nil, [])
+                return (L10n.text("Line"), "—", nil, [], nil)
             }
             let length = hypot(b[0] - a[0], b[1] - a[1])
             let midpoint = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
@@ -1681,10 +2113,11 @@ final class AppModel {
                 L10n.text("Line"),
                 String(format: "L %.2f mm", length),
                 midpoint,
-                [a, midpoint, b]
+                [a, midpoint, b],
+                length
             )
         case let .arc(center, radius, start, end):
-            guard center.count == 2 else { return (L10n.text("Arc"), "—", nil, []) }
+            guard center.count == 2 else { return (L10n.text("Arc"), "—", nil, [], nil) }
             var sweep = end - start
             while sweep < 0 { sweep += 360 }
             if sweep <= 0.0001 { sweep = 360 }
@@ -1696,10 +2129,11 @@ final class AppModel {
                 L10n.text("Arc"),
                 String(format: "R %.2f mm · %.1f°", radius, sweep),
                 center,
-                points
+                points,
+                radius
             )
         case let .circle(center, radius):
-            guard center.count == 2 else { return (L10n.text("Circle"), "—", nil, []) }
+            guard center.count == 2 else { return (L10n.text("Circle"), "—", nil, [], nil) }
             let points = (0..<12).map { step -> [Double] in
                 let angle = Double(step) / 12 * 2 * .pi
                 return [center[0] + radius * cos(angle), center[1] + radius * sin(angle)]
@@ -1708,11 +2142,12 @@ final class AppModel {
                 L10n.text("Circle"),
                 String(format: "Ø %.2f mm", radius * 2),
                 center,
-                points
+                points,
+                radius * 2
             )
         case let .ellipse(center, major, majorRadius, ratio, start, end):
             guard center.count == 2, major.count == 2, majorRadius > 0 else {
-                return (L10n.text("Ellipse"), "—", nil, [])
+                return (L10n.text("Ellipse"), "—", nil, [], nil)
             }
             let majorUnit: [Double]
             let magnitude = hypot(major[0], major[1])
@@ -1738,7 +2173,8 @@ final class AppModel {
                 L10n.text("Ellipse"),
                 String(format: "%.2f × %.2f mm", majorRadius * 2, minorRadius * 2),
                 center,
-                points
+                points,
+                majorRadius * 2
             )
         case let .spline(degree, _, _, _, _, _, poles):
             let center: [Double]?
@@ -1753,17 +2189,19 @@ final class AppModel {
                 L10n.text("Spline"),
                 String(format: "degree %d · %d poles", degree, poles.count),
                 center,
-                []
+                [],
+                nil
             )
         case let .polyline(points):
-            guard !points.isEmpty else { return (L10n.text("Polyline"), "—", nil, []) }
+            guard !points.isEmpty else { return (L10n.text("Polyline"), "—", nil, [], nil) }
             let sumX = points.reduce(0) { $0 + $1[0] }
             let sumY = points.reduce(0) { $0 + $1[1] }
             return (
                 L10n.text("Polyline"),
                 L10n.format("%d points", points.count),
                 [sumX / Double(points.count), sumY / Double(points.count)],
-                points
+                points,
+                nil
             )
         }
     }
@@ -1813,22 +2251,31 @@ final class AppModel {
     func exportSectionFeaturesCSV() -> URL? {
         guard let profile = sectionProfile else { return nil }
         let analysis = analyzeSection(profile)
-        var csv = "No.,Loop,Type,Size,Center X,Center Y,Deviation mm,Tolerance mm,Status\n"
+        var csv = "No.,Loop,Type,Size,Measured mm,Nominal mm,Upper Tol mm,Lower Tol mm,Nominal Deviation mm,Geometric Deviation mm,Tolerance mm,Center X,Center Y,Status\n"
         for (index, feature) in analysis.features.enumerated() {
             let centerX = feature.center?.first.map { String(format: "%.4f", $0) } ?? ""
             let centerY = feature.center?.dropFirst().first.map { String(format: "%.4f", $0) } ?? ""
+            let measured = feature.measuredValue.map { String(format: "%.4f", $0) } ?? ""
+            let nominal = feature.nominal.map { String(format: "%.4f", $0.nominal) } ?? ""
+            let upper = feature.nominal.map { String(format: "%.4f", $0.upperTolerance) } ?? ""
+            let lower = feature.nominal.map { String(format: "%.4f", $0.lowerTolerance) } ?? ""
+            let nominalDeviation = feature.nominalDeviation.map { String(format: "%+.4f", $0) } ?? ""
             let deviation = feature.deviation.map { String(format: "%.4f", $0) } ?? ""
-            let status = feature.deviation == nil ? "" : (feature.passed ? "PASS" : "FAIL")
             csv += [
                 "\(index + 1)",
                 "\(feature.loopIndex + 1)",
                 feature.kind,
                 feature.sizeText,
-                centerX,
-                centerY,
+                measured,
+                nominal,
+                upper,
+                lower,
+                nominalDeviation,
                 deviation,
                 String(format: "%.4f", analysis.tolerance),
-                status
+                centerX,
+                centerY,
+                csvToleranceStatus(feature.status)
             ].map(csvField).joined(separator: ",") + "\n"
         }
         let url = FileManager.default.temporaryDirectory
@@ -1838,6 +2285,15 @@ final class AppModel {
             return url
         } catch {
             return nil
+        }
+    }
+
+    private func csvToleranceStatus(_ status: FeatureToleranceStatus) -> String {
+        switch status {
+        case .pass: "PASS"
+        case .geometricFail: "GEOM_FAIL"
+        case .nominalFail: "NOM_FAIL"
+        case .unchecked: ""
         }
     }
 

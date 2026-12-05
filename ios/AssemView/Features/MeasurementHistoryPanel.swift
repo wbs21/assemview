@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct MeasurementHistoryPanel: View {
     @Bindable var model: AppModel
@@ -12,6 +13,9 @@ struct MeasurementHistoryPanel: View {
     @State private var showResetConfirm = false
     @State private var showTemplatePrompt = false
     @State private var templateName = ""
+    @State private var renamingTemplateID: String?
+    @State private var showTemplateImporter = false
+    @State private var templateStatus: String?
 
     var body: some View {
         NavigationStack {
@@ -47,14 +51,46 @@ struct MeasurementHistoryPanel: View {
                     ReportPreviewPanel(data: data)
                 }
             }
-            .alert("Save Report Template", isPresented: $showTemplatePrompt) {
+            .alert(
+                renamingTemplateID == nil ? "Save Report Template" : "Rename Template",
+                isPresented: $showTemplatePrompt
+            ) {
                 TextField("Template Name", text: $templateName)
                 Button("Cancel", role: .cancel) {}
                 Button("Save") {
-                    model.saveCurrentReportTemplate(named: templateName)
+                    if let renamingTemplateID {
+                        model.renameReportTemplate(id: renamingTemplateID, name: templateName)
+                    } else {
+                        model.saveCurrentReportTemplate(named: templateName)
+                    }
+                    renamingTemplateID = nil
                 }
             } message: {
-                Text("Save the current report settings as a reusable template.")
+                Text(
+                    renamingTemplateID == nil
+                        ? "Save the current report settings as a reusable template."
+                        : "Enter a new name for this report template."
+                )
+            }
+            .fileImporter(
+                isPresented: $showTemplateImporter,
+                allowedContentTypes: [.json]
+            ) { result in
+                switch result {
+                case .success(let url):
+                    let accessed = url.startAccessingSecurityScopedResource()
+                    defer {
+                        if accessed { url.stopAccessingSecurityScopedResource() }
+                    }
+                    do {
+                        let count = try model.importReportTemplates(from: url)
+                        templateStatus = L10n.format("Imported %d templates.", count)
+                    } catch {
+                        templateStatus = error.localizedDescription
+                    }
+                case .failure(let error):
+                    templateStatus = error.localizedDescription
+                }
             }
             .confirmationDialog(
                 "Reset Report Settings?",
@@ -134,6 +170,26 @@ struct MeasurementHistoryPanel: View {
                     Text(template.title).tag(template)
                 }
             }
+            Picker("Header Font", selection: $model.reportHeaderFont) {
+                ForEach(ReportHeaderFont.allCases) { font in
+                    Text(font.title).tag(font)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Title Size")
+                    Spacer()
+                    Text(String(format: "%.0f pt", model.reportHeaderTitleSize))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                Slider(
+                    value: $model.reportHeaderTitleSize,
+                    in: 16...30,
+                    step: 1
+                )
+                .tint(.accentColor)
+            }
             PhotosPicker(selection: $logoItem, matching: .images) {
                 Label(
                     model.reportLogoImage == nil ? "Choose Logo" : "Replace Logo",
@@ -173,10 +229,26 @@ struct MeasurementHistoryPanel: View {
                 }
             }
             Button {
+                renamingTemplateID = nil
                 templateName = ""
                 showTemplatePrompt = true
             } label: {
                 Label("Save Current as Template", systemImage: "plus")
+            }
+            Button {
+                showTemplateImporter = true
+            } label: {
+                Label("Import Templates", systemImage: "square.and.arrow.down")
+            }
+            if let url = model.exportReportTemplates() {
+                ShareLink(item: url) {
+                    Label("Export Templates", systemImage: "square.and.arrow.up")
+                }
+            }
+            if let templateStatus {
+                Text(templateStatus)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundStyle(.secondary)
             }
         }
     }
@@ -203,10 +275,25 @@ struct MeasurementHistoryPanel: View {
             }
         }
         .buttonStyle(.plain)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) {
+                model.deleteReportTemplate(id: template.id)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            Button {
+                renamingTemplateID = template.id
+                templateName = template.name
+                showTemplatePrompt = true
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+            .tint(.blue)
+        }
     }
 
     private func templateSubtitle(_ template: ReportTemplate) -> String {
-        template.title + " · " + template.headerTemplate.title
+        template.title + " · " + template.headerTemplate.title + " · " + template.effectiveHeaderFont.title
     }
 
     private var actionsSection: some View {
@@ -243,6 +330,11 @@ struct MeasurementHistoryPanel: View {
                 BOMPanel(model: model)
             } label: {
                 Label("BOM Hierarchy", systemImage: "square.stack.3d.up")
+            }
+            NavigationLink {
+                BOMTableEditor(model: model)
+            } label: {
+                Label("BOM Table", systemImage: "tablecells")
             }
         }
     }
@@ -312,6 +404,8 @@ struct MeasurementHistoryPanel: View {
             && template.hierarchicalBOM == model.bomHierarchical
             && template.defaultDensity == model.modelDefaultDensity
             && template.sectionTolerance == model.sectionTolerance
+            && template.effectiveHeaderFont == model.reportHeaderFont
+            && abs(template.effectiveHeaderTitleSize - model.reportHeaderTitleSize) < 0.01
     }
 
     private var hasReportContent: Bool {

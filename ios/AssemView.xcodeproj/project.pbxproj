@@ -17,6 +17,7 @@
 		2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10471A3A7317B812CBD929C /* AssemViewApp.swift */; };
 		311DFE40DF62A590CCBE399F /* as1-oc-214.stp in Resources */ = {isa = PBXBuildFile; fileRef = 0903160E2E1E31250A6800B0 /* as1-oc-214.stp */; };
 		35D9BA9D1C796AC191F37291 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 650E1DDCFD71772BF8079278 /* Assets.xcassets */; };
+		37FFDFACA426F30FB1FC5D71 /* BOMTableEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0263716FAA764EC2293A6401 /* BOMTableEditor.swift */; };
 		38CF77668204179B653694D6 /* FileTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C62F168E6716CFBA96E72BF /* FileTypes.swift */; };
 		3C95CF0E7AEB70AC3911B43F /* diameter_sample.stp in Resources */ = {isa = PBXBuildFile; fileRef = DD649DBF3164DA258F36C416 /* diameter_sample.stp */; };
 		3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCB2231D59B7C608F83AFC8 /* ContentView.swift */; };
@@ -24,6 +25,7 @@
 		4C41C35491279D1D8CD5089E /* ReportPreviewPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB95A1864B3B1CE6BA99A2A3 /* ReportPreviewPanel.swift */; };
 		4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */; };
 		63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87544145D76BB18525CE8559 /* SectionPanel.swift */; };
+		69FABDFA00E7867F0F29B201 /* FeatureNominalPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449FE7CB8FAB54FD605C2835 /* FeatureNominalPanel.swift */; };
 		74A2F88354BB55118070D67D /* ViewportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E304AEBAEABAC12563A0BA /* ViewportView.swift */; };
 		817E826289AB3FE78B172398 /* ViewerWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D867FA265066449EDAF71782 /* ViewerWebView.swift */; };
 		9817ED1C6E3EC2CDF44E7D76 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C47F52EE40A94042BA1077C /* Localization.swift */; };
@@ -41,6 +43,7 @@
 /* Begin PBXFileReference section */
 		00F066DA12F962FB912B1F37 /* PDFDestinationHelper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PDFDestinationHelper.h; sourceTree = "<group>"; };
 		01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PDFDestinationHelper.c; sourceTree = "<group>"; };
+		0263716FAA764EC2293A6401 /* BOMTableEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMTableEditor.swift; sourceTree = "<group>"; };
 		0903160E2E1E31250A6800B0 /* as1-oc-214.stp */ = {isa = PBXFileReference; path = "as1-oc-214.stp"; sourceTree = "<group>"; };
 		0FBDA2A8A6914A5FCABF2109 /* AssemView.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AssemView.entitlements; sourceTree = "<group>"; };
 		1052F2E0116F30C5054FAED0 /* TreePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreePanel.swift; sourceTree = "<group>"; };
@@ -51,6 +54,7 @@
 		2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementReport.swift; sourceTree = "<group>"; };
 		2C3849034149B11C5D7FB0E0 /* MaterialPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialPanel.swift; sourceTree = "<group>"; };
 		2F055B3E9DAFEA3CB2539D24 /* as1_pe_203.stp */ = {isa = PBXFileReference; path = as1_pe_203.stp; sourceTree = "<group>"; };
+		449FE7CB8FAB54FD605C2835 /* FeatureNominalPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureNominalPanel.swift; sourceTree = "<group>"; };
 		4DCB2231D59B7C608F83AFC8 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		52F172E41AC0B9D0691DEB1E /* viewer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = viewer; path = AssemView/Resources/viewer; sourceTree = SOURCE_ROOT; };
 		619098867A5369419DE69F33 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -164,6 +168,8 @@
 			isa = PBXGroup;
 			children = (
 				A02FB111BC84308AC6A14097 /* BOMPanel.swift */,
+				0263716FAA764EC2293A6401 /* BOMTableEditor.swift */,
+				449FE7CB8FAB54FD605C2835 /* FeatureNominalPanel.swift */,
 				2C3849034149B11C5D7FB0E0 /* MaterialPanel.swift */,
 				721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */,
 				2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */,
@@ -282,7 +288,9 @@
 				06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */,
 				2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */,
 				0436C7BB22CDF30103919E25 /* BOMPanel.swift in Sources */,
+				37FFDFACA426F30FB1FC5D71 /* BOMTableEditor.swift in Sources */,
 				3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */,
+				69FABDFA00E7867F0F29B201 /* FeatureNominalPanel.swift in Sources */,
 				38CF77668204179B653694D6 /* FileTypes.swift in Sources */,
 				0BAF1D3C1C5EF606D87316F4 /* KernelClient.swift in Sources */,
 				9817ED1C6E3EC2CDF44E7D76 /* Localization.swift in Sources */,

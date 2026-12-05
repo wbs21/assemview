@@ -213,3 +213,6 @@
 "Preset renamed" = "预设已重命名";
 "Import failed" = "导入失败";
 "Imported %d presets" = "已导入 %d 个预设";
+
+"Preset updated" = "预设已更新";
+"Preset name already exists" = "预设名称已存在";

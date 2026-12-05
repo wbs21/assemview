@@ -363,6 +363,7 @@ final class AppModel {
         if let data = UserDefaults.standard.data(forKey: "referencePresets"),
            let decoded = try? JSONDecoder().decode([ReferencePreset].self, from: data) {
             referencePresets = decoded
+            sortReferencePresets()
         }
     }
     var measurementHistory: [MeasurementRecord] = []
@@ -623,12 +624,49 @@ final class AppModel {
             status = L10n.text("Reference direction unavailable")
             return
         }
-        let preset = ReferencePreset(id: UUID().uuidString, name: name, direction: direction)
-        referencePresets.insert(preset, at: 0)
+
+        let updated: Bool
+        if let index = referencePresets.firstIndex(where: {
+            $0.name.caseInsensitiveCompare(name) == .orderedSame
+        }) {
+            referencePresets[index] = ReferencePreset(
+                id: referencePresets[index].id,
+                name: name,
+                direction: direction
+            )
+            updated = true
+        } else if let index = referencePresets.firstIndex(where: {
+            sameDirection($0.direction, direction)
+        }) {
+            referencePresets[index] = ReferencePreset(
+                id: referencePresets[index].id,
+                name: name,
+                direction: direction
+            )
+            updated = true
+        } else {
+            referencePresets.append(
+                ReferencePreset(id: UUID().uuidString, name: name, direction: direction)
+            )
+            updated = false
+        }
+
+        sortReferencePresets()
         persistReferencePresets()
         newReferencePresetName = ""
         isReferencePresetPromptPresented = false
-        status = L10n.text("Preset saved")
+        status = L10n.text(updated ? "Preset updated" : "Preset saved")
+    }
+
+    private func sameDirection(_ a: [Double], _ b: [Double]) -> Bool {
+        guard a.count == 3, b.count == 3 else { return false }
+        return zip(a, b).allSatisfy { abs($0 - $1) < 1e-6 }
+    }
+
+    private func sortReferencePresets() {
+        referencePresets.sort {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
     }
 
     func applyReferencePreset(_ preset: ReferencePreset) {
@@ -676,7 +714,14 @@ final class AppModel {
             return
         }
         guard let index = referencePresets.firstIndex(where: { $0.id == id }) else { return }
+        if referencePresets.contains(where: {
+            $0.id != id && $0.name.caseInsensitiveCompare(name) == .orderedSame
+        }) {
+            status = L10n.text("Preset name already exists")
+            return
+        }
         referencePresets[index].name = name
+        sortReferencePresets()
         persistReferencePresets()
         renamePresetID = nil
         renamePresetName = ""
@@ -717,12 +762,35 @@ final class AppModel {
             status = L10n.text("Import failed")
             return false
         }
-        let newPresets = valid.map {
-            ReferencePreset(id: UUID().uuidString, name: $0.name, direction: $0.direction)
+        var importedCount = 0
+        for preset in valid {
+            if let index = referencePresets.firstIndex(where: {
+                $0.name.caseInsensitiveCompare(preset.name) == .orderedSame
+            }) {
+                referencePresets[index] = ReferencePreset(
+                    id: referencePresets[index].id,
+                    name: preset.name,
+                    direction: preset.direction
+                )
+                importedCount += 1
+            } else if referencePresets.contains(where: {
+                sameDirection($0.direction, preset.direction)
+            }) {
+                continue
+            } else {
+                referencePresets.append(
+                    ReferencePreset(
+                        id: UUID().uuidString,
+                        name: preset.name,
+                        direction: preset.direction
+                    )
+                )
+                importedCount += 1
+            }
         }
-        referencePresets.insert(contentsOf: newPresets, at: 0)
+        sortReferencePresets()
         persistReferencePresets()
-        status = L10n.format("Imported %d presets", newPresets.count)
+        status = L10n.format("Imported %d presets", importedCount)
         return true
     }
 

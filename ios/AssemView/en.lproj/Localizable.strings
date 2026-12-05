@@ -213,3 +213,6 @@
 "Preset renamed" = "Preset renamed";
 "Import failed" = "Import failed";
 "Imported %d presets" = "Imported %d presets";
+
+"Preset updated" = "Preset updated";
+"Preset name already exists" = "Preset name already exists";

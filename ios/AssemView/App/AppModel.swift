@@ -216,6 +216,53 @@ final class AppModel {
     var measurementMode: MeasurementMode = .distance
 
     init() {
+        LegacyDataCleanup.runIfNeeded()
+        documents.onStart = { [weak self] fileName in
+            guard let self else { return }
+            self.lastFileName = fileName
+            self.isLoading = true
+            self.loadProgress = 0
+            self.loadStatus = L10n.format("Opening %@…", fileName)
+            self.status = self.loadStatus
+        }
+        documents.onTree = { [weak self] treeJSON, hash in
+            guard let self else { return }
+            self.lastFileHash = hash
+            self.applyTree(treeJSON)
+            self.isDemo = false
+            self.bridge.beginModel(treeJSON)
+            self.loadStatus = L10n.text("Loading cached meshes…")
+            self.status = self.loadStatus
+            self.loadProgress = 0
+        }
+        documents.onPart = { [weak self] mesh in
+            guard let self, let json = self.meshJSON(mesh) else { return }
+            self.bridge.addModelPart(json)
+        }
+        documents.onProgress = { [weak self] progress, status in
+            guard let self else { return }
+            self.loadProgress = progress
+            self.loadStatus = status
+            self.status = status
+        }
+        documents.onFinish = { [weak self] cancelled in
+            guard let self else { return }
+            self.bridge.endModel()
+            self.isLoading = false
+            self.loadProgress = 0
+            self.loadStatus = ""
+            self.status = cancelled
+                ? L10n.text("Loading cancelled")
+                : L10n.text("Model loaded")
+        }
+        documents.onError = { [weak self] error in
+            guard let self else { return }
+            self.bridge.endModel()
+            self.isLoading = false
+            self.loadProgress = 0
+            self.loadStatus = ""
+            self.status = L10n.format("Unable to open file: %@", error.localizedDescription)
+        }
     }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
@@ -230,12 +277,9 @@ final class AppModel {
     var isLoading = false
     var loadProgress: Double = 0
     var loadStatus = ""
-    @ObservationIgnored private var loadTask: Task<Void, Never>?
-    @ObservationIgnored private var loadToken = UUID()
-
     let bridge = ViewerBridge()
-    private let kernel = KernelClient()
-    private let fileManager = FileManager.default
+    private let documents = DocumentSession()
+    private var kernel: KernelClient { documents.kernel }
 
     private var nodeIndex: [String: AssemblyNode] = [:]
 
@@ -458,72 +502,17 @@ final class AppModel {
     }
 
     func exportHistoryPDF() async -> URL? {
-        guard !measurementHistory.isEmpty else { return nil }
-        guard let data = MeasurementReport.makePDF(
+        let result = ReportService.exportPDF(
             records: measurementHistory,
             documentName: lastFileName,
-            modelInfo: buildModelReportInfo(),
-            bom: buildBOM()
-        ) else {
-            return nil
-        }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("assemview-measurements.pdf")
-        do {
-            try data.write(to: url, options: .atomic)
+            roots: roots
+        )
+        switch result {
+        case .success(let url):
             return url
-        } catch {
+        case .failure(let error):
+            status = error.localizedDescription
             return nil
-        }
-    }
-
-    private func buildModelReportInfo() -> ModelReportInfo {
-        var partCount = 0
-        var assemblyCount = 0
-        func walk(_ node: AssemblyNode) {
-            if node.isPart {
-                partCount += 1
-            } else {
-                assemblyCount += 1
-                node.children?.forEach(walk)
-            }
-        }
-        roots.forEach(walk)
-        return ModelReportInfo(partCount: partCount, assemblyCount: assemblyCount)
-    }
-
-    private func buildBOM() -> [BOMRow] {
-        struct Group {
-            var quantity = 0
-            var name = ""
-            var parent = ""
-        }
-        var grouped: [String: Group] = [:]
-
-        func walk(_ node: AssemblyNode, parentName: String) {
-            if node.isPart {
-                let name = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                let displayName = name.isEmpty ? node.id : name
-                let parent = parentName.isEmpty ? "—" : parentName
-                let key = displayName + "|" + parent
-                var group = grouped[key] ?? Group(name: displayName, parent: parent)
-                group.quantity += 1
-                grouped[key] = group
-            } else {
-                let nextParent = node.name
-                node.children?.forEach { walk($0, parentName: nextParent) }
-            }
-        }
-        roots.forEach { walk($0, parentName: "") }
-
-        return grouped.values.map { value in
-            BOMRow(name: value.name, quantity: value.quantity, parent: value.parent)
-        }
-        .sorted {
-            if $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedSame {
-                return $0.parent.localizedCaseInsensitiveCompare($1.parent) == .orderedAscending
-            }
-            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
     }
 
@@ -562,14 +551,7 @@ final class AppModel {
     }
 
     func cancelLoading() {
-        loadToken = UUID()
-        loadTask?.cancel()
-        kernel.cancel()
-        isLoading = false
-        loadProgress = 0
-        loadStatus = ""
-        status = L10n.text("Loading cancelled")
-        bridge.endModel()
+        documents.cancel()
     }
 
     func setSectionEnabled(_ enabled: Bool) {
@@ -651,194 +633,10 @@ final class AppModel {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer {
-                if accessed { url.stopAccessingSecurityScopedResource() }
-            }
-            do {
-                let localURL = try copyToCache(url)
-                lastFileName = url.lastPathComponent
-                status = L10n.format("Opening %@…", url.lastPathComponent)
-                openInKernel(localURL)
-            } catch {
-                status = L10n.format("Unable to open file: %@", error.localizedDescription)
-            }
+            documents.open(url: url)
         case .failure(let error):
             status = L10n.format("Unable to open file: %@", error.localizedDescription)
         }
-    }
-
-    private func openInKernel(_ url: URL) {
-        loadTask?.cancel()
-        kernel.cancel()
-
-        let token = UUID()
-        loadToken = token
-        let kernel = self.kernel
-        isLoading = true
-        loadProgress = 0
-        loadStatus = L10n.format("Opening %@…", url.lastPathComponent)
-
-        loadTask = Task { [weak self] in
-            do {
-                let hash = try await Task.detached(priority: .userInitiated) {
-                    try kernel.fileHash(url)
-                }.value
-                try Task.checkCancellation()
-
-                // Native B-Rep is still needed for exact measurement; the cache
-                // only skips tessellation.
-                let treeJSON = try await Task.detached(priority: .userInitiated) {
-                    try kernel.open(path: url.path)
-                }.value
-                try Task.checkCancellation()
-
-                guard let root = Self.decodeTree(treeJSON) else {
-                    throw KernelError(message: "Could not decode the STEP tree")
-                }
-                let parts = Self.partNodes(in: root)
-                guard !parts.isEmpty else {
-                    throw KernelError(message: "The STEP file contains no parts")
-                }
-
-                if let cached = kernel.cachedModel(hash: hash) {
-                    NSLog("[AssemView] cache hit: %@", hash)
-                    await MainActor.run {
-                        guard let self, self.loadToken == token else { return }
-                        self.lastFileHash = hash
-                        self.applyTree(treeJSON)
-                        self.isDemo = false
-                        self.bridge.beginModel(treeJSON)
-                        self.loadStatus = L10n.text("Loading cached meshes…")
-                        self.status = self.loadStatus
-                        self.loadProgress = 0
-                    }
-
-                    for (index, mesh) in cached.meshes.enumerated() {
-                        try Task.checkCancellation()
-                        let url = "assemview://viewer/mesh/\(mesh.file)"
-                        let part = KernelMesh(
-                            id: mesh.id,
-                            name: mesh.name,
-                            url: url,
-                            fileName: mesh.file,
-                            color: mesh.color,
-                            edgesJSON: mesh.edges
-                        )
-                        await MainActor.run {
-                            guard let self, self.loadToken == token else { return }
-                            if let json = self.meshJSON(part) {
-                                self.bridge.addModelPart(json)
-                            }
-                            self.loadProgress = Double(index + 1) / Double(cached.meshes.count)
-                        }
-                    }
-
-                    await MainActor.run {
-                        guard let self, self.loadToken == token else { return }
-                        self.bridge.endModel()
-                        self.isLoading = false
-                        self.loadProgress = 0
-                        self.loadStatus = ""
-                        self.status = L10n.text("Model loaded")
-                    }
-                    return
-                }
-
-                await MainActor.run {
-                    guard let self, self.loadToken == token else { return }
-                    self.lastFileHash = hash
-                    self.applyTree(treeJSON)
-                    self.isDemo = false
-                    self.bridge.beginModel(treeJSON)
-                    self.loadStatus = L10n.format("Preparing part %d of %d…", 1, parts.count)
-                    self.status = self.loadStatus
-                    self.loadProgress = 0
-                }
-
-                var produced: [KernelMesh] = []
-                let slowLoad = ProcessInfo.processInfo.arguments.contains("-SlowLoad")
-                for (index, part) in parts.enumerated() {
-                    try Task.checkCancellation()
-                    if slowLoad {
-                        try? await Task.sleep(nanoseconds: 250_000_000)
-                    }
-                    let file = try await Task.detached(priority: .userInitiated) {
-                        try kernel.tessellate(
-                            nodeID: part.id,
-                            fileName: "\(hash)-part-\(index).bin"
-                        )
-                    }.value
-                    try Task.checkCancellation()
-                    let edgesJSON = try? await Task.detached(priority: .utility) {
-                        try kernel.edgesJSON(nodeID: part.id)
-                    }.value
-                    let mesh = KernelMesh(
-                        id: part.id,
-                        name: part.name,
-                        url: "assemview://viewer/mesh/\(file.lastPathComponent)",
-                        fileName: file.lastPathComponent,
-                        color: part.color,
-                        edgesJSON: edgesJSON
-                    )
-                    produced.append(mesh)
-
-                    await MainActor.run {
-                        guard let self, self.loadToken == token else { return }
-                        if let json = self.meshJSON(mesh) {
-                            self.bridge.addModelPart(json)
-                        }
-                        self.loadProgress = Double(index + 1) / Double(parts.count)
-                        self.loadStatus = L10n.format(
-                            "Preparing part %d of %d…",
-                            index + 1,
-                            parts.count
-                        )
-                        self.status = self.loadStatus
-                    }
-                }
-
-                let cancelled = Task.isCancelled
-                if !cancelled {
-                    try kernel.saveCache(hash: hash, treeJSON: treeJSON, meshes: produced)
-                    kernel.evictCaches(keeping: hash)
-                }
-                await MainActor.run {
-                    guard let self, self.loadToken == token else { return }
-                    self.bridge.endModel()
-                    self.isLoading = false
-                    self.loadProgress = 0
-                    self.loadStatus = ""
-                    self.status = cancelled
-                        ? L10n.text("Loading cancelled")
-                        : L10n.text("Model loaded")
-                }
-            } catch {
-                let cancelled = Task.isCancelled
-                await MainActor.run {
-                    guard let self, self.loadToken == token else { return }
-                    self.bridge.endModel()
-                    self.isLoading = false
-                    self.loadProgress = 0
-                    self.loadStatus = ""
-                    self.status = cancelled
-                        ? L10n.text("Loading cancelled")
-                        : L10n.format("Unable to open file: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private nonisolated static func decodeTree(_ json: String) -> AssemblyNode? {
-        guard let data = json.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(AssemblyNode.self, from: data)
-    }
-
-    private nonisolated static func partNodes(in node: AssemblyNode) -> [AssemblyNode] {
-        var result: [AssemblyNode] = []
-        if node.isPart { result.append(node) }
-        node.children?.forEach { result.append(contentsOf: partNodes(in: $0)) }
-        return result
     }
 
     private func meshJSON(_ mesh: KernelMesh) -> String? {
@@ -1051,16 +849,6 @@ final class AppModel {
         sectionOffset = 0.5
         sectionFlipped = false
         applySection()
-    }
-
-    private func copyToCache(_ url: URL) throws -> URL {
-        let models = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Kernel/Models", isDirectory: true)
-        try fileManager.createDirectory(at: models, withIntermediateDirectories: true)
-        let destination = models.appendingPathComponent("\(UUID().uuidString)-\(url.lastPathComponent)")
-        try fileManager.copyItem(at: url, to: destination)
-        kernel.cleanupModels(keeping: destination)
-        return destination
     }
 
     private func collectIDs(_ node: AssemblyNode) -> [String] {

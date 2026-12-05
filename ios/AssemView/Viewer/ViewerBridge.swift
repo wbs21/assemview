@@ -47,101 +47,36 @@ final class ViewerBridge {
         }
     }
 
-    func setVisibility(_ id: String, visible: Bool) {
-        run("window.assemview?.setVisibility(\(quote(id)), \(visible ? "true" : "false"));")
+    func send(_ command: ViewerCommand) {
+        guard let data = try? JSONSerialization.data(withJSONObject: command.payload),
+              let json = String(data: data, encoding: .utf8) else { return }
+        run("window.assemview?.handleCommand(\(quote(json)));")
     }
 
-    func select(_ id: String) {
-        run("window.assemview?.select(\(quote(id)));")
-    }
-
-    func isolate(_ id: String) {
-        run("window.assemview?.isolate(\(quote(id)));")
-    }
-
-    func showAll() {
-        run("window.assemview?.showAll();")
-    }
-
-    func setExplode(_ value: Double) {
-        run("window.assemview?.setExplode(\(value));")
-    }
-
-    func animateExplode(_ value: Double) {
-        run("window.assemview?.animateExplode(\(value));")
-    }
-
-    func setDisplayMode(_ mode: String) {
-        run("window.assemview?.setDisplayMode(\(quote(mode)));")
-    }
-
-    func setMeasureMode(_ enabled: Bool, mode: String = "distance") {
-        run("window.assemview?.setMeasureMode(\(enabled ? "true" : "false"), \(quote(mode)));")
-    }
-
-    func clearMeasurement() {
-        run("window.assemview?.clearMeasurement();")
-    }
-
-    func debugMeasure() {
-        run("window.assemview?.debugMeasure();")
-    }
-
-    func debugInspect() {
-        run("window.assemview?.debugInspect();")
-    }
-
-    func debugEdgeMeasure() {
-        run("window.assemview?.debugEdgeMeasure();")
-    }
-
-    func debugVertexMeasure() {
-        run("window.assemview?.debugVertexMeasure();")
-    }
-
-    func debugEntityAngle() {
-        run("window.assemview?.debugEntityAngle();")
-    }
-
-    func debugEdgeAnglePick() {
-        run("window.assemview?.debugEdgeAnglePick();")
-    }
-
-    func setPartGhost(_ id: String, enabled: Bool) {
-        run("window.assemview?.setPartGhost(\(quote(id)), \(enabled ? "true" : "false"));")
-    }
-
+    func setVisibility(_ id: String, visible: Bool) { send(.setVisibility(id: id, visible: visible)) }
+    func select(_ id: String) { send(.select(id: id)) }
+    func isolate(_ id: String) { send(.isolate(id: id)) }
+    func showAll() { send(.showAll) }
+    func setExplode(_ value: Double) { send(.setExplode(value)) }
+    func animateExplode(_ value: Double) { send(.animateExplode(value)) }
+    func setDisplayMode(_ mode: String) { send(.setDisplayMode(mode)) }
+    func setMeasureMode(_ enabled: Bool, mode: String = "distance") { send(.setMeasureMode(enabled: enabled, mode: mode)) }
+    func clearMeasurement() { send(.clearMeasurement) }
+    func setPartGhost(_ id: String, enabled: Bool) { send(.setPartGhost(id: id, enabled: enabled)) }
     func setSection(enabled: Bool, axis: String, offset: Double, flipped: Bool) {
-        run("window.assemview?.setSection(\(enabled ? "true" : "false"), \(quote(axis)), \(offset), \(flipped ? "true" : "false"));")
+        send(.setSection(enabled: enabled, axis: axis, offset: offset, flipped: flipped))
     }
+    func beginModel(_ treeJSON: String) { send(.beginModel(treeJSON: treeJSON)) }
+    func addModelPart(_ json: String) { send(.addModelPart(json: json)) }
+    func endModel() { send(.endModel) }
+    func frameAll() { send(.frameAll) }
+    func resetView() { send(.resetView) }
 
-    func loadMeshFromURL(_ url: String, name: String) {
-        run("window.assemview?.loadMeshFromURL(\(quote(url)), \(quote(name)));")
-    }
-
-    func loadModel(_ json: String) {
-        run("window.assemview?.loadModel(\(quote(json)));")
-    }
-
-    func beginModel(_ treeJSON: String) {
-        run("window.assemview?.beginModel(\(quote(treeJSON)));")
-    }
-
-    func addModelPart(_ json: String) {
-        run("window.assemview?.addModelPart(\(quote(json)));")
-    }
-
-    func endModel() {
-        run("window.assemview?.endModel();")
-    }
-
-    func frameAll() {
-        run("window.assemview?.frameAll();")
-    }
-
-    func resetView() {
-        run("window.assemview?.resetView();")
-    }
+    func debugMeasure() { send(.debug("debugMeasure")) }
+    func debugInspect() { send(.debug("debugInspect")) }
+    func debugEdgeMeasure() { send(.debug("debugEdgeMeasure")) }
+    func debugVertexMeasure() { send(.debug("debugVertexMeasure")) }
+    func debugEdgeAnglePick() { send(.debug("debugEdgeAnglePick")) }
 
     private func quote(_ value: String) -> String {
         guard let data = try? JSONSerialization.data(withJSONObject: [value]),

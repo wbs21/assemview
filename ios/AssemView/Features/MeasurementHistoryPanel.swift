@@ -7,6 +7,7 @@ struct MeasurementHistoryPanel: View {
     @State private var isExportingPDF = false
     @State private var pdfExportURL: URL?
     @State private var isPDFSharePresented = false
+    @State private var exportError: String?
 
     var body: some View {
         NavigationStack {
@@ -17,7 +18,11 @@ struct MeasurementHistoryPanel: View {
                             isExportingPDF = true
                             pdfExportURL = await model.exportHistoryPDF()
                             isExportingPDF = false
-                            isPDFSharePresented = pdfExportURL != nil
+                            if pdfExportURL != nil {
+                                isPDFSharePresented = true
+                            } else {
+                                exportError = model.status
+                            }
                         }
                     } label: {
                         HStack {
@@ -61,6 +66,17 @@ struct MeasurementHistoryPanel: View {
                 if let pdfExportURL {
                     ShareSheet(items: [pdfExportURL])
                 }
+            }
+            .alert(
+                "Export Failed",
+                isPresented: Binding(
+                    get: { exportError != nil },
+                    set: { if !$0 { exportError = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) { exportError = nil }
+            } message: {
+                Text(exportError ?? "")
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

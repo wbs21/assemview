@@ -9,6 +9,16 @@ SwiftUI app with a WKWebView 3D viewport and a native OCCT 8.0.2 kernel.
 - Node 20+ / npm
 - OCCT 8.0.2 source in `../OCCT-8_0_2`
 
+## Architecture
+
+- `DocumentSession` owns OCCT document lifecycle, hash/cache, tessellation and cancellation; AppModel receives callbacks.
+- `BOMBuilder` is a pure tree-to-BOM transform with unit tests.
+- `ReportService` builds/writes the PDF from measurements and BOM, returning typed results.
+- `ViewerCommand` + `ViewerBridge.handleCommand` replace ad-hoc JavaScript string calls with typed JSON commands.
+- `DebugAutomation` isolates launch-argument test hooks from the production view.
+- `LegacyDataCleanup` removes settings/files left by removed features.
+- `KernelClient` keeps cancellation independent from the tessellation lock.
+
 ## Build and run
 
 ```bash
@@ -87,6 +97,17 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Face-picked, curved-face and three-point sections were removed.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is synchronous.
 - Old cache entries are evicted after a successful load; only the current model copy is kept.
+
+## Tests
+
+```bash
+cd ios
+xcodebuild test -project AssemView.xcodeproj -scheme AssemView \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+Covers BOM grouping, report failure handling and typed viewer commands.
 
 ## Next
 

@@ -5,12 +5,6 @@ struct ModelReportInfo {
     let assemblyCount: Int
 }
 
-struct BOMRow {
-    let name: String
-    let quantity: Int
-    let parent: String
-}
-
 @MainActor
 enum MeasurementReport {
     private static let pageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)

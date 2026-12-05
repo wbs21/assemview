@@ -39,6 +39,14 @@ final class KernelClient: @unchecked Sendable {
     private var cancelDocument: OpaquePointer?
     private let fileManager = FileManager.default
 
+    deinit {
+        cancelLock.lock()
+        if let document {
+            av_document_close(document)
+        }
+        cancelLock.unlock()
+    }
+
     static let linearDeflection = 0.12
     static let angularDeflection = 0.5
 
@@ -245,38 +253,6 @@ final class KernelClient: @unchecked Sendable {
         defer { error.deallocate() }
         guard let result = av_document_face_info_json(document, nodeID, faceIndex, error) else {
             throw KernelError(message: errorMessage(error, fallback: "Face info failed"))
-        }
-        defer { av_string_free(result) }
-        return String(cString: result)
-    }
-
-    func faceNormal(nodeID: String, faceIndex: Int32, x: Double, y: Double, z: Double) throws -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let document else {
-            throw KernelError(message: "No STEP document is open")
-        }
-        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
-        defer { error.deallocate() }
-        guard let result = av_document_face_normal_json(
-            document, nodeID, faceIndex, x, y, z, error
-        ) else {
-            throw KernelError(message: errorMessage(error, fallback: "Face normal failed"))
-        }
-        defer { av_string_free(result) }
-        return String(cString: result)
-    }
-
-    func entityDirection(nodeID: String, kind: Int32, index: Int32) throws -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let document else {
-            throw KernelError(message: "No STEP document is open")
-        }
-        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
-        defer { error.deallocate() }
-        guard let result = av_document_entity_direction_json(document, nodeID, kind, index, error) else {
-            throw KernelError(message: errorMessage(error, fallback: "Entity direction failed"))
         }
         defer { av_string_free(result) }
         return String(cString: result)

@@ -1592,52 +1592,10 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   hideSnapType();
   if (moved > 6) return;
 
-  const edgeRadius = angleReferencePickMode
+  const edgeRadius = measureMode && (measureKind === 'edge' || measureKind === 'angle')
     ? (event.pointerType === 'mouse' ? 12 : 26)
-    : measureMode && (measureKind === 'edge' || measureKind === 'angle')
-      ? (event.pointerType === 'mouse' ? 12 : 26)
-      : 0;
+    : 0;
   const hit = pick(event.clientX, event.clientY, edgeRadius);
-  if (angleReferencePickMode) {
-    if (hit && hit.edgeIndex !== null) {
-      post('angleReferencePick', {
-        nodeId: hit.partId,
-        kind: 'edge',
-        index: hit.edgeIndex,
-      });
-    } else if (hit && hit.faceIndex >= 0) {
-      post('angleReferencePick', {
-        nodeId: hit.partId,
-        kind: 'face',
-        index: hit.faceIndex,
-      });
-    } else {
-      post('angleReferencePick', { cancelled: true });
-    }
-    setAngleReferencePickMode(false);
-    return;
-  }
-  if (sectionPickMode) {
-    if (sectionPickMode === 'three') {
-      if (hit) addSectionPickPoint(hit.point);
-      return;
-    }
-    if (hit && hit.normal) {
-      if (hit.faceIndex >= 0) {
-        post('sectionFacePick', {
-          nodeId: hit.partId,
-          faceIndex: hit.faceIndex,
-          point: hit.point.toArray(),
-          normal: hit.normal.toArray(),
-        });
-      } else {
-        setSectionFromFace(hit.point, hit.normal);
-        post('sectionFace', { kind: 'face' });
-      }
-      setSectionPickMode(false);
-    }
-    return;
-  }
   if (!hit) {
     if (!measureMode) selectPart(null);
     return;
@@ -2164,6 +2122,21 @@ function setHint(text: string): void {
   hintEl.textContent = text;
 }
 
+function handleCommand(json: string): void {
+  try {
+    const command = JSON.parse(json) as { command?: string; args?: unknown[] };
+    if (!command.command) return;
+    const target = (api as Record<string, unknown>)[command.command];
+    if (typeof target === "function") {
+      (target as (...args: unknown[]) => void)(...(command.args ?? []));
+    } else {
+      post("error", { message: `Unknown viewer command: ${command.command}` });
+    }
+  } catch (error) {
+    post("error", { message: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 const api = {
   setVisibility,
   isolate,
@@ -2174,35 +2147,19 @@ const api = {
   resetView,
   setDisplayMode,
   setMeasureMode,
-  setAngleReferencePickMode,
+  handleCommand,
   clearMeasurement,
   select: selectPart,
-  setHint,
-  loadMeshFromURL,
-  loadModel,
   beginModel,
   addModelPart,
   endModel,
-  showMeasurement,
-  createMeasurementAnnotation,
-  showEdgeMeasurement,
-  removeAnnotation,
-  focusAnnotation,
   debugMeasure,
   debugInspect,
-  debugSectionFace,
-  debugSectionThreePoints,
   debugEdgeMeasure,
   debugVertexMeasure,
-  debugEntityAngle,
   debugEdgeAnglePick,
-  measureSection,
   setSection,
-  setSectionPickMode,
-  setSectionFromFaceExact,
   setPartGhost,
-  debugSectionBRepFace,
-  debugSectionBRepCurvedFace,
 };
 
 declare global {
@@ -2232,7 +2189,6 @@ function render(): void {
     controls.update();
     renderer.render(scene, camera);
     labelRenderer.render(scene, camera);
-    layoutAnnotationLabels();
   } catch (error) {
     post('error', { message: `render: ${error instanceof Error ? error.message : String(error)}` });
   }

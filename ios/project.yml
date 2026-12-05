@@ -107,6 +107,19 @@ targets:
                 - application/step
                 - model/step
 
+  AssemViewTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: AssemViewTests
+    dependencies:
+      - target: AssemView
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.assemview.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   AssemView:
     build:
@@ -114,5 +127,9 @@ schemes:
         AssemView: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - AssemViewTests
     archive:
       config: Release

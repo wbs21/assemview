@@ -81,6 +81,15 @@ struct ViewportView: View {
                     model.bridge.debugMeasure()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestAngle") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    model.setMeasurementMode(.angle)
+                    if !model.isMeasuring {
+                        model.toggleMeasure()
+                    }
+                    model.bridge.debugMeasure()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestInspect") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugInspect()
@@ -327,6 +336,7 @@ struct ViewportView: View {
         switch model.measurementMode {
         case .smart: "Tap an entity to measure"
         case .distance: "Choose two points to measure"
+        case .angle: "Tap two faces to measure the angle"
         case .edge: "Tap an edge to measure its length"
         case .face: "Tap a face to inspect"
         }
@@ -335,18 +345,31 @@ struct ViewportView: View {
     private func measurementCard(_ measurement: Measurement) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Distance")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Text(measurement.display)
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-
-                if let angle = measurement.angle {
-                    Text("Angle \(angle.formatted(.number.precision(.fractionLength(0...2))))°")
+                if measurement.mode == .angle, let angleDisplay = measurement.angleDisplay {
+                    Text("Angle")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text(angleDisplay)
+                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                    Text("Distance \(measurement.display)")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                } else {
+                    Text("Distance")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Text(measurement.display)
+                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+
+                    if let angle = measurement.angle {
+                        Text("Angle \(angle.formatted(.number.precision(.fractionLength(0...2))))°")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
                 }
             }
 

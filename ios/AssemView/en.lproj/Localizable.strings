@@ -117,3 +117,6 @@
 "Tap an entity to measure" = "Tap an entity to measure";
 "Tap an edge to measure its length" = "Tap an edge to measure its length";
 "Tap a face to inspect" = "Tap a face to inspect";
+
+"Angle" = "Angle";
+"Tap two faces to measure the angle" = "Tap two faces to measure the angle";

@@ -117,3 +117,6 @@
 "Tap an entity to measure" = "点选实体进行测量";
 "Tap an edge to measure its length" = "点选一条边测量长度";
 "Tap a face to inspect" = "点选一个面查看信息";
+
+"Angle" = "角度";
+"Tap two faces to measure the angle" = "点选两个面测量夹角";

@@ -31,6 +31,7 @@ enum DisplayMode: String, CaseIterable, Identifiable {
 enum MeasurementMode: String, CaseIterable, Identifiable {
     case smart
     case distance
+    case angle
     case edge
     case face
 
@@ -39,6 +40,7 @@ enum MeasurementMode: String, CaseIterable, Identifiable {
         switch self {
         case .smart: L10n.text("Smart")
         case .distance: L10n.text("Distance")
+        case .angle: L10n.text("Angle")
         case .edge: L10n.text("Edge")
         case .face: L10n.text("Face")
         }
@@ -75,12 +77,25 @@ struct Measurement: Identifiable, Equatable {
     let unit: String
     let exact: Bool
     let angle: Double?
+    let mode: MeasurementMode
 
-    init(value: Double, unit: String, exact: Bool, angle: Double? = nil) {
+    init(
+        value: Double,
+        unit: String,
+        exact: Bool,
+        angle: Double? = nil,
+        mode: MeasurementMode = .distance
+    ) {
         self.value = value
         self.unit = unit
         self.exact = exact
         self.angle = angle
+        self.mode = mode
+    }
+
+    var angleDisplay: String? {
+        guard let angle else { return nil }
+        return "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
     }
 
     var display: String {
@@ -224,7 +239,8 @@ final class AppModel {
             measurement = Measurement(
                 value: value,
                 unit: message["unit"] as? String ?? "mm",
-                exact: message["exact"] as? Bool ?? false
+                exact: message["exact"] as? Bool ?? false,
+                mode: measurementMode
             )
 
         case "explode":
@@ -913,7 +929,8 @@ final class AppModel {
                         value: value,
                         unit: object["unit"] as? String ?? "mm",
                         exact: object["exact"] as? Bool ?? true,
-                        angle: object["angle"] as? Double
+                        angle: object["angle"] as? Double,
+                        mode: self.measurementMode
                     )
                     self.faceInfo = nil
                     self.edgeInfo = nil

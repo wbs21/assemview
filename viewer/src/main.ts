@@ -26,6 +26,7 @@ const T = {
   measureHint: text('Tap two points to measure', '点选两个点测量距离'),
   edgeHint: text('Tap an edge to measure its length', '点选一条边测量长度'),
   faceHint: text('Tap a face to inspect', '点选一个面查看信息'),
+  angleHint: text('Tap two faces to measure the angle', '点选两个面测量夹角'),
   sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
   sectionThreeHint: text('Tap three points to set the section plane', '点选三个点设置剖切平面'),
   startPoint: text('Start', '起点'),
@@ -750,7 +751,7 @@ snapMarker.renderOrder = 11;
 scene.add(snapMarker);
 let edgeHighlight: THREE.Line | null = null;
 let measureMode = false;
-type MeasureKind = 'smart' | 'distance' | 'edge' | 'face';
+type MeasureKind = 'smart' | 'distance' | 'angle' | 'edge' | 'face';
 let measureKind: MeasureKind = 'smart';
 const measurePoints: THREE.Vector3[] = [];
 const measureRefs: Array<{ nodeId: string; faceIndex: number }> = [];
@@ -839,10 +840,13 @@ function buildSnapPoints(edgePoints: Map<number, THREE.Vector3[]>): THREE.Vector
   return [...unique.values()];
 }
 
-function findSnapPoint(clientX: number, clientY: number): { point: THREE.Vector3; partId: string } | null {
+function findSnapPoint(
+  clientX: number,
+  clientY: number,
+  threshold = 16,
+): { point: THREE.Vector3; partId: string } | null {
   const rect = renderer.domElement.getBoundingClientRect();
   let best: { point: THREE.Vector3; partId: string; distance: number } | null = null;
-  const threshold = 16;
   for (const part of allParts) {
     if (!part.group.visible) continue;
     for (const point of part.snapPoints) {
@@ -859,12 +863,12 @@ function findSnapPoint(clientX: number, clientY: number): { point: THREE.Vector3
   return best ? { point: best.point, partId: best.partId } : null;
 }
 
-function updateSnapMarker(clientX: number, clientY: number): void {
+function updateSnapMarker(clientX: number, clientY: number, threshold = 16): void {
   if (!measureMode || measureKind !== 'smart') {
     snapMarker.visible = false;
     return;
   }
-  const snap = findSnapPoint(clientX, clientY);
+  const snap = findSnapPoint(clientX, clientY, threshold);
   if (!snap) {
     snapMarker.visible = false;
     return;
@@ -1103,12 +1107,16 @@ function pick(clientX: number, clientY: number): {
 
 renderer.domElement.addEventListener('pointerdown', (event) => {
   pointerDownAt = { x: event.clientX, y: event.clientY };
-  snapMarker.visible = false;
+  if (event.pointerType === 'touch') {
+    updateSnapMarker(event.clientX, event.clientY, 26);
+  } else {
+    snapMarker.visible = false;
+  }
 });
 
 renderer.domElement.addEventListener('pointermove', (event) => {
   if (pointerDownAt) return;
-  updateSnapMarker(event.clientX, event.clientY);
+  updateSnapMarker(event.clientX, event.clientY, event.pointerType === 'mouse' ? 16 : 26);
 });
 
 renderer.domElement.addEventListener('pointerleave', () => {
@@ -1163,7 +1171,14 @@ renderer.domElement.addEventListener('pointerup', (event) => {
       return;
     }
 
-    const snap = findSnapPoint(event.clientX, event.clientY);
+    if (measureKind === 'angle') {
+      if (hit.faceIndex >= 0) {
+        addMeasurePoint(hit.point, hit.partId, hit.faceIndex, hit.partId);
+      }
+      return;
+    }
+
+    const snap = findSnapPoint(event.clientX, event.clientY, event.pointerType === 'mouse' ? 16 : 26);
     if (snap) {
       addMeasureVertex(snap.point, snap.partId);
       return;
@@ -1603,16 +1618,18 @@ function showToast(message: string): void {
 
 function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
   measureMode = enabled;
-  measureKind = mode === 'distance' || mode === 'edge' || mode === 'face' ? mode : 'smart';
+  measureKind = mode === 'distance' || mode === 'angle' || mode === 'edge' || mode === 'face' ? mode : 'smart';
   crosshairEl.classList.toggle('on', enabled);
   if (enabled) {
     hintEl.textContent = measureKind === 'distance'
       ? T.measureHint
-      : measureKind === 'edge'
-        ? T.edgeHint
-        : measureKind === 'face'
-          ? T.faceHint
-          : T.smartHint;
+      : measureKind === 'angle'
+        ? T.angleHint
+        : measureKind === 'edge'
+          ? T.edgeHint
+          : measureKind === 'face'
+            ? T.faceHint
+            : T.smartHint;
   } else {
     hintEl.textContent = T.hint;
   }

@@ -451,3 +451,31 @@
 "This BOM override file uses an unsupported format version (%d)." = "该 BOM 覆盖文件使用了不支持的格式版本（%d）。";
 
 "Position uses datum A as origin, datum B as rotation and optional datum C as a secondary shift. Form results are evaluated against the sampled section after saving." = "位置度以基准 A 为原点、基准 B 为旋转，可选基准 C 作为二次偏移；形状/轮廓结果在保存后按采样剖面计算。";
+
+"Diagonal" = "斜线";
+"Dots" = "点阵";
+"Grid" = "网格";
+"Solid" = "纯色";
+"Secondary Logo Position" = "第二 Logo 位置";
+"Primary Logo Size" = "主 Logo 尺寸";
+"Secondary Logo Size" = "第二 Logo 尺寸";
+"Background Pattern" = "背景图案";
+"No mesh data for this face" = "该面没有可用网格数据";
+"Select a face first" = "请先选择面";
+"The BOM metadata signature is invalid. The file may have been modified." = "BOM 元数据签名无效，文件可能已被修改。";
+"3D GD&T" = "3D GD&T";
+"3D Surface GD&T" = "3D 曲面 GD&T";
+"Surface" = "曲面";
+"Vertices" = "顶点";
+"Re-run 3D Analysis" = "重新执行 3D 分析";
+"Form" = "形状";
+"Datum A Frame" = "基准 A 坐标系";
+"Origin" = "原点";
+"Normal" = "法向";
+"Axis B" = "B 轴";
+"Axis C" = "C 轴";
+"RMS" = "RMS";
+"Select a face, then run 3D GD&T." = "选择面后执行 3D GD&T。";
+"Datum A is the least-squares local plane from the selected face mesh. B and C are the in-plane and normal directions of that local frame." = "基准 A 是由所选面网格拟合的局部平面；B/C 是该局部坐标系的平面内与法向方向。";
+
+"Form values are best-fit-plane residuals; true flatness is only meaningful for planar faces." = "形状值是基于最佳拟合平面的残差；真正的平面度仅对平面面有意义。";

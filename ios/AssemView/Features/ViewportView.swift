@@ -270,6 +270,29 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestSurfaceGDT") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
+                    model.bridge.debugInspect()
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
+                    model.runSurfaceGDT()
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 16) {
+                    if let result = model.surfaceGDTResult {
+                        NSLog(
+                            "[AssemView] surface gdt type=%@ vertices=%d flatness=%.4f profile=%.4f rms=%.4f pass=%d",
+                            result.faceType,
+                            result.vertexCount,
+                            result.flatness,
+                            result.profile,
+                            result.rms,
+                            result.passed ? 1 : 0
+                        )
+                    } else {
+                        NSLog("[AssemView] surface gdt result=nil face=%@/%d", model.selectedFaceNodeID ?? "nil", model.selectedFaceIndex ?? -1)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestInspect") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugInspect()
@@ -330,6 +353,10 @@ struct ViewportView: View {
                     model.reportHeaderTitleColorHex = "#4A148C"
                     model.reportHeaderBackgroundHex = "#FFF3E0"
                     model.reportDualLogoEnabled = true
+                    model.reportSecondaryLogoPosition = .left
+                    model.reportLogoScale = 0.8
+                    model.reportSecondaryLogoScale = 1.2
+                    model.reportHeaderPattern = .grid
                     model.setReportLogo(demoLogo())
                     model.setSecondaryLogo(demoSecondaryLogo())
                     model.reportTitle = "Dual Logo Report"
@@ -450,13 +477,28 @@ struct ViewportView: View {
                         model.saveCurrentReportTemplate(named: "Custom Font Template")
                         let templateURL = model.exportReportTemplates()
                         let templateSize = templateURL.flatMap { try? Data(contentsOf: $0).count } ?? 0
+                        let embeddedBytes = model.reportTemplates
+                            .first(where: { $0.name == "Custom Font Template" })?
+                            .customFontData?.count ?? 0
+                        model.removeCustomHeaderFont()
+                        if let template = model.reportTemplates.first(where: { $0.name == "Custom Font Template" }) {
+                            model.applyReportTemplate(template)
+                        }
                         NSLog(
-                            "[AssemView] custom font=%@ display=%@ file=%@ templateBytes=%d",
+                            "[AssemView] custom font=%@ display=%@ file=%@ templateBytes=%d embeddedFont=%d applied=%@",
                             model.customHeaderFontName ?? "nil",
                             model.customHeaderFontDisplayName ?? "nil",
                             model.customHeaderFontFile ?? "nil",
-                            templateSize
+                            templateSize,
+                            embeddedBytes,
+                            model.reportHeaderFont.rawValue
                         )
+                        if let data = model.makeReportPreviewPDF() {
+                            let url = FileManager.default.temporaryDirectory
+                                .appendingPathComponent("assemview-custom-font-subset.pdf")
+                            try? data.write(to: url)
+                            NSLog("[AssemView] custom subset preview: %@", url.path)
+                        }
                     } catch {
                         NSLog("[AssemView] custom font error: %@", error.localizedDescription)
                     }
@@ -1164,6 +1206,22 @@ struct ViewportView: View {
             }
 
             Spacer(minLength: 8)
+
+            Button {
+                model.runSurfaceGDT()
+            } label: {
+                Image(systemName: "ruler")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 30)
+                    .background(.white.opacity(0.08), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("3D GD&T"))
+            .sheet(isPresented: $model.isSurfaceGDTOpen) {
+                SurfaceGDTPanel(model: model)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
 
             Button {
                 model.dismissMeasurement()

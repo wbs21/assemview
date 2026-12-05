@@ -103,7 +103,7 @@ struct MeasurementHistoryPanel: View {
             }
             .fileImporter(
                 isPresented: $showTemplateImporter,
-                allowedContentTypes: [.json]
+                allowedContentTypes: [.json, UTType(filenameExtension: "avtemplates") ?? .data]
             ) { result in
                 switch result {
                 case .success(let url):
@@ -263,6 +263,38 @@ struct MeasurementHistoryPanel: View {
                 supportsOpacity: false
             )
             Toggle("Dual Logo Layout", isOn: $model.reportDualLogoEnabled)
+            Picker("Secondary Logo Position", selection: $model.reportSecondaryLogoPosition) {
+                ForEach(ReportLogoPosition.allCases) { position in
+                    Text(position.title).tag(position)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Primary Logo Size")
+                    Spacer()
+                    Text(String(format: "%.1f×", model.reportLogoScale))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                Slider(value: $model.reportLogoScale, in: 0.5...1.8, step: 0.1)
+                    .tint(.accentColor)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Secondary Logo Size")
+                    Spacer()
+                    Text(String(format: "%.1f×", model.reportSecondaryLogoScale))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                Slider(value: $model.reportSecondaryLogoScale, in: 0.5...1.8, step: 0.1)
+                    .tint(.accentColor)
+            }
+            Picker("Background Pattern", selection: $model.reportHeaderPattern) {
+                ForEach(HeaderBackgroundPattern.allCases) { pattern in
+                    Text(pattern.title).tag(pattern)
+                }
+            }
             PhotosPicker(selection: $secondaryLogoItem, matching: .images) {
                 Label(
                     model.reportSecondaryLogoImage == nil ? "Choose Secondary Logo" : "Replace Secondary Logo",
@@ -525,6 +557,10 @@ struct MeasurementHistoryPanel: View {
             && (template.headerBackground ?? "#FFFFFF") == model.reportHeaderBackgroundHex
             && (template.logoPosition ?? .automatic) == model.reportLogoPosition
             && (template.dualLogo ?? false) == model.reportDualLogoEnabled
+            && (template.secondaryLogoPosition ?? .right) == model.reportSecondaryLogoPosition
+            && (template.logoScale ?? 1) == model.reportLogoScale
+            && (template.secondaryLogoScale ?? 1) == model.reportSecondaryLogoScale
+            && (template.headerPattern ?? .solid) == model.reportHeaderPattern
             && template.secondaryLogoPNG == model.reportSecondaryLogoPNG
             && (template.effectiveHeaderFont != .custom || template.customFontName == model.customHeaderFontName)
     }

@@ -58,6 +58,10 @@ enum MeasurementReport {
         logoPosition: ReportLogoPosition = .automatic,
         dualLogo: Bool = false,
         secondaryLogo: UIImage? = nil,
+        secondaryLogoPosition: ReportLogoPosition = .right,
+        logoScale: Double = 1,
+        secondaryLogoScale: Double = 1,
+        headerPattern: HeaderBackgroundPattern = .solid,
         sectionFeatures: [SectionFeature] = [],
         sectionTolerance: Double = 0
     ) -> Data? {
@@ -92,6 +96,10 @@ enum MeasurementReport {
                         headerBackgroundHex: headerBackgroundHex,
                         dualLogo: dualLogo,
                         secondaryLogo: secondaryLogo,
+                secondaryLogoPosition: secondaryLogoPosition,
+                        logoScale: logoScale,
+                        secondaryLogoScale: secondaryLogoScale,
+                        headerPattern: headerPattern,
                 y: y
             )
             if let modelInfo {
@@ -121,6 +129,10 @@ enum MeasurementReport {
                         headerBackgroundHex: headerBackgroundHex,
                         dualLogo: dualLogo,
                         secondaryLogo: secondaryLogo,
+                        secondaryLogoPosition: secondaryLogoPosition,
+                        logoScale: logoScale,
+                        secondaryLogoScale: secondaryLogoScale,
+                        headerPattern: headerPattern,
                         y: y
                     )
                     y = drawMeasurementHeader(y: y)
@@ -160,6 +172,10 @@ enum MeasurementReport {
                         headerBackgroundHex: headerBackgroundHex,
                         dualLogo: dualLogo,
                         secondaryLogo: secondaryLogo,
+                        secondaryLogoPosition: secondaryLogoPosition,
+                        logoScale: logoScale,
+                        secondaryLogoScale: secondaryLogoScale,
+                        headerPattern: headerPattern,
                         y: featureY
                     )
                     featureY = drawSectionFeatureHeader(
@@ -205,6 +221,10 @@ enum MeasurementReport {
                         headerBackgroundHex: headerBackgroundHex,
                         dualLogo: dualLogo,
                         secondaryLogo: secondaryLogo,
+                        secondaryLogoPosition: secondaryLogoPosition,
+                        logoScale: logoScale,
+                        secondaryLogoScale: secondaryLogoScale,
+                        headerPattern: headerPattern,
                         y: gdtY
                     )
                     gdtY = drawGDTFrameHeader(features: gdtFeatures, y: gdtY)
@@ -245,6 +265,10 @@ enum MeasurementReport {
                         headerBackgroundHex: headerBackgroundHex,
                         dualLogo: dualLogo,
                         secondaryLogo: secondaryLogo,
+                        secondaryLogoPosition: secondaryLogoPosition,
+                        logoScale: logoScale,
+                        secondaryLogoScale: secondaryLogoScale,
+                        headerPattern: headerPattern,
                         y: bomY
                     )
                     bomY = drawBOMHeader(bom: bom, documentName: documentName, y: bomY)
@@ -281,7 +305,11 @@ enum MeasurementReport {
                     headerTitleColorHex: headerTitleColorHex,
                     headerBackgroundHex: headerBackgroundHex,
                     dualLogo: dualLogo,
-                    secondaryLogo: secondaryLogo
+                    secondaryLogo: secondaryLogo,
+                        secondaryLogoPosition: secondaryLogoPosition,
+                        logoScale: logoScale,
+                        secondaryLogoScale: secondaryLogoScale,
+                        headerPattern: headerPattern
                 )
             }
 
@@ -292,6 +320,72 @@ enum MeasurementReport {
     private static func fillPage(_ context: CGContext) {
         context.setFillColor(UIColor.white.cgColor)
         context.fill(pageRect)
+    }
+
+    private static func drawHeaderBand(
+        in rect: CGRect,
+        backgroundHex: String,
+        pattern: HeaderBackgroundPattern,
+        accent: UIColor
+    ) {
+        let context = UIGraphicsGetCurrentContext()
+        context?.saveGState()
+        UIBezierPath(rect: rect).addClip()
+        if backgroundHex.uppercased() != "#FFFFFF" {
+            headerAccentColor(backgroundHex).setFill()
+            UIBezierPath(rect: rect).fill()
+        }
+        guard pattern != .solid else {
+            context?.restoreGState()
+            return
+        }
+        let patternColor = accent.withAlphaComponent(0.13)
+        patternColor.setStroke()
+        patternColor.setFill()
+        switch pattern {
+        case .solid:
+            break
+        case .dots:
+            var y = rect.minY + 8
+            while y < rect.maxY {
+                var x = rect.minX + 8
+                while x < rect.maxX {
+                    UIBezierPath(ovalIn: CGRect(x: x, y: y, width: 2, height: 2)).fill()
+                    x += 16
+                }
+                y += 16
+            }
+        case .grid:
+            var x = rect.minX
+            while x < rect.maxX {
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: x, y: rect.minY))
+                path.addLine(to: CGPoint(x: x, y: rect.maxY))
+                path.lineWidth = 0.5
+                path.stroke()
+                x += 24
+            }
+            var y = rect.minY
+            while y < rect.maxY {
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: rect.minX, y: y))
+                path.addLine(to: CGPoint(x: rect.maxX, y: y))
+                path.lineWidth = 0.5
+                path.stroke()
+                y += 24
+            }
+        case .diagonal:
+            var offset = -rect.height
+            while offset < rect.width {
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: rect.minX + offset, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.minX + offset + rect.height, y: rect.minY))
+                path.lineWidth = 0.7
+                path.stroke()
+                offset += 24
+            }
+        }
+        context?.restoreGState()
     }
 
     private static func drawHeader(
@@ -309,6 +403,10 @@ enum MeasurementReport {
         headerBackgroundHex: String,
         dualLogo: Bool,
         secondaryLogo: UIImage?,
+        secondaryLogoPosition: ReportLogoPosition,
+        logoScale: Double,
+        secondaryLogoScale: Double,
+        headerPattern: HeaderBackgroundPattern,
         y: CGFloat
     ) -> CGFloat {
         let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
@@ -321,50 +419,104 @@ enum MeasurementReport {
         let position = resolvedLogoPosition(logoPosition, template: template)
         let accent = headerAccentColor(headerColorHex)
         let titleTint = headerAccentColor(headerTitleColorHex)
-        if headerBackgroundHex.uppercased() != "#FFFFFF" {
-            headerAccentColor(headerBackgroundHex).setFill()
-            let bandHeight = y + renderedTitleSize + 65
-            UIBezierPath(rect: CGRect(x: 0, y: 0, width: pageRect.width, height: bandHeight)).fill()
+        let bandHeight = y + renderedTitleSize + 65 + (company.isEmpty ? 0 : 16)
+        if headerBackgroundHex.uppercased() != "#FFFFFF" || headerPattern != .solid {
+            drawHeaderBand(
+                in: CGRect(x: 0, y: 0, width: pageRect.width, height: bandHeight),
+                backgroundHex: headerBackgroundHex,
+                pattern: headerPattern,
+                accent: accent
+            )
         }
 
         var textX = margin
         var textWidth = fullWidth
         var cursor = y
         var logoBottom = y
+        let primaryScale = min(1.8, max(0.4, CGFloat(logoScale)))
+        let secondaryScale = min(1.8, max(0.4, CGFloat(secondaryLogoScale)))
+        let baseLogoWidth: CGFloat = compact ? 40 : 76
+        let baseLogoHeight: CGFloat = compact ? 40 : 46
+        let secondaryPosition = secondaryLogoPosition == .automatic
+            ? (position == .left ? .right : .left)
+            : secondaryLogoPosition
 
         if dualLogo, let secondaryLogo {
-            let logoWidth: CGFloat = compact ? 40 : 76
-            let logoHeight: CGFloat = compact ? 40 : 46
-            if let logo {
-                drawLogo(logo, in: CGRect(x: margin, y: y, width: logoWidth, height: logoHeight))
+            var leftLogos: [(UIImage, CGFloat)] = []
+            var rightLogos: [(UIImage, CGFloat)] = []
+            var centerLogos: [(UIImage, CGFloat)] = []
+            if let logo, position != .hidden {
+                switch position {
+                case .left: leftLogos.append((logo, primaryScale))
+                case .right: rightLogos.append((logo, primaryScale))
+                case .center: centerLogos.append((logo, primaryScale))
+                case .automatic, .hidden: break
+                }
             }
-            drawLogo(
-                secondaryLogo,
-                in: CGRect(x: pageRect.maxX - margin - logoWidth, y: y, width: logoWidth, height: logoHeight)
-            )
-            textX = margin + logoWidth + 14
-            textWidth = fullWidth - logoWidth * 2 - 28
-            logoBottom = y + logoHeight + 4
+            switch secondaryPosition {
+            case .left: leftLogos.append((secondaryLogo, secondaryScale))
+            case .right: rightLogos.append((secondaryLogo, secondaryScale))
+            case .center: centerLogos.append((secondaryLogo, secondaryScale))
+            case .automatic, .hidden: break
+            }
+
+            var leftCursor = margin
+            var maxSideHeight: CGFloat = 0
+            for (image, scale) in leftLogos {
+                let width = baseLogoWidth * scale
+                let height = baseLogoHeight * scale
+                drawLogo(image, in: CGRect(x: leftCursor, y: y, width: width, height: height))
+                leftCursor += width + 6
+                maxSideHeight = max(maxSideHeight, height)
+            }
+            let leftWidth = leftLogos.isEmpty ? 0 : leftCursor - margin - 6
+
+            var rightCursor = pageRect.maxX - margin
+            for (image, scale) in rightLogos {
+                let width = baseLogoWidth * scale
+                let height = baseLogoHeight * scale
+                rightCursor -= width
+                drawLogo(image, in: CGRect(x: rightCursor, y: y, width: width, height: height))
+                rightCursor -= 6
+                maxSideHeight = max(maxSideHeight, height)
+            }
+            let rightWidth = rightLogos.isEmpty ? 0 : (pageRect.maxX - margin) - rightCursor - 6
+
+            if !centerLogos.isEmpty {
+                let heights = centerLogos.map { baseLogoHeight * $0.1 }
+                let centerHeight = heights.max() ?? baseLogoHeight
+                let widths = centerLogos.map { baseLogoWidth * $0.1 }
+                let totalWidth = widths.reduce(0, +) + CGFloat(max(0, centerLogos.count - 1)) * 6
+                var centerX = pageRect.midX - totalWidth / 2
+                for (index, item) in centerLogos.enumerated() {
+                    let width = widths[index]
+                    drawLogo(item.0, in: CGRect(x: centerX, y: y, width: width, height: heights[index]))
+                    centerX += width + 6
+                }
+                cursor = y + centerHeight + 8
+            }
+            textX = margin + leftWidth + (leftWidth > 0 ? 12 : 0)
+            textWidth = fullWidth - leftWidth - rightWidth
+                - (leftWidth > 0 ? 12 : 0)
+                - (rightWidth > 0 ? 12 : 0)
+            logoBottom = y + maxSideHeight + 4
         } else if let logo, position != .hidden {
+            let logoWidth = baseLogoWidth * primaryScale
+            let logoHeight = baseLogoHeight * primaryScale
             switch position {
             case .left:
-                let logoWidth: CGFloat = compact ? 40 : 86
-                let logoHeight: CGFloat = compact ? 40 : 54
                 drawLogo(logo, in: CGRect(x: margin, y: y, width: logoWidth, height: logoHeight))
                 textX = margin + logoWidth + 12
                 textWidth = fullWidth - logoWidth - 12
                 logoBottom = y + logoHeight + 4
             case .right:
-                let logoWidth: CGFloat = compact ? 40 : 86
-                let logoHeight: CGFloat = compact ? 40 : 54
                 drawLogo(logo, in: CGRect(x: pageRect.maxX - margin - logoWidth, y: y, width: logoWidth, height: logoHeight))
                 textWidth = fullWidth - logoWidth - 12
                 logoBottom = y + logoHeight + 4
             case .center:
-                let logoHeight: CGFloat = compact ? 40 : 46
                 let ratio = logo.size.width / max(logo.size.height, 1)
-                let logoWidth = min(fullWidth, logoHeight * ratio)
-                drawLogo(logo, in: CGRect(x: pageRect.midX - logoWidth / 2, y: y, width: logoWidth, height: logoHeight))
+                let width = min(fullWidth, logoHeight * ratio)
+                drawLogo(logo, in: CGRect(x: pageRect.midX - width / 2, y: y, width: width, height: logoHeight))
                 cursor = y + logoHeight + 8
                 logoBottom = cursor
             case .automatic, .hidden:
@@ -465,6 +617,10 @@ enum MeasurementReport {
         headerBackgroundHex: String,
         dualLogo: Bool,
         secondaryLogo: UIImage?,
+        secondaryLogoPosition: ReportLogoPosition,
+        logoScale: Double,
+        secondaryLogoScale: Double,
+        headerPattern: HeaderBackgroundPattern,
         y: CGFloat
     ) -> CGFloat {
         let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
@@ -475,36 +631,98 @@ enum MeasurementReport {
         let position = resolvedLogoPosition(logoPosition, template: template)
         let accent = headerAccentColor(headerColorHex)
         let titleTint = headerAccentColor(headerTitleColorHex)
-        if headerBackgroundHex.uppercased() != "#FFFFFF" {
-            headerAccentColor(headerBackgroundHex).setFill()
-            UIBezierPath(rect: CGRect(x: 0, y: 0, width: pageRect.width, height: y + 64)).fill()
+        let bandRect = CGRect(x: 0, y: 0, width: pageRect.width, height: y + 64)
+        if headerBackgroundHex.uppercased() != "#FFFFFF" || headerPattern != .solid {
+            drawHeaderBand(
+                in: bandRect,
+                backgroundHex: headerBackgroundHex,
+                pattern: headerPattern,
+                accent: accent
+            )
         }
 
         var textX = margin
         var textWidth = fullWidth
         var cursor = y
+        let primaryScale = min(1.8, max(0.4, CGFloat(logoScale)))
+        let secondaryScale = min(1.8, max(0.4, CGFloat(secondaryLogoScale)))
+        let baseWidth: CGFloat = 46
+        let baseHeight: CGFloat = 22
+        let secondaryPosition = secondaryLogoPosition == .automatic
+            ? (position == .left ? .right : .left)
+            : secondaryLogoPosition
 
         if dualLogo, let secondaryLogo {
-            if let logo {
-                drawLogo(logo, in: CGRect(x: margin, y: y, width: 46, height: 22))
+            var leftLogos: [(UIImage, CGFloat)] = []
+            var rightLogos: [(UIImage, CGFloat)] = []
+            var centerLogos: [(UIImage, CGFloat)] = []
+            if let logo, position != .hidden {
+                switch position {
+                case .left: leftLogos.append((logo, primaryScale))
+                case .right: rightLogos.append((logo, primaryScale))
+                case .center: centerLogos.append((logo, primaryScale))
+                case .automatic, .hidden: break
+                }
             }
-            drawLogo(secondaryLogo, in: CGRect(x: pageRect.maxX - margin - 46, y: y, width: 46, height: 22))
-            textX = margin + 56
-            textWidth = fullWidth - 112
+            switch secondaryPosition {
+            case .left: leftLogos.append((secondaryLogo, secondaryScale))
+            case .right: rightLogos.append((secondaryLogo, secondaryScale))
+            case .center: centerLogos.append((secondaryLogo, secondaryScale))
+            case .automatic, .hidden: break
+            }
+
+            var leftCursor = margin
+            var maxSideHeight: CGFloat = 0
+            for (image, scale) in leftLogos {
+                let width = baseWidth * scale
+                let height = baseHeight * scale
+                drawLogo(image, in: CGRect(x: leftCursor, y: y, width: width, height: height))
+                leftCursor += width + 6
+                maxSideHeight = max(maxSideHeight, height)
+            }
+            let leftWidth = leftLogos.isEmpty ? 0 : leftCursor - margin - 6
+            var rightCursor = pageRect.maxX - margin
+            for (image, scale) in rightLogos {
+                let width = baseWidth * scale
+                let height = baseHeight * scale
+                rightCursor -= width
+                drawLogo(image, in: CGRect(x: rightCursor, y: y, width: width, height: height))
+                rightCursor -= 6
+                maxSideHeight = max(maxSideHeight, height)
+            }
+            let rightWidth = rightLogos.isEmpty ? 0 : (pageRect.maxX - margin) - rightCursor - 6
+            if !centerLogos.isEmpty {
+                let heights = centerLogos.map { baseHeight * $0.1 }
+                let centerHeight = heights.max() ?? baseHeight
+                let widths = centerLogos.map { baseWidth * $0.1 }
+                let totalWidth = widths.reduce(0, +) + CGFloat(max(0, centerLogos.count - 1)) * 6
+                var centerX = pageRect.midX - totalWidth / 2
+                for (index, item) in centerLogos.enumerated() {
+                    drawLogo(item.0, in: CGRect(x: centerX, y: y, width: widths[index], height: heights[index]))
+                    centerX += widths[index] + 6
+                }
+                cursor = y + centerHeight + 5
+            }
+            textX = margin + leftWidth + (leftWidth > 0 ? 8 : 0)
+            textWidth = fullWidth - leftWidth - rightWidth
+                - (leftWidth > 0 ? 8 : 0)
+                - (rightWidth > 0 ? 8 : 0)
+            _ = maxSideHeight
         } else if let logo, position != .hidden {
+            let logoWidth = baseWidth * primaryScale
+            let logoHeight = baseHeight * primaryScale
             switch position {
             case .left:
-                drawLogo(logo, in: CGRect(x: margin, y: y, width: 46, height: 22))
-                textX = margin + 54
-                textWidth = fullWidth - 54
+                drawLogo(logo, in: CGRect(x: margin, y: y, width: logoWidth, height: logoHeight))
+                textX = margin + logoWidth + 8
+                textWidth = fullWidth - logoWidth - 8
             case .right:
-                drawLogo(logo, in: CGRect(x: pageRect.maxX - margin - 46, y: y, width: 46, height: 22))
-                textWidth = fullWidth - 54
+                drawLogo(logo, in: CGRect(x: pageRect.maxX - margin - logoWidth, y: y, width: logoWidth, height: logoHeight))
+                textWidth = fullWidth - logoWidth - 8
             case .center:
-                let logoHeight: CGFloat = 20
                 let ratio = logo.size.width / max(logo.size.height, 1)
-                let logoWidth = min(fullWidth, logoHeight * ratio)
-                drawLogo(logo, in: CGRect(x: pageRect.midX - logoWidth / 2, y: y, width: logoWidth, height: logoHeight))
+                let width = min(fullWidth, logoHeight * ratio)
+                drawLogo(logo, in: CGRect(x: pageRect.midX - width / 2, y: y, width: width, height: logoHeight))
                 cursor = y + logoHeight + 5
             case .automatic, .hidden:
                 break
@@ -1012,7 +1230,11 @@ enum MeasurementReport {
         headerTitleColorHex: String,
         headerBackgroundHex: String,
         dualLogo: Bool,
-        secondaryLogo: UIImage?
+        secondaryLogo: UIImage?,
+        secondaryLogoPosition: ReportLogoPosition,
+        logoScale: Double,
+        secondaryLogoScale: Double,
+        headerPattern: HeaderBackgroundPattern
     ) {
         var y = margin
         y = drawContinuationHeader(
@@ -1029,6 +1251,10 @@ enum MeasurementReport {
                         headerBackgroundHex: headerBackgroundHex,
                         dualLogo: dualLogo,
                         secondaryLogo: secondaryLogo,
+            secondaryLogoPosition: secondaryLogoPosition,
+                        logoScale: logoScale,
+                        secondaryLogoScale: secondaryLogoScale,
+                        headerPattern: headerPattern,
             y: y
         )
         drawText(

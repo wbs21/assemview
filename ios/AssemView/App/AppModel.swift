@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import UIKit
 import CoreText
+import CryptoKit
 
 enum DisplayMode: String, CaseIterable, Identifiable {
     case shadedEdges
@@ -62,6 +63,24 @@ enum ReportHeaderFont: String, CaseIterable, Identifiable, Codable {
         case .rounded: L10n.text("Rounded")
         case .monospaced: L10n.text("Monospaced")
         case .custom: L10n.text("Custom Font")
+        }
+    }
+}
+
+enum HeaderBackgroundPattern: String, CaseIterable, Identifiable, Codable {
+    case solid
+    case dots
+    case grid
+    case diagonal
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .solid: L10n.text("Solid")
+        case .dots: L10n.text("Dots")
+        case .grid: L10n.text("Grid")
+        case .diagonal: L10n.text("Diagonal")
         }
     }
 }
@@ -364,6 +383,10 @@ struct ReportTemplate: Codable, Identifiable, Equatable {
     var headerBackground: String?
     var dualLogo: Bool?
     var secondaryLogoPNG: Data?
+    var secondaryLogoPosition: ReportLogoPosition?
+    var logoScale: Double?
+    var secondaryLogoScale: Double?
+    var headerPattern: HeaderBackgroundPattern?
     var updatedAt: Date?
 
     var effectiveHeaderFont: ReportHeaderFont { headerFont ?? .system }
@@ -544,6 +567,7 @@ struct BOMCSVDocument: Identifiable, Equatable {
     let suggestedMapping: BOMCSVColumnMapping
     let formatVersion: Int?
     let modelHash: String?
+    let metadataSignature: String?
 }
 
 struct BOMOverrideDocument: Codable, Equatable {
@@ -578,6 +602,7 @@ enum BOMOverrideImportError: LocalizedError {
     case hashMismatch(String)
     case invalidDocument
     case unsupportedVersion(Int)
+    case signatureMismatch
 
     var errorDescription: String? {
         switch self {
@@ -587,6 +612,8 @@ enum BOMOverrideImportError: LocalizedError {
             L10n.text("The selected file is not a valid BOM override file.")
         case .unsupportedVersion(let version):
             L10n.format("This BOM override file uses an unsupported format version (%d).", version)
+        case .signatureMismatch:
+            L10n.text("The BOM metadata signature is invalid. The file may have been modified.")
         }
     }
 }
@@ -728,6 +755,21 @@ struct FaceInfo: Equatable {
     }
 }
 
+struct SurfaceGDTResult: Equatable {
+    let flatness: Double
+    let profile: Double
+    let rms: Double
+    let vertexCount: Int
+    let centroid: [Double]
+    let normal: [Double]
+    let axisB: [Double]
+    let axisC: [Double]
+    let tolerance: Double
+    let faceType: String
+
+    var passed: Bool { profile <= tolerance + 1e-9 }
+}
+
 struct KernelMesh: Sendable {
     let id: String
     let name: String
@@ -744,6 +786,11 @@ final class AppModel {
     var selectedNode: AssemblyNode?
     var measurement: Measurement?
     var faceInfo: FaceInfo?
+    var selectedFaceNodeID: String?
+    var selectedFaceIndex: Int32?
+    var surfaceGDTResult: SurfaceGDTResult?
+    var surfaceGDTTolerance: Double = 0.1
+    var isSurfaceGDTOpen = false
     var sectionProfile: SectionProfile?
     var edgeInfo: EdgeInfo?
     var sectionSVGURL: URL?
@@ -886,6 +933,22 @@ final class AppModel {
     var reportDualLogoEnabled: Bool = UserDefaults.standard.object(forKey: "reportDualLogoEnabled") as? Bool ?? false {
         didSet { UserDefaults.standard.set(reportDualLogoEnabled, forKey: "reportDualLogoEnabled") }
     }
+    var reportSecondaryLogoPosition: ReportLogoPosition = ReportLogoPosition(
+        rawValue: UserDefaults.standard.string(forKey: "reportSecondaryLogoPosition") ?? ""
+    ) ?? .right {
+        didSet { UserDefaults.standard.set(reportSecondaryLogoPosition.rawValue, forKey: "reportSecondaryLogoPosition") }
+    }
+    var reportLogoScale: Double = UserDefaults.standard.object(forKey: "reportLogoScale") as? Double ?? 1 {
+        didSet { UserDefaults.standard.set(reportLogoScale, forKey: "reportLogoScale") }
+    }
+    var reportSecondaryLogoScale: Double = UserDefaults.standard.object(forKey: "reportSecondaryLogoScale") as? Double ?? 1 {
+        didSet { UserDefaults.standard.set(reportSecondaryLogoScale, forKey: "reportSecondaryLogoScale") }
+    }
+    var reportHeaderPattern: HeaderBackgroundPattern = HeaderBackgroundPattern(
+        rawValue: UserDefaults.standard.string(forKey: "reportHeaderPattern") ?? ""
+    ) ?? .solid {
+        didSet { UserDefaults.standard.set(reportHeaderPattern.rawValue, forKey: "reportHeaderPattern") }
+    }
     var reportSecondaryLogoFileName: String? = UserDefaults.standard.string(forKey: "reportSecondaryLogoFileName") {
         didSet { UserDefaults.standard.set(reportSecondaryLogoFileName, forKey: "reportSecondaryLogoFileName") }
     }
@@ -950,6 +1013,7 @@ final class AppModel {
     private let fileManager = FileManager.default
 
     private var nodeIndex: [String: AssemblyNode] = [:]
+    var loadedMeshes: [String: KernelMesh] = [:]
 
     func handle(_ message: [String: Any]) {
         guard let type = message["type"] as? String else { return }
@@ -1614,6 +1678,10 @@ final class AppModel {
             logoPosition: reportLogoPosition,
             dualLogo: reportDualLogoEnabled,
             secondaryLogo: reportSecondaryLogoImage,
+            secondaryLogoPosition: reportSecondaryLogoPosition,
+            logoScale: reportLogoScale,
+            secondaryLogoScale: reportSecondaryLogoScale,
+            headerPattern: reportHeaderPattern,
             sectionFeatures: analysis?.features ?? [],
             sectionTolerance: sectionTolerance
         ) else {
@@ -2042,8 +2110,19 @@ final class AppModel {
         return (quantityUpdated, true, true)
     }
 
+    private func bomMetadataSignature(version: Int, hash: String) -> String {
+        let payload = "\(version)|\(hash)|AssemViewBOM"
+        return SHA256.hash(data: Data(payload.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
     func exportBOMOverridesCSV() -> URL? {
-        var csv = "FormatVersion,ModelHash,NodeID,Name,Path,Quantity,Material,MaterialID,Density,VolumeCM3,MassG\n"
+        let signature = bomMetadataSignature(
+            version: 2,
+            hash: lastFileHash ?? ""
+        )
+        var csv = "FormatVersion,ModelHash,MetadataSignature,NodeID,Name,Path,Quantity,Material,MaterialID,Density,VolumeCM3,MassG\n"
         for node in allPartNodes() {
             let overrideID = materialOverrideID(for: node)
             let material: String
@@ -2067,8 +2146,9 @@ final class AppModel {
             let volume = aggregate.volumeCM3.map { String(format: "%.4f", $0) } ?? ""
             let mass = aggregate.massGrams.map { String(format: "%.4f", $0) } ?? ""
             csv += [
-                "1",
+                "2",
                 lastFileHash ?? "",
+                signature,
                 node.id,
                 node.name,
                 bomPath(for: node),
@@ -2140,6 +2220,7 @@ final class AppModel {
         }
         let formatColumn = column(["formatversion", "format version", "version"])
         let hashColumn = column(["modelhash", "model hash"])
+        let signatureColumn = column(["metadatasignature", "metadata signature", "signature"])
         let firstDataRow = rows.first ?? []
         func metadata(_ index: Int?) -> String? {
             guard let index, index < firstDataRow.count else { return nil }
@@ -2152,7 +2233,8 @@ final class AppModel {
             hasHeader: hasHeader,
             suggestedMapping: mapping,
             formatVersion: metadata(formatColumn).flatMap(Int.init),
-            modelHash: metadata(hashColumn)
+            modelHash: metadata(hashColumn),
+            metadataSignature: metadata(signatureColumn)
         )
     }
 
@@ -2169,13 +2251,23 @@ final class AppModel {
         document: BOMCSVDocument,
         mapping: BOMCSVColumnMapping
     ) throws -> (quantities: Int, materials: Int, created: Int) {
-        if let version = document.formatVersion, version > 1 {
+        if let version = document.formatVersion, version > 2 {
             throw BOMOverrideImportError.unsupportedVersion(version)
         }
         if let fileHash = document.modelHash,
            let localHash = lastFileHash,
            fileHash != localHash {
             throw BOMOverrideImportError.hashMismatch(String(fileHash.prefix(12)) + "…")
+        }
+        if let version = document.formatVersion, version >= 2 {
+            guard let hash = document.modelHash,
+                  let signature = document.metadataSignature else {
+                throw BOMOverrideImportError.invalidDocument
+            }
+            let expected = bomMetadataSignature(version: version, hash: hash)
+            guard expected.caseInsensitiveCompare(signature) == .orderedSame else {
+                throw BOMOverrideImportError.signatureMismatch
+            }
         }
         var quantityUpdates = 0
         var materialUpdates = 0
@@ -2305,8 +2397,22 @@ final class AppModel {
     }
 
     private func customFontTemplateData() -> Data? {
-        guard let file = customHeaderFontFile else { return nil }
-        return try? Data(contentsOf: fontDirectoryURL.appendingPathComponent(file))
+        guard let file = customHeaderFontFile,
+              let full = try? Data(contentsOf: fontDirectoryURL.appendingPathComponent(file)) else {
+            return nil
+        }
+        var characters = Set((reportTitle + reportCompany + (lastFileName ?? "")).unicodeScalars)
+        for value in 32...126 {
+            if let scalar = Unicode.Scalar(value) {
+                characters.insert(scalar)
+            }
+        }
+        if let subset = FontSubsetter.subset(data: full, characters: characters),
+           let provider = CGDataProvider(data: subset as CFData),
+           CGFont(provider) != nil {
+            return subset
+        }
+        return full
     }
 
     private var customFontTemplateFileName: String? {
@@ -2349,6 +2455,10 @@ final class AppModel {
             headerBackground: reportHeaderBackgroundHex,
             dualLogo: reportDualLogoEnabled,
             secondaryLogoPNG: reportSecondaryLogoPNG,
+            secondaryLogoPosition: reportSecondaryLogoPosition,
+            logoScale: reportLogoScale,
+            secondaryLogoScale: reportSecondaryLogoScale,
+            headerPattern: reportHeaderPattern,
             updatedAt: .now
         )
         reportTemplates.removeAll { $0.name.caseInsensitiveCompare(finalName) == .orderedSame }
@@ -2409,6 +2519,10 @@ final class AppModel {
         reportHeaderBackgroundHex = template.headerBackground ?? "#FFFFFF"
         reportLogoPosition = template.logoPosition ?? .automatic
         reportDualLogoEnabled = template.dualLogo ?? false
+        reportSecondaryLogoPosition = template.secondaryLogoPosition ?? .right
+        reportLogoScale = template.logoScale ?? 1
+        reportSecondaryLogoScale = template.secondaryLogoScale ?? 1
+        reportHeaderPattern = template.headerPattern ?? .solid
         setSecondaryLogoPNG(template.secondaryLogoPNG)
     }
 
@@ -2427,10 +2541,16 @@ final class AppModel {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(document) else { return nil }
+        var payload = Data("AVT2".utf8)
+        if let compressed = try? (data as NSData).compressed(using: .zlib) as Data {
+            payload.append(compressed)
+        } else {
+            payload = Data("AVJ2".utf8) + data
+        }
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("assemview-report-templates.json")
+            .appendingPathComponent("assemview-report-templates.avtemplates")
         do {
-            try data.write(to: url, options: .atomic)
+            try payload.write(to: url, options: .atomic)
             return url
         } catch {
             return nil
@@ -2444,8 +2564,21 @@ final class AppModel {
     ) throws -> TemplateImportResult {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        guard let data = try? Data(contentsOf: url),
-              let document = try? decoder.decode(ReportTemplateDocument.self, from: data) else {
+        guard let raw = try? Data(contentsOf: url) else {
+            throw ReportTemplateImportError.invalidDocument
+        }
+        let data: Data
+        if raw.count > 4, raw.prefix(4) == Data("AVT2".utf8) {
+            guard let decompressed = try? (raw.dropFirst(4) as NSData).decompressed(using: .zlib) as Data else {
+                throw ReportTemplateImportError.invalidDocument
+            }
+            data = decompressed
+        } else if raw.count > 4, raw.prefix(4) == Data("AVJ2".utf8) {
+            data = Data(raw.dropFirst(4))
+        } else {
+            data = raw
+        }
+        guard let document = try? decoder.decode(ReportTemplateDocument.self, from: data) else {
             throw ReportTemplateImportError.invalidDocument
         }
         var added = 0
@@ -2501,6 +2634,10 @@ final class AppModel {
         reportHeaderBackgroundHex = "#FFFFFF"
         reportLogoPosition = .automatic
         reportDualLogoEnabled = false
+        reportSecondaryLogoPosition = .right
+        reportLogoScale = 1
+        reportSecondaryLogoScale = 1
+        reportHeaderPattern = .solid
         setSecondaryLogo(nil)
     }
 
@@ -2540,6 +2677,10 @@ final class AppModel {
             logoPosition: reportLogoPosition,
             dualLogo: reportDualLogoEnabled,
             secondaryLogo: reportSecondaryLogoImage,
+            secondaryLogoPosition: reportSecondaryLogoPosition,
+            logoScale: reportLogoScale,
+            secondaryLogoScale: reportSecondaryLogoScale,
+            headerPattern: reportHeaderPattern,
             sectionFeatures: analysis?.features ?? [],
             sectionTolerance: sectionTolerance
         )
@@ -4470,6 +4611,7 @@ final class AppModel {
                         )
                         await MainActor.run {
                             guard let self, self.loadToken == token else { return }
+                            self.loadedMeshes[part.id] = part
                             if let json = self.meshJSON(part) {
                                 self.bridge.addModelPart(json)
                             }
@@ -4528,6 +4670,7 @@ final class AppModel {
 
                     await MainActor.run {
                         guard let self, self.loadToken == token else { return }
+                        self.loadedMeshes[mesh.id] = mesh
                         if let json = self.meshJSON(mesh) {
                             self.bridge.addModelPart(json)
                         }
@@ -4584,6 +4727,177 @@ final class AppModel {
         return result
     }
 
+    func meshFileURL(named fileName: String) -> URL {
+        kernel.meshDirectory.appendingPathComponent(fileName)
+    }
+
+    func runSurfaceGDT() {
+        guard let nodeID = selectedFaceNodeID,
+              let faceIndex = selectedFaceIndex,
+              let mesh = loadedMeshes[nodeID] else {
+            status = L10n.text("Select a face first")
+            return
+        }
+        let url = meshFileURL(named: mesh.fileName)
+        let tolerance = surfaceGDTTolerance
+        let faceType = faceInfo?.type ?? "plane"
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                Self.computeSurfaceGDT(
+                    meshURL: url,
+                    faceIndex: faceIndex,
+                    tolerance: tolerance,
+                    faceType: faceType
+                )
+            }.value
+            await MainActor.run {
+                guard let self else { return }
+                if let result {
+                    self.surfaceGDTResult = result
+                    self.isSurfaceGDTOpen = true
+                } else {
+                    self.status = L10n.text("No mesh data for this face")
+                }
+            }
+        }
+    }
+
+    nonisolated private static func computeSurfaceGDT(
+        meshURL: URL,
+        faceIndex: Int32,
+        tolerance: Double,
+        faceType: String
+    ) -> SurfaceGDTResult? {
+        guard let data = try? Data(contentsOf: meshURL), data.count >= 24 else { return nil }
+        func u32(_ offset: Int) -> UInt32 {
+            data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: UInt32.self) }
+        }
+        func f32(_ offset: Int) -> Float {
+            data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: offset, as: Float.self) }
+        }
+        let magic = String(data: data.prefix(4), encoding: .ascii)
+        guard magic == "AVM1" else { return nil }
+        let vertexCount = Int(u32(8))
+        let indexCount = Int(u32(12))
+        let faceCount = Int(u32(16))
+        guard vertexCount > 0, indexCount > 0, faceCount > 0 else { return nil }
+        let positionsStart = 24
+        let indicesStart = positionsStart + vertexCount * 12
+        let facesStart = indicesStart + indexCount * 4
+        guard facesStart + faceCount * 16 <= data.count else { return nil }
+
+        var selectedFirst = -1
+        var selectedCount = 0
+        for i in 0..<faceCount {
+            let offset = facesStart + i * 16
+            let first = Int(u32(offset))
+            let count = Int(u32(offset + 4))
+            let index = Int32(bitPattern: u32(offset + 8))
+            if index == faceIndex {
+                selectedFirst = first
+                selectedCount = count
+                break
+            }
+        }
+
+        var offsetSet = Set<UInt32>()
+        let startIndex = selectedFirst * 3
+        let endIndex = min(indexCount, startIndex + selectedCount * 3)
+        for i in startIndex..<endIndex {
+            offsetSet.insert(u32(indicesStart + i * 4))
+        }
+        guard !offsetSet.isEmpty else { return nil }
+
+        var points: [[Double]] = []
+        points.reserveCapacity(offsetSet.count)
+        for index in offsetSet {
+            let vertex = Int(index)
+            guard vertex < vertexCount else { continue }
+            let offset = positionsStart + vertex * 12
+            points.append([
+                Double(f32(offset)),
+                Double(f32(offset + 4)),
+                Double(f32(offset + 8))
+            ])
+        }
+
+        let count = Double(points.count)
+        let centroid = [
+            points.reduce(0) { $0 + $1[0] } / count,
+            points.reduce(0) { $0 + $1[1] } / count,
+            points.reduce(0) { $0 + $1[2] } / count
+        ]
+
+        var normal = [0.0, 0.0, 0.0]
+        for i in stride(from: startIndex, to: endIndex - 2, by: 3) {
+            let ia = Int(u32(indicesStart + i * 4))
+            let ib = Int(u32(indicesStart + (i + 1) * 4))
+            let ic = Int(u32(indicesStart + (i + 2) * 4))
+            guard ia < vertexCount, ib < vertexCount, ic < vertexCount else { continue }
+            let a = [Double(f32(positionsStart + ia * 12)), Double(f32(positionsStart + ia * 12 + 4)), Double(f32(positionsStart + ia * 12 + 8))]
+            let b = [Double(f32(positionsStart + ib * 12)), Double(f32(positionsStart + ib * 12 + 4)), Double(f32(positionsStart + ib * 12 + 8))]
+            let c = [Double(f32(positionsStart + ic * 12)), Double(f32(positionsStart + ic * 12 + 4)), Double(f32(positionsStart + ic * 12 + 8))]
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+            normal[0] += u[1] * v[2] - u[2] * v[1]
+            normal[1] += u[2] * v[0] - u[0] * v[2]
+            normal[2] += u[0] * v[1] - u[1] * v[0]
+        }
+        let normalLength = sqrt(normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2])
+        guard normalLength > 1e-12 else { return nil }
+        normal = normal.map { $0 / normalLength }
+
+        var distances: [Double] = []
+        distances.reserveCapacity(points.count)
+        for point in points {
+            let dx = point[0] - centroid[0]
+            let dy = point[1] - centroid[1]
+            let dz = point[2] - centroid[2]
+            distances.append(dx * normal[0] + dy * normal[1] + dz * normal[2])
+        }
+        guard let minimum = distances.min(), let maximum = distances.max() else { return nil }
+        let flatness = maximum - minimum
+        let profile = distances.map(abs).max() ?? 0
+        let rms = sqrt(distances.reduce(0) { $0 + $1 * $1 } / Double(distances.count))
+
+        var axisB = [1.0, 0.0, 0.0]
+        if let first = points.first {
+            for point in points.dropFirst() {
+                let edge = [point[0] - first[0], point[1] - first[1], point[2] - first[2]]
+                let projection = edge[0] * normal[0] + edge[1] * normal[1] + edge[2] * normal[2]
+                var candidate = [
+                    edge[0] - normal[0] * projection,
+                    edge[1] - normal[1] * projection,
+                    edge[2] - normal[2] * projection
+                ]
+                let length = sqrt(candidate.reduce(0) { $0 + $1 * $1 })
+                if length > 1e-9 {
+                    candidate = candidate.map { $0 / length }
+                    axisB = candidate
+                    break
+                }
+            }
+        }
+        let axisC = [
+            normal[1] * axisB[2] - normal[2] * axisB[1],
+            normal[2] * axisB[0] - normal[0] * axisB[2],
+            normal[0] * axisB[1] - normal[1] * axisB[0]
+        ]
+
+        return SurfaceGDTResult(
+            flatness: flatness,
+            profile: profile,
+            rms: rms,
+            vertexCount: points.count,
+            centroid: centroid,
+            normal: normal,
+            axisB: axisB,
+            axisC: axisC,
+            tolerance: tolerance,
+            faceType: faceType
+        )
+    }
+
     private func meshJSON(_ mesh: KernelMesh) -> String? {
         var object: [String: Any] = [
             "id": mesh.id,
@@ -4625,6 +4939,9 @@ final class AppModel {
                         diameter: object["diameter"] as? Double,
                         secondaryRadius: object["secondaryRadius"] as? Double
                     )
+                    self.selectedFaceNodeID = nodeID
+                    self.selectedFaceIndex = faceIndex
+                    self.surfaceGDTResult = nil
                     self.measurement = nil
                     self.edgeInfo = nil
                 }

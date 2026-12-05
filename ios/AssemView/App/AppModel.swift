@@ -109,6 +109,54 @@ struct Measurement: Identifiable, Equatable {
     }
 }
 
+struct MeasurementRecord: Identifiable, Equatable {
+    let id: String
+    let mode: MeasurementMode
+    let value: Double
+    let unit: String
+    let angle: Double?
+    let exact: Bool
+    let date: Date
+
+    private var hasAngle: Bool {
+        mode == .angle && angle != nil
+    }
+
+    var title: String {
+        if hasAngle { return L10n.text("Angle") }
+        switch mode {
+        case .edge: return L10n.text("Edge Length")
+        default: return L10n.text("Distance")
+        }
+    }
+
+    var valueText: String {
+        switch unit {
+        case "mm": String(format: "%.2f mm", value)
+        case "cm": String(format: "%.2f cm", value)
+        case "m": String(format: "%.3f m", value)
+        case "in": String(format: "%.2f in", value)
+        default: String(format: "%.2f %@", value, unit)
+        }
+    }
+
+    var angleText: String? {
+        guard let angle else { return nil }
+        return "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
+    }
+
+    var primaryText: String {
+        if hasAngle, let angleText { return angleText }
+        return valueText
+    }
+
+    var secondaryText: String? {
+        if hasAngle { return valueText }
+        if let angleText { return L10n.format("Angle %@", angleText) }
+        return nil
+    }
+}
+
 struct EdgeInfo: Equatable {
     let length: Double
 
@@ -186,6 +234,8 @@ final class AppModel {
     var displayMode: DisplayMode = .shadedEdges
     var isMeasuring = false
     var measurementMode: MeasurementMode = .smart
+    var measurementHistory: [MeasurementRecord] = []
+    var isHistoryPresented = false
     var isDemo = true
     var lastFileName: String?
     var isSectionEnabled = false
@@ -236,12 +286,17 @@ final class AppModel {
 
         case "measurement":
             guard let value = message["value"] as? Double else { return }
-            measurement = Measurement(
+            let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? measurementMode
+            let result = Measurement(
                 value: value,
                 unit: message["unit"] as? String ?? "mm",
                 exact: message["exact"] as? Bool ?? false,
-                mode: measurementMode
+                mode: mode
             )
+            measurement = result
+            if !(message["pending"] as? Bool ?? false) {
+                remember(result, id: message["id"] as? String)
+            }
 
         case "explode":
             if let value = message["value"] as? Double {
@@ -362,8 +417,9 @@ final class AppModel {
         isMeasuring.toggle()
         bridge.setMeasureMode(isMeasuring, mode: measurementMode.rawValue)
         if !isMeasuring {
-            bridge.clearMeasurement()
             measurement = nil
+            faceInfo = nil
+            edgeInfo = nil
         }
     }
 
@@ -374,11 +430,63 @@ final class AppModel {
         }
     }
 
+    func dismissMeasurement() {
+        measurement = nil
+        faceInfo = nil
+        edgeInfo = nil
+    }
+
     func clearMeasurement() {
         measurement = nil
         faceInfo = nil
         edgeInfo = nil
+        measurementHistory.removeAll()
         bridge.clearMeasurement()
+    }
+
+    func removeHistoryRecord(_ record: MeasurementRecord) {
+        measurementHistory.removeAll { $0.id == record.id }
+        bridge.removeAnnotation(record.id)
+    }
+
+    func selectHistoryRecord(_ record: MeasurementRecord) {
+        isHistoryPresented = false
+        faceInfo = nil
+        switch record.mode {
+        case .edge:
+            edgeInfo = EdgeInfo(length: record.value)
+            measurement = nil
+        default:
+            measurement = Measurement(
+                value: record.value,
+                unit: record.unit,
+                exact: record.exact,
+                angle: record.angle,
+                mode: record.mode
+            )
+            edgeInfo = nil
+        }
+    }
+
+    private func remember(_ measurement: Measurement, id: String?) {
+        guard let id, !id.isEmpty else { return }
+        let record = MeasurementRecord(
+            id: id,
+            mode: measurement.mode,
+            value: measurement.value,
+            unit: measurement.unit,
+            angle: measurement.angle,
+            exact: measurement.exact,
+            date: .now
+        )
+        if let index = measurementHistory.firstIndex(where: { $0.id == id }) {
+            measurementHistory[index] = record
+        } else {
+            measurementHistory.insert(record, at: 0)
+            if measurementHistory.count > 100 {
+                measurementHistory.removeLast(measurementHistory.count - 100)
+            }
+        }
     }
 
     func cancelLoading() {
@@ -881,6 +989,7 @@ final class AppModel {
               let nodeID = a["nodeId"] as? String,
               let edgeIndex = (a["edgeIndex"] as? NSNumber)?.int32Value,
               edgeIndex >= 0 else { return }
+        let annotationID = message["id"] as? String
         let kernel = self.kernel
 
         Task { [weak self] in
@@ -897,6 +1006,18 @@ final class AppModel {
                     self.measurement = nil
                     self.faceInfo = nil
                     self.status = L10n.text("Edge length measured")
+                    self.remember(
+                        Measurement(value: length, unit: "mm", exact: true, mode: .edge),
+                        id: annotationID
+                    )
+                    if let annotationID {
+                        self.bridge.showEdgeMeasurement(
+                            id: annotationID,
+                            nodeID: nodeID,
+                            edgeIndex: Int(edgeIndex),
+                            json: json
+                        )
+                    }
                 }
             } catch {
                 await MainActor.run {
@@ -913,6 +1034,8 @@ final class AppModel {
               let nodeB = b["nodeId"] as? String else { return }
         let faceA = (a["faceIndex"] as? NSNumber)?.int32Value ?? -1
         let faceB = (b["faceIndex"] as? NSNumber)?.int32Value ?? -1
+        let annotationID = message["id"] as? String
+        let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? measurementMode
         let kernel = self.kernel
 
         Task { [weak self] in
@@ -925,16 +1048,18 @@ final class AppModel {
                           let data = json.data(using: .utf8),
                           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                           let value = object["value"] as? Double else { return }
-                    self.measurement = Measurement(
+                    let result = Measurement(
                         value: value,
                         unit: object["unit"] as? String ?? "mm",
                         exact: object["exact"] as? Bool ?? true,
                         angle: object["angle"] as? Double,
-                        mode: self.measurementMode
+                        mode: mode
                     )
+                    self.measurement = result
                     self.faceInfo = nil
                     self.edgeInfo = nil
-                    self.bridge.showMeasurement(json)
+                    self.remember(result, id: annotationID)
+                    self.bridge.showMeasurement(json, id: annotationID)
                 }
             } catch {
                 await MainActor.run {
@@ -957,6 +1082,7 @@ final class AppModel {
         measurement = nil
         faceInfo = nil
         edgeInfo = nil
+        measurementHistory.removeAll()
         sectionPickMode = nil
         clearSectionProfile()
         isMeasuringSection = false

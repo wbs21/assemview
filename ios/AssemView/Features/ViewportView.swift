@@ -44,6 +44,11 @@ struct ViewportView: View {
                 .presentationDetents([.height(360)])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $model.isHistoryPresented) {
+            MeasurementHistoryPanel(model: model)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [.stepModel],
@@ -67,6 +72,11 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-DemoExplode") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                     model.setExplode(1)
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-OpenHistory") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
+                    model.isHistoryPresented = true
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("-MeasureModes") {
@@ -210,6 +220,11 @@ struct ViewportView: View {
                 }
             }
 
+            if !model.measurementHistory.isEmpty {
+                iconButton("list.bullet.rectangle", label: "Measurements") {
+                    model.isHistoryPresented = true
+                }
+            }
             displayMenu
             measureButton
             iconButton("scissors", label: "Section") {
@@ -386,7 +401,7 @@ struct ViewportView: View {
                 )
 
             Button {
-                model.clearMeasurement()
+                model.dismissMeasurement()
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))
@@ -426,7 +441,7 @@ struct ViewportView: View {
                 .background(.green.opacity(0.12), in: Capsule())
 
             Button {
-                model.edgeInfo = nil
+                model.dismissMeasurement()
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))
@@ -516,7 +531,7 @@ struct ViewportView: View {
             Spacer(minLength: 8)
 
             Button {
-                model.clearMeasurement()
+                model.dismissMeasurement()
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))

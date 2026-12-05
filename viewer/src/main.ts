@@ -752,6 +752,18 @@ scene.add(snapMarker);
 let edgeHighlight: THREE.Line | null = null;
 let edgePreview: THREE.Line | null = null;
 let lastEdgePreviewAt = 0;
+interface MeasurementAnnotation {
+  id: string;
+  kind: 'distance' | 'angle' | 'edge';
+  objects: THREE.Object3D[];
+  label: CSS2DObject | null;
+  line: THREE.Line | null;
+}
+const annotations = new Map<string, MeasurementAnnotation>();
+let annotationCounter = 0;
+let pendingAnnotationId: string | null = null;
+let pendingAnnotationStart = 0;
+let pendingStartLabel: CSS2DObject | null = null;
 let measureMode = false;
 type MeasureKind = 'smart' | 'distance' | 'angle' | 'edge' | 'face';
 let measureKind: MeasureKind = 'smart';
@@ -762,24 +774,74 @@ let pendingDot: THREE.Mesh | null = null;
 let lastMeasureLabel: CSS2DObject | null = null;
 let lastMeasureLine: THREE.Line | null = null;
 
+function disposeMeasurementObject(object: THREE.Object3D): void {
+  object.traverse((child) => {
+    if (child instanceof THREE.Mesh || child instanceof THREE.Line) {
+      child.geometry.dispose();
+      const material = child.material;
+      if (Array.isArray(material)) material.forEach((item) => item.dispose());
+      else material.dispose();
+    }
+    if (child instanceof CSS2DObject) child.element.remove();
+  });
+}
+
+function nextAnnotationId(): string {
+  annotationCounter += 1;
+  return `m-${Date.now()}-${annotationCounter}`;
+}
+
+function beginAnnotation(): void {
+  pendingAnnotationId = nextAnnotationId();
+  pendingAnnotationStart = measureGroup.children.length;
+}
+
+function removeAnnotation(id: string): void {
+  const record = annotations.get(id);
+  if (!record) return;
+  for (const object of record.objects) {
+    measureGroup.remove(object);
+    disposeMeasurementObject(object);
+  }
+  annotations.delete(id);
+  if (pendingAnnotationId === id) {
+    pendingAnnotationId = null;
+    pendingStartLabel = null;
+  }
+}
+
 function clearMeasurement(): void {
   while (measureGroup.children.length) {
     const child = measureGroup.children.pop();
     if (!child) continue;
     measureGroup.remove(child);
-    child.traverse((object) => {
-      if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
-        object.geometry.dispose();
-      }
-      if (object instanceof CSS2DObject) object.element.remove();
-    });
+    disposeMeasurementObject(child);
   }
+  annotations.clear();
   measurePoints.length = 0;
   measureRefs.length = 0;
   measureKinds.length = 0;
   lastMeasureLabel = null;
   lastMeasureLine = null;
   pendingDot = null;
+  pendingAnnotationId = null;
+  pendingStartLabel = null;
+}
+
+function discardPendingMeasurement(): void {
+  if (pendingAnnotationId) {
+    const objects = measureGroup.children.slice(pendingAnnotationStart);
+    for (const object of objects) {
+      measureGroup.remove(object);
+      disposeMeasurementObject(object);
+    }
+  }
+  measurePoints.length = 0;
+  measureRefs.length = 0;
+  measureKinds.length = 0;
+  pendingDot = null;
+  pendingAnnotationId = null;
+  pendingStartLabel = null;
 }
 
 function clearEdgeHighlight(): void {
@@ -872,6 +934,25 @@ function makeLabel(point: THREE.Vector3, text: string): CSS2DObject {
   return label;
 }
 
+function finishAnnotation(kind: 'distance' | 'angle'): string | null {
+  if (!pendingAnnotationId) return null;
+  if (pendingStartLabel) {
+    measureGroup.remove(pendingStartLabel);
+    disposeMeasurementObject(pendingStartLabel);
+    pendingStartLabel = null;
+  }
+  const id = pendingAnnotationId;
+  annotations.set(id, {
+    id,
+    kind,
+    objects: measureGroup.children.slice(pendingAnnotationStart),
+    label: lastMeasureLabel,
+    line: lastMeasureLine,
+  });
+  pendingAnnotationId = null;
+  return id;
+}
+
 function buildSnapPoints(edgePoints: Map<number, THREE.Vector3[]>): THREE.Vector3[] {
   const unique = new Map<string, THREE.Vector3>();
   for (const points of edgePoints.values()) {
@@ -926,11 +1007,11 @@ function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
   clearEdgeHighlight();
   snapMarker.visible = false;
   if (measurePoints.length === 0) {
-    clearMeasurement();
+    beginAnnotation();
     measurePoints.push(point.clone());
     measureKinds.push('vertex');
     pendingDot = makeDot(point);
-    makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
+    pendingStartLabel = makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
     post('status', { message: T.pickSecond });
     return;
   }
@@ -951,7 +1032,10 @@ function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
   const midpoint = a.clone().add(b).multiplyScalar(0.5);
   lastMeasureLabel = makeLabel(midpoint, `${distance.toFixed(2)} mm`);
   const exact = measureKinds[0] === 'vertex';
+  const annotationId = finishAnnotation(measureKind === 'angle' ? 'angle' : 'distance');
   post('measurement', {
+    id: annotationId,
+    mode: measureKind,
     value: distance,
     unit: 'mm',
     points: [a.toArray(), b.toArray()],
@@ -965,12 +1049,12 @@ function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
 function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex: number, nodeId: string | null): void {
   clearEdgeHighlight();
   if (measurePoints.length === 0) {
-    clearMeasurement();
+    beginAnnotation();
     measurePoints.push(point.clone());
     measureRefs.push({ nodeId: nodeId ?? partId ?? '', faceIndex });
     measureKinds.push('face');
     pendingDot = makeDot(point);
-    makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
+    pendingStartLabel = makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
     post('inspectRequest', {
       a: { nodeId: nodeId ?? partId ?? '', faceIndex },
     });
@@ -995,17 +1079,24 @@ function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex:
   const distance = a.distanceTo(b);
   const midpoint = a.clone().add(b).multiplyScalar(0.5);
   lastMeasureLabel = makeLabel(midpoint, `${distance.toFixed(2)} mm`);
+  const annotationId = finishAnnotation(measureKind === 'angle' ? 'angle' : 'distance');
 
+  const [refA, refB] = measureRefs;
+  const hasNativeRequest = measureKinds[0] === 'face' && !!refA && !!refB && !!refA.nodeId && !!refB.nodeId;
   post('measurement', {
+    id: annotationId,
+    mode: measureKind === 'angle' ? 'angle' : 'distance',
     value: distance,
     unit: 'mm',
     points: [a.toArray(), b.toArray()],
     exact: false,
+    pending: hasNativeRequest,
   });
 
-  const [refA, refB] = measureRefs;
-  if (measureKinds[0] === 'face' && refA && refB && refA.nodeId && refB.nodeId) {
+  if (hasNativeRequest) {
     post('measureRequest', {
+      id: annotationId,
+      mode: measureKind === 'angle' ? 'angle' : 'distance',
       a: { nodeId: refA.nodeId, faceIndex: refA.faceIndex },
       b: { nodeId: refB.nodeId, faceIndex: refB.faceIndex },
     });
@@ -1045,6 +1136,7 @@ function debugVertexMeasure(): void {
 function debugEdgeMeasure(): void {
   highlightEdge('root/0/0', 0);
   post('edgeMeasureRequest', {
+    id: nextAnnotationId(),
     a: { nodeId: 'root/0/0', edgeIndex: 0 },
   });
 }
@@ -1066,32 +1158,75 @@ function debugInspect(): void {
 
 function debugMeasure(): void {
   post('measureRequest', {
+    id: nextAnnotationId(),
+    mode: measureKind === 'angle' ? 'angle' : 'distance',
     a: { nodeId: 'root/0/0', faceIndex: 0 },
     b: { nodeId: 'root/0/1', faceIndex: 0 },
   });
 }
 
-function showMeasurement(json: string): void {
+function showMeasurement(json: string, annotationId?: string): void {
   try {
     const result = JSON.parse(json) as {
       value: number;
       unit?: string;
       exact?: boolean;
+      angle?: number;
       points?: number[][];
     };
+    const annotation = annotationId ? annotations.get(annotationId) : null;
+    const targetLine = annotation?.line ?? lastMeasureLine;
+    const targetLabel = annotation?.label ?? lastMeasureLabel;
     const unit = result.unit ?? 'mm';
     const suffix = result.exact === false ? '' : ' · exact';
-    if (result.points && result.points.length === 2 && lastMeasureLine) {
-      const points = result.points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
-      lastMeasureLine.geometry.dispose();
-      lastMeasureLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
-      if (lastMeasureLabel) {
-        lastMeasureLabel.position.copy(points[0]!.clone().add(points[1]!).multiplyScalar(0.5));
+    if (result.points && result.points.length === 2 && targetLine) {
+      const points = result.points.map((p) => new THREE.Vector3(p[0]!, p[1]!, p[2]!));
+      targetLine.geometry.dispose();
+      targetLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
+      if (targetLabel) {
+        targetLabel.position.copy(points[0]!.clone().add(points[1]!).multiplyScalar(0.5));
       }
     }
-    if (lastMeasureLabel) {
-      lastMeasureLabel.element.textContent = `${result.value.toFixed(2)} ${unit}${suffix}`;
+    if (targetLabel) {
+      if (annotation?.kind === 'angle' && result.angle !== undefined) {
+        targetLabel.element.textContent = `${result.angle.toFixed(2)}°${suffix}`;
+      } else {
+        const angleText = result.angle !== undefined ? ` · ${result.angle.toFixed(1)}°` : '';
+        targetLabel.element.textContent = `${result.value.toFixed(2)} ${unit}${angleText}${suffix}`;
+      }
     }
+  } catch (error) {
+    post('error', { message: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+function showEdgeMeasurement(
+  id: string,
+  partId: string,
+  edgeIndex: number,
+  json: string,
+): void {
+  try {
+    const result = JSON.parse(json) as { length: number; exact?: boolean };
+    const points = partMap.get(partId)?.edgePoints.get(edgeIndex);
+    if (!points || points.length < 2) return;
+    removeAnnotation(id);
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineBasicMaterial({
+        color: 0xff8a3d,
+        depthTest: false,
+        transparent: true,
+        opacity: 0.9,
+      }),
+    );
+    line.renderOrder = 9;
+    measureGroup.add(line);
+    const midpoint = points[0]!.clone().lerp(points[points.length - 1]!, 0.3);
+    const suffix = result.exact === false ? '' : ' · exact';
+    const label = makeLabel(midpoint, `${result.length.toFixed(2)} mm${suffix}`);
+    annotations.set(id, { id, kind: 'edge', objects: [line, label], label, line });
+    clearEdgeHighlight();
   } catch (error) {
     post('error', { message: error instanceof Error ? error.message : String(error) });
   }
@@ -1207,6 +1342,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
       if (hit.edgeIndex !== null) {
         highlightEdge(hit.partId, hit.edgeIndex);
         post('edgeMeasureRequest', {
+          id: nextAnnotationId(),
           a: { nodeId: hit.partId, edgeIndex: hit.edgeIndex },
         });
       }
@@ -1242,6 +1378,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     if (hit.edgeIndex !== null) {
       highlightEdge(hit.partId, hit.edgeIndex);
       post('edgeMeasureRequest', {
+        id: nextAnnotationId(),
         a: { nodeId: hit.partId, edgeIndex: hit.edgeIndex },
       });
     } else {
@@ -1693,8 +1830,7 @@ function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
   }
   hintEl.classList.toggle('hidden', enabled);
   if (!enabled) {
-    measurePoints.length = 0;
-    pendingDot = null;
+    discardPendingMeasurement();
     clearEdgeHighlight();
     clearEdgePreview();
     snapMarker.visible = false;
@@ -1724,6 +1860,8 @@ const api = {
   addModelPart,
   endModel,
   showMeasurement,
+  showEdgeMeasurement,
+  removeAnnotation,
   debugMeasure,
   debugInspect,
   debugSectionFace,

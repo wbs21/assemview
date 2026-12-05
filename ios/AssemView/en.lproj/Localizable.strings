@@ -120,3 +120,10 @@
 
 "Angle" = "Angle";
 "Tap two faces to measure the angle" = "Tap two faces to measure the angle";
+
+"Measurements" = "Measurements";
+"No measurements yet" = "No measurements yet";
+"Measurements you take in the viewport appear here." = "Measurements you take in the viewport appear here.";
+"Clear All" = "Clear All";
+"Delete" = "Delete";
+"Done" = "Done";

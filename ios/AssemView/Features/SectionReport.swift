@@ -19,12 +19,31 @@ enum SectionReport {
         ]
         let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
 
+        let rowsPerContentsPage = 28
+        let contentsPageCount = max(1, Int(ceil(Double(records.count) / Double(rowsPerContentsPage))))
+        let firstSectionPage = 2 + contentsPageCount
+
         return renderer.pdfData { context in
             var pageNumber = 1
             context.beginPage()
             fillPage(context.cgContext)
             drawCover(records: records, documentName: documentName)
             drawFooter(pageNumber: pageNumber)
+
+            for contentsPage in 0..<contentsPageCount {
+                context.beginPage()
+                pageNumber += 1
+                fillPage(context.cgContext)
+                drawContents(
+                    records: records,
+                    pageIndex: contentsPage,
+                    pageCount: contentsPageCount,
+                    rowsPerPage: rowsPerContentsPage,
+                    firstSectionPage: firstSectionPage,
+                    documentName: documentName
+                )
+                drawFooter(pageNumber: pageNumber)
+            }
 
             for (index, record) in records.enumerated() {
                 context.beginPage()
@@ -95,6 +114,86 @@ enum SectionReport {
                 font: .systemFont(ofSize: 21, weight: .bold),
                 color: titleColor
             )
+        }
+    }
+
+    private static func drawContents(
+        records: [SectionRecord],
+        pageIndex: Int,
+        pageCount: Int,
+        rowsPerPage: Int,
+        firstSectionPage: Int,
+        documentName: String?
+    ) {
+        var y = margin
+        let title = pageCount > 1
+            ? "\(L10n.text("Contents")) (\(pageIndex + 1)/\(pageCount))"
+            : L10n.text("Contents")
+        drawText(
+            title,
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 28),
+            font: .systemFont(ofSize: 20, weight: .bold),
+            color: titleColor
+        )
+        y += 24
+        drawText(
+            "\(L10n.text("Document")): \(documentName ?? "AssemView")  ·  \(Date.now.formatted(date: .abbreviated, time: .shortened))",
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 16),
+            font: .systemFont(ofSize: 9, weight: .regular),
+            color: secondaryColor
+        )
+        y += 26
+
+        UIColor(white: 0.90, alpha: 1).setFill()
+        UIBezierPath(rect: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 22)).fill()
+        let headers: [(String, CGFloat)] = [
+            ("#", margin + 6),
+            (L10n.text("Section"), margin + 34),
+            (L10n.text("Area"), margin + 300),
+            (L10n.text("Page"), pageRect.maxX - margin - 54)
+        ]
+        for header in headers {
+            drawText(
+                header.0,
+                in: CGRect(x: header.1, y: y + 5, width: 120, height: 14),
+                font: .systemFont(ofSize: 9, weight: .bold),
+                color: secondaryColor
+            )
+        }
+        y += 22
+
+        let start = pageIndex * rowsPerPage
+        let end = min(records.count, start + rowsPerPage)
+        for index in start..<end {
+            let record = records[index]
+            let rowY = y + CGFloat(index - start) * 24
+            drawText(
+                "\(index + 1)",
+                in: CGRect(x: margin + 6, y: rowY + 5, width: 28, height: 15),
+                font: .systemFont(ofSize: 10, weight: .semibold),
+                color: secondaryColor
+            )
+            drawText(
+                record.label,
+                in: CGRect(x: margin + 34, y: rowY + 5, width: 250, height: 15),
+                font: .systemFont(ofSize: 10, weight: .medium),
+                color: titleColor
+            )
+            drawText(
+                record.profile.areaText,
+                in: CGRect(x: margin + 300, y: rowY + 5, width: 170, height: 15),
+                font: .systemFont(ofSize: 10, weight: .regular),
+                color: titleColor
+            )
+            drawText(
+                "\(firstSectionPage + index)",
+                in: CGRect(x: pageRect.maxX - margin - 54, y: rowY + 5, width: 54, height: 15),
+                font: .systemFont(ofSize: 10, weight: .regular),
+                color: secondaryColor,
+                alignment: .right
+            )
+            UIColor(white: 0.93, alpha: 1).setFill()
+            UIBezierPath(rect: CGRect(x: margin, y: rowY + 23, width: pageRect.width - margin * 2, height: 0.5)).fill()
         }
     }
 

@@ -55,6 +55,7 @@ interface PartRecord {
   group: THREE.Group;
   meshes: THREE.Mesh[];
   edges: THREE.LineSegments[];
+  edgePoints: Map<number, THREE.Vector3[]>;
   home: THREE.Vector3;
   center: THREE.Vector3;
   direction: THREE.Vector3;
@@ -245,6 +246,7 @@ function addPart(
     group,
     meshes: [mesh],
     edges: [edge],
+    edgePoints: new Map(),
     home: group.position.clone(),
     center: new THREE.Vector3(),
     direction: new THREE.Vector3(0, 1, 0),
@@ -729,6 +731,7 @@ function setDisplayMode(mode: DisplayMode): void {
 
 const measureGroup = new THREE.Group();
 scene.add(measureGroup);
+let edgeHighlight: THREE.Line | null = null;
 let measureMode = false;
 const measurePoints: THREE.Vector3[] = [];
 const measureRefs: Array<{ nodeId: string; faceIndex: number }> = [];
@@ -755,6 +758,32 @@ function clearMeasurement(): void {
   pendingDot = null;
 }
 
+function clearEdgeHighlight(): void {
+  if (!edgeHighlight) return;
+  scene.remove(edgeHighlight);
+  edgeHighlight.geometry.dispose();
+  (edgeHighlight.material as THREE.Material).dispose();
+  edgeHighlight = null;
+}
+
+function highlightEdge(partId: string, edgeIndex: number): void {
+  clearEdgeHighlight();
+  const part = partMap.get(partId);
+  const points = part?.edgePoints.get(edgeIndex);
+  if (!points || points.length < 2) return;
+  edgeHighlight = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({
+      color: 0xff8a3d,
+      depthTest: false,
+      transparent: true,
+    }),
+  );
+  edgeHighlight.renderOrder = 12;
+  edgeHighlight.frustumCulled = false;
+  scene.add(edgeHighlight);
+}
+
 function makeDot(point: THREE.Vector3): THREE.Mesh {
   const radius = Math.max(modelDiagonal * 0.0035, 0.45);
   const dot = new THREE.Mesh(
@@ -778,6 +807,7 @@ function makeLabel(point: THREE.Vector3, text: string): CSS2DObject {
 }
 
 function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex: number, nodeId: string | null): void {
+  clearEdgeHighlight();
   if (measurePoints.length === 0) {
     clearMeasurement();
     measurePoints.push(point.clone());
@@ -848,6 +878,7 @@ function measureSection(): void {
 }
 
 function debugEdgeMeasure(): void {
+  highlightEdge('root/0/0', 0);
   post('edgeMeasureRequest', {
     a: { nodeId: 'root/0/0', edgeIndex: 0 },
   });
@@ -982,6 +1013,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   }
   if (measureMode) {
     if (hit.edgeIndex !== null) {
+      highlightEdge(hit.partId, hit.edgeIndex);
       post('edgeMeasureRequest', {
         a: { nodeId: hit.partId, edgeIndex: hit.edgeIndex },
       });
@@ -1063,6 +1095,7 @@ function clearModel(): void {
   clearMeasurement();
   removeSectionHelper();
   clearSectionPickPoints();
+  clearEdgeHighlight();
   sectionPickMode = null;
   explodeFactor = 0;
 }
@@ -1176,12 +1209,17 @@ function createPartGroup(
   group.name = name;
   group.add(mesh);
 
+  const edgePoints = new Map<number, THREE.Vector3[]>();
   if (edgesJSON) {
     try {
       const edgeData = JSON.parse(edgesJSON) as { edges: NativeEdge[] };
       const positions: number[] = [];
       const edgeIds: number[] = [];
       for (const edge of edgeData.edges) {
+        edgePoints.set(
+          edge.i,
+          edge.points.map((point) => new THREE.Vector3(point[0]!, point[1]!, point[2]!)),
+        );
         for (let j = 0; j < edge.points.length - 1; j += 1) {
           const a = edge.points[j]!;
           const b = edge.points[j + 1]!;
@@ -1237,6 +1275,7 @@ function createPartGroup(
       (child): child is THREE.LineSegments =>
         child instanceof THREE.LineSegments && child.userData.isEdge === true,
     ),
+    edgePoints,
     home: group.position.clone(),
     center: new THREE.Vector3(),
     direction: new THREE.Vector3(0, 1, 0),
@@ -1367,9 +1406,10 @@ async function loadMeshFromURL(url: string, name: string): Promise<void> {
       group,
       meshes: [mesh],
       edges: group.children.filter(
-      (child): child is THREE.LineSegments =>
-        child instanceof THREE.LineSegments && child.userData.isEdge === true,
-    ),
+        (child): child is THREE.LineSegments =>
+          child instanceof THREE.LineSegments && child.userData.isEdge === true,
+      ),
+      edgePoints: new Map(),
       home: group.position.clone(),
       center: new THREE.Vector3(),
       direction: new THREE.Vector3(0, 1, 0),
@@ -1411,6 +1451,7 @@ function setMeasureMode(enabled: boolean): void {
   if (!enabled) {
     measurePoints.length = 0;
     pendingDot = null;
+    clearEdgeHighlight();
   }
 }
 

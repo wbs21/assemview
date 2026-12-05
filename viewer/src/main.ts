@@ -1316,6 +1316,7 @@ function addAngleEntity(
     post('entityMeasureRequest', {
       id: annotationId,
       mode: 'angle',
+      reference: camera.getWorldDirection(new THREE.Vector3()).toArray(),
       a: { nodeId: refA.nodeId, kind: refA.kind, index: refA.index },
       b: { nodeId: refB.nodeId, kind: refB.kind, index: refB.index },
     });
@@ -1381,6 +1382,7 @@ function debugEntityAngle(): void {
   post('entityMeasureRequest', {
     id: nextAnnotationId(),
     mode: 'angle',
+    reference: camera.getWorldDirection(new THREE.Vector3()).toArray(),
     a: { nodeId: 'root/0/0', kind: 'edge', index: 0 },
     b: { nodeId: 'root/0/0', kind: 'edge', index: 1 },
   });

@@ -80,6 +80,7 @@ struct Measurement: Identifiable, Equatable {
     let angle: Double?
     let angleExact: Bool?
     let supplementAngle: Double?
+    let directedAngle: Double?
     let mode: MeasurementMode
 
     init(
@@ -89,6 +90,7 @@ struct Measurement: Identifiable, Equatable {
         angle: Double? = nil,
         angleExact: Bool? = nil,
         supplementAngle: Double? = nil,
+        directedAngle: Double? = nil,
         mode: MeasurementMode = .distance
     ) {
         self.value = value
@@ -97,7 +99,14 @@ struct Measurement: Identifiable, Equatable {
         self.angle = angle
         self.angleExact = angleExact
         self.supplementAngle = supplementAngle
+        self.directedAngle = directedAngle
         self.mode = mode
+    }
+
+    var directedDisplay: String? {
+        guard let directedAngle, abs(directedAngle) > 0.01 else { return nil }
+        let sign = directedAngle > 0 ? "+" : ""
+        return "\(sign)\(directedAngle.formatted(.number.precision(.fractionLength(0...2))))°"
     }
 
     var supplementDisplay: String? {
@@ -136,6 +145,7 @@ struct MeasurementRecord: Identifiable, Equatable {
     let unit: String
     let angle: Double?
     let supplementAngle: Double?
+    let directedAngle: Double?
     let exact: Bool
     let date: Date
 
@@ -178,10 +188,18 @@ struct MeasurementRecord: Identifiable, Equatable {
         return L10n.format("Supplement %@", supplementValueText)
     }
 
+    var directedValueText: String? {
+        guard let directedAngle, abs(directedAngle) > 0.01 else { return nil }
+        let sign = directedAngle > 0 ? "+" : ""
+        return "\(sign)\(directedAngle.formatted(.number.precision(.fractionLength(0...2))))°"
+    }
+
     var angleColumnText: String? {
         guard let angleText else { return nil }
-        guard let supplementValueText else { return angleText }
-        return "\(angleText) / \(supplementValueText)"
+        var parts = [angleText]
+        if let supplementValueText { parts.append(supplementValueText) }
+        if let directedValueText { parts.append(directedValueText) }
+        return parts.joined(separator: " / ")
     }
 
     var primaryText: String {
@@ -197,6 +215,9 @@ struct MeasurementRecord: Identifiable, Equatable {
             }
             if let supplementText {
                 parts.append(supplementText)
+            }
+            if let directedValueText {
+                parts.append(L10n.format("Directed (view) %@", directedValueText))
             }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
@@ -535,7 +556,7 @@ final class AppModel {
     func exportHistoryCSV() -> URL? {
         guard !measurementHistory.isEmpty else { return nil }
         let formatter = ISO8601DateFormatter()
-        var output = "Type,Value,Unit,Angle,Supplement,Exact,Timestamp\n"
+        var output = "Type,Value,Unit,Angle,Supplement,Directed,Exact,Timestamp\n"
         for record in measurementHistory {
             let fields = [
                 record.title,
@@ -543,6 +564,7 @@ final class AppModel {
                 record.unit,
                 record.angle.map { String(format: "%.6f", $0) } ?? "",
                 record.supplementAngle.map { String(format: "%.6f", $0) } ?? "",
+                record.directedAngle.map { String(format: "%.6f", $0) } ?? "",
                 record.exact ? "Exact" : "Approx",
                 formatter.string(from: record.date)
             ]
@@ -613,6 +635,7 @@ final class AppModel {
             unit: measurement.unit,
             angle: measurement.angle,
             supplementAngle: measurement.supplementAngle,
+            directedAngle: measurement.directedAngle,
             exact: measurement.displayExact,
             date: .now
         )
@@ -1764,6 +1787,7 @@ final class AppModel {
               let kindB = entityKind(b["kind"]) else { return }
         let annotationID = message["id"] as? String
         let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? .angle
+        let reference = message["reference"] as? [Double]
         let kernel = self.kernel
         let first = MeasureEntity(nodeID: nodeA, kind: kindA, index: indexA)
         let second = MeasureEntity(nodeID: nodeB, kind: kindB, index: indexB)
@@ -1771,7 +1795,7 @@ final class AppModel {
         Task { [weak self] in
             do {
                 let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.measureEntities(a: first, b: second)
+                    try kernel.measureEntities(a: first, b: second, reference: reference)
                 }.value
                 await MainActor.run {
                     guard let self,
@@ -1785,6 +1809,7 @@ final class AppModel {
                         angle: object["angle"] as? Double,
                         angleExact: object["angleExact"] as? Bool,
                         supplementAngle: object["supplement"] as? Double,
+                        directedAngle: object["directedAngle"] as? Double,
                         mode: mode
                     )
                     self.measurement = result

@@ -171,3 +171,5 @@
 "Total Perimeter" = "总周长";
 "Largest Section" = "最大剖面";
 "Section %d" = "剖面 %d";
+
+"Directed (view) %@" = "有向角（视图）%@";

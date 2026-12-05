@@ -450,6 +450,12 @@ struct ViewportView: View {
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
+                    if let directed = measurement.directedDisplay {
+                        Text("Directed (view) \(directed)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
                 } else {
                     Text("Distance")
                         .font(.system(size: 11, weight: .medium))

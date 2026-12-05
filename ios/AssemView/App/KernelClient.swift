@@ -262,7 +262,7 @@ final class KernelClient: @unchecked Sendable {
         return String(cString: result)
     }
 
-    func measureEntities(a: MeasureEntity, b: MeasureEntity) throws -> String {
+    func measureEntities(a: MeasureEntity, b: MeasureEntity, reference: [Double]? = nil) throws -> String {
         lock.lock()
         defer { lock.unlock() }
         guard let document else {
@@ -279,6 +279,9 @@ final class KernelClient: @unchecked Sendable {
             b.nodeID,
             b.kind,
             b.index,
+            reference?.count == 3 ? reference![0] : 0,
+            reference?.count == 3 ? reference![1] : 0,
+            reference?.count == 3 ? reference![2] : 0,
             error
         ) else {
             throw KernelError(message: errorMessage(error, fallback: "Entity measurement failed"))

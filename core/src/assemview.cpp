@@ -1419,6 +1419,9 @@ char* av_document_entity_measure_json(av_document* document,
                                       const char* node_b,
                                       int kind_b,
                                       int index_b,
+                                      double reference_x,
+                                      double reference_y,
+                                      double reference_z,
                                       av_error* error)
 {
     if (!document || !node_a || !node_b || kind_a < 0 || kind_a > 2 || kind_b < 0 || kind_b > 2) {
@@ -1491,6 +1494,24 @@ char* av_document_entity_measure_json(av_document* document,
             }
         }
 
+        bool hasDirected = false;
+        double directedDegrees = 0.0;
+        const double referenceLength =
+            std::sqrt(reference_x * reference_x + reference_y * reference_y + reference_z * reference_z);
+        if (hasAngle && angleKind != "edge-face" && referenceLength > 1e-9 &&
+            axisA.hasAxis && axisB.hasAxis) {
+            const gp_Dir reference(
+                reference_x / referenceLength,
+                reference_y / referenceLength,
+                reference_z / referenceLength
+            );
+            const gp_Vec cross = gp_Vec(axisA.direction).Crossed(gp_Vec(axisB.direction));
+            const double dot = axisA.direction.Dot(axisB.direction);
+            const double determinant = cross.Dot(gp_Vec(reference));
+            directedDegrees = std::atan2(determinant, dot) * radiansToDegrees;
+            hasDirected = true;
+        }
+
         std::ostringstream json;
         json << std::setprecision(12);
         json << "{\"value\":" << distance.Value() << ",\"unit\":\"mm\",\"exact\":true";
@@ -1503,6 +1524,9 @@ char* av_document_entity_measure_json(av_document* document,
             if (angleKind != "edge-face") {
                 json << ",\"supplement\":" << (180.0 - angleDegrees);
             }
+        }
+        if (hasDirected) {
+            json << ",\"directedAngle\":" << directedDegrees;
         }
         json << "}";
 

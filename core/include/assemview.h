@@ -119,6 +119,9 @@ char* av_document_entity_measure_json(av_document* document,
                                       const char* node_b,
                                       int kind_b,
                                       int index_b,
+                                      double reference_x,
+                                      double reference_y,
+                                      double reference_z,
                                       av_error* error);
 
 /*

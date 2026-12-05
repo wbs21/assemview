@@ -18,9 +18,9 @@ Free, open-source, fully local 3D STEP viewer.
 The first iOS milestone is in `ios/`:
 
 - SwiftUI app, Swift 6 strict concurrency, iOS 17+
-- iPhone bottom toolbar + iPad three-column layout
+- iPhone bottom toolbar + iPad sidebar/detail layout
 - WKWebView 3D viewport with Three.js, per-part selection, hide/show/isolate/ghost, Shaded + Edges / Wireframe display, tree, explode, XYZ section
-- Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping, adaptive edge picking, measurement history, simple PDF inspection report with measurement table and basic flat BOM, one-tap viewport screenshots, exact B-Rep local surface normals for sections)
+- Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping, adaptive edge picking, measurement history, simple PDF inspection report with measurement table and basic flat BOM, one-tap viewport screenshots)
 - English base language, Simplified Chinese localization
 - Custom `assemview://` scheme for bundled assets and native mesh files
 - File picker + STEP/STP document types; bundled sample for debug

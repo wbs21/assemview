@@ -36,8 +36,8 @@ AssemView is a free, open-source STEP viewer built for iPhone and iPad.
 - Section by X/Y/Z plane with offset and flip.
 - Measure exact B-Rep distance, angle, edge length, face area, radius and
   diameter.
-- Snap to vertices, preview edges, and keep measurements as viewport
-  annotations with a history list.
+- Snap to vertices, preview edges, and keep a measurement history for review
+  and PDF export.
 - Export a paginated PDF inspection report with a measurement table and a basic
   flat BOM.
 - English and Simplified Chinese.
@@ -52,7 +52,7 @@ AssemView 是一款面向 iPhone 和 iPad 的免费开源 STEP 查看器。
 - 在视口或结构树中选择零件后隐藏/显示/隔离/半透明，一键爆炸视图。
 - 支持 X/Y/Z 轴向剖切、偏移和翻转。
 - 精确测量 B-Rep 距离、角度、边长、面积、半径和直径。
-- 顶点吸附、边预览，测量结果可保留为视口标注和历史记录。
+- 顶点吸附、边预览，测量结果保留在历史记录中并可导出 PDF。
 - 生成包含测量表格和基础 BOM 的 PDF 检验报告。
 - 支持英文和简体中文。
 

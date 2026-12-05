@@ -11,7 +11,9 @@ SwiftUI app with a WKWebView 3D viewport and a native OCCT 8.0.2 kernel.
 
 ## Architecture
 
-- `DocumentSession` owns OCCT document lifecycle, hash/cache, tessellation and cancellation; AppModel receives callbacks.
+- `DocumentSession` owns OCCT document lifecycle, hash/cache, tessellation and cancellation; all file and cache I/O runs off the main actor and stale opens are rejected by sequence number.
+- `MeasurementStore` owns measurement presentation state and history; `MeasurementService` turns viewer requests into kernel calls and results.
+- `ViewerEvent` decodes WebView messages into typed events, so `AppModel` never walks string-keyed dictionaries.
 - `BOMBuilder` is a pure tree-to-BOM transform with unit tests.
 - `ReportService` builds/writes the PDF from measurements and BOM, returning typed results.
 - `ViewerCommand` + `ViewerBridge.handleCommand` replace ad-hoc JavaScript string calls with typed JSON commands.
@@ -50,12 +52,12 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Swift 6 strict concurrency, iOS 17+, iPhone + iPad.
 - SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail.
 - WKWebView + Three.js viewport, part selection with hide/show/isolate/ghost actions, tree hide/show/isolate/ghost, Shaded + Edges / Wireframe display, explode slider, XYZ section plane with offset/flip.
-- Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping with hover preview, STEP part colors.
+- Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping, STEP part colors.
 - Unified measurement modes: Distance / Angle / Edge / Face.
 - Angle mode supports face-face, edge-edge and edge-face (planar) basic acute-angle measurements.
 - Adaptive edge picking, vertex snapping, measurement history (re-select, delete, clear, PDF).
 - One-tap viewport screenshot via the camera button.
-- PDF inspection report: fixed title, file/date, parts/assemblies count, measurement table and a basic flat BOM (part name / quantity / path).
+- PDF inspection report: fixed title, file/date, parts/assemblies count, measurement table and a basic flat BOM (`No. / Part / Parent / Qty`).
 - Section display: X/Y/Z plane, offset and flip.
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation.
 - English base language; Simplified Chinese follows system/app language.
@@ -107,7 +109,7 @@ xcodebuild test -project AssemView.xcodeproj -scheme AssemView \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-Covers BOM grouping, report failure handling and typed viewer commands.
+Covers BOM grouping and pagination, measurement store/history, viewer event decoding, ghost/visibility/isolate cascades and typed viewer commands.
 
 ## Next
 

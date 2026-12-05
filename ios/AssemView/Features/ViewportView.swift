@@ -10,52 +10,6 @@ struct ViewportView: View {
         UIDevice.current.userInterfaceIdiom == .phone
     }
 
-    private func demoSecondaryLogo() -> UIImage {
-        let size = CGSize(width: 240, height: 72)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            UIColor(red: 0.10, green: 0.35, blue: 0.65, alpha: 1).setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 14).fill()
-            ("ISO" as NSString).draw(
-                at: CGPoint(x: 20, y: 12),
-                withAttributes: [
-                    .font: UIFont.systemFont(ofSize: 28, weight: .heavy),
-                    .foregroundColor: UIColor.white
-                ]
-            )
-            ("9001" as NSString).draw(
-                at: CGPoint(x: 110, y: 20),
-                withAttributes: [
-                    .font: UIFont.monospacedSystemFont(ofSize: 20, weight: .bold),
-                    .foregroundColor: UIColor.white
-                ]
-            )
-        }
-    }
-
-    private func demoLogo() -> UIImage {
-        let size = CGSize(width: 320, height: 96)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            UIColor(red: 0.10, green: 0.11, blue: 0.13, alpha: 1).setFill()
-            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 20).fill()
-            UIColor(red: 1.00, green: 0.54, blue: 0.24, alpha: 1).setFill()
-            UIBezierPath(ovalIn: CGRect(x: 18, y: 18, width: 60, height: 60)).fill()
-            ("ACME" as NSString).draw(
-                at: CGPoint(x: 94, y: 16),
-                withAttributes: [
-                    .font: UIFont.systemFont(ofSize: 34, weight: .heavy),
-                    .foregroundColor: UIColor.white
-                ]
-            )
-            ("ENGINEERING" as NSString).draw(
-                at: CGPoint(x: 96, y: 58),
-                withAttributes: [
-                    .font: UIFont.systemFont(ofSize: 13, weight: .semibold),
-                    .foregroundColor: UIColor(white: 0.75, alpha: 1)
-                ]
-            )
-        }
-    }
-
     var body: some View {
         ZStack {
             ViewerWebView(bridge: model.bridge) { message in

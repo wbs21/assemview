@@ -5,12 +5,12 @@ import Foundation
 @MainActor
 final class DocumentSession {
     let kernel = KernelClient()
-    private let fileManager = FileManager.default
     private var loadTask: Task<Void, Never>?
     private var token = UUID()
+    private var openSequence: UInt64 = 0
 
     var onStart: ((String) -> Void)?
-    var onTree: ((String, String) -> Void)?
+    var onTree: ((String, AssemblyNode) -> Void)?
     var onPart: ((KernelMesh) -> Void)?
     var onProgress: ((Double, String) -> Void)?
     var onFinish: ((Bool) -> Void)?
@@ -19,63 +19,63 @@ final class DocumentSession {
     func open(url: URL) {
         loadTask?.cancel()
         kernel.cancel()
+
         let token = UUID()
         self.token = token
-
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer {
-            if accessed { url.stopAccessingSecurityScopedResource() }
-        }
-
-        let localURL: URL
-        do {
-            localURL = try copyToCache(url)
-        } catch {
-            onError?(error)
-            return
-        }
-
+        openSequence &+= 1
+        let sequence = openSequence
         onStart?(url.lastPathComponent)
+
         let kernel = self.kernel
         loadTask = Task { [weak self] in
             guard let self else { return }
             do {
+                let localURL = try await Task.detached(priority: .userInitiated) {
+                    try Self.copyToCache(url, kernel: kernel)
+                }.value
+                try Task.checkCancellation()
+                guard self.token == token else { return }
+
                 let hash = try await Task.detached(priority: .userInitiated) {
                     try kernel.fileHash(localURL)
                 }.value
                 try Task.checkCancellation()
 
                 let treeJSON = try await Task.detached(priority: .userInitiated) {
-                    try kernel.open(path: localURL.path)
+                    try kernel.open(path: localURL.path, sequence: sequence)
                 }.value
                 try Task.checkCancellation()
+                guard let treeJSON else { return }
 
-                guard let root = Self.decodeTree(treeJSON) else {
-                    throw KernelError(message: "Could not decode the STEP tree")
-                }
+                let root = try Self.decodeTree(treeJSON)
                 let parts = Self.partNodes(in: root)
                 guard !parts.isEmpty else {
                     throw KernelError(message: "The STEP file contains no parts")
                 }
 
                 guard self.token == token else { return }
-                self.onTree?(treeJSON, hash)
+                self.onTree?(treeJSON, root)
 
-                if let cached = kernel.cachedModel(hash: hash) {
+                let cached = await Task.detached(priority: .userInitiated) {
+                    kernel.cachedModel(hash: hash)
+                }.value
+
+                if let cached, !cached.meshes.isEmpty {
+                    #if DEBUG
                     NSLog("[AssemView] cache hit: %@", hash)
+                    #endif
                     self.onProgress?(0, L10n.text("Loading cached meshes…"))
                     for (index, mesh) in cached.meshes.enumerated() {
                         try Task.checkCancellation()
-                        let part = KernelMesh(
+                        guard self.token == token else { return }
+                        self.onPart?(KernelMesh(
                             id: mesh.id,
                             name: mesh.name,
                             url: "assemview://viewer/mesh/\(mesh.file)",
                             fileName: mesh.file,
                             color: mesh.color,
                             edgesJSON: mesh.edges
-                        )
-                        guard self.token == token else { return }
-                        self.onPart?(part)
+                        ))
                         self.onProgress?(
                             Double(index + 1) / Double(cached.meshes.count),
                             L10n.format("Preparing part %d of %d…", index + 1, cached.meshes.count)
@@ -87,8 +87,9 @@ final class DocumentSession {
                     for (index, part) in parts.enumerated() {
                         try Task.checkCancellation()
                         if slowLoad {
-                            try? await Task.sleep(nanoseconds: 250_000_000)
+                            try await Task.sleep(nanoseconds: 250_000_000)
                         }
+
                         let file = try await Task.detached(priority: .userInitiated) {
                             try kernel.tessellate(
                                 nodeID: part.id,
@@ -96,9 +97,19 @@ final class DocumentSession {
                             )
                         }.value
                         try Task.checkCancellation()
-                        let edgesJSON = try? await Task.detached(priority: .utility) {
-                            try kernel.edgesJSON(nodeID: part.id)
-                        }.value
+
+                        let edgesJSON: String?
+                        do {
+                            edgesJSON = try await Task.detached(priority: .utility) {
+                                try kernel.edgesJSON(nodeID: part.id)
+                            }.value
+                        } catch {
+                            edgesJSON = nil
+                            #if DEBUG
+                            NSLog("[AssemView] edge data skipped for %@: %@", part.id, error.localizedDescription)
+                            #endif
+                        }
+
                         let mesh = KernelMesh(
                             id: part.id,
                             name: part.name,
@@ -117,8 +128,17 @@ final class DocumentSession {
                     }
 
                     if !Task.isCancelled {
-                        try kernel.saveCache(hash: hash, treeJSON: treeJSON, meshes: produced)
-                        kernel.evictCaches(keeping: hash)
+                        do {
+                            try await Task.detached(priority: .utility) {
+                                try kernel.saveCache(hash: hash, treeJSON: treeJSON, meshes: produced)
+                                kernel.evictCaches(keeping: hash)
+                            }.value
+                        } catch {
+                            // Cache writes are an optimisation; the loaded model stays usable.
+                            #if DEBUG
+                            NSLog("[AssemView] cache write failed: %@", error.localizedDescription)
+                            #endif
+                        }
                     }
                 }
 
@@ -140,7 +160,13 @@ final class DocumentSession {
         kernel.cancel()
     }
 
-    private func copyToCache(_ url: URL) throws -> URL {
+    private nonisolated static func copyToCache(_ url: URL, kernel: KernelClient) throws -> URL {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+        }
+
+        let fileManager = FileManager.default
         let models = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Kernel/Models", isDirectory: true)
         try fileManager.createDirectory(at: models, withIntermediateDirectories: true)
@@ -150,9 +176,12 @@ final class DocumentSession {
         return destination
     }
 
-    private nonisolated static func decodeTree(_ json: String) -> AssemblyNode? {
-        guard let data = json.data(using: .utf8) else { return nil }
-        return try? JSONDecoder().decode(AssemblyNode.self, from: data)
+    private nonisolated static func decodeTree(_ json: String) throws -> AssemblyNode {
+        do {
+            return try JSONDecoder().decode(AssemblyNode.self, from: Data(json.utf8))
+        } catch {
+            throw KernelError(message: "Could not decode the STEP tree: \(error.localizedDescription)")
+        }
     }
 
     private nonisolated static func partNodes(in node: AssemblyNode) -> [AssemblyNode] {

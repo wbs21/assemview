@@ -55,14 +55,21 @@ final class ViewerSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
 
-        guard let data = try? Data(contentsOf: fileURL) else {
-            NSLog("[AssemView] mesh/bundle missing: %@", fileURL.path)
+        let data: Data
+        do {
+            data = try Data(contentsOf: fileURL)
+        } catch {
+            #if DEBUG
+            NSLog("[AssemView] mesh/bundle missing: %@ (%@)", fileURL.path, error.localizedDescription)
+            #endif
             fail(urlSchemeTask, code: .fileDoesNotExist)
             return
         }
+        #if DEBUG
         if isMesh {
             NSLog("[AssemView] serving mesh: %@ (%d bytes)", fileURL.lastPathComponent, data.count)
         }
+        #endif
 
         let mimeType = Self.mimeType(for: fileURL.pathExtension)
         let response = HTTPURLResponse(

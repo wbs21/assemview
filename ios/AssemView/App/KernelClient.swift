@@ -18,7 +18,6 @@ struct CachedManifest: Codable, Sendable {
     let version: Int
     let kernel: String
     let deflection: Double
-    let tree: String
     let meshes: [CachedMesh]
 }
 
@@ -32,14 +31,22 @@ struct CachedModel: Sendable {
 /// OCCT documents are not thread-safe, so all calls are serialised by a lock.
 /// Mesh data is written to the caches directory and served to the web view
 /// through the `assemview://viewer/mesh/...` scheme.
+///
+/// SAFETY: every mutable field (`document`, `openSequence`, `cancelDocument`)
+/// is guarded by `lock` or `cancelLock`; the class is safe to pass to detached
+/// tasks.
 final class KernelClient: @unchecked Sendable {
     private var document: OpaquePointer?
+    private var openSequence: UInt64 = 0
     private let lock = NSLock()
     private let cancelLock = NSLock()
     private var cancelDocument: OpaquePointer?
     private let fileManager = FileManager.default
 
     deinit {
+        // `deinit` only runs once no caller can reference this client, so the
+        // document cannot be in use. Keep the cancellation lock for ordering
+        // against a still-running `cancel()` call.
         cancelLock.lock()
         if let document {
             av_document_close(document)
@@ -47,6 +54,7 @@ final class KernelClient: @unchecked Sendable {
         cancelLock.unlock()
     }
 
+    private static let cacheVersion = 4
     static let linearDeflection = 0.12
     static let angularDeflection = 0.5
 
@@ -87,7 +95,7 @@ final class KernelClient: @unchecked Sendable {
         let treeURL = directory.appendingPathComponent("tree.json")
         guard let manifestData = try? Data(contentsOf: manifestURL),
               let manifest = try? JSONDecoder().decode(CachedManifest.self, from: manifestData),
-              manifest.version == 3,
+              manifest.version == Self.cacheVersion,
               manifest.kernel == version,
               abs(manifest.deflection - Self.linearDeflection) < 1e-9,
               let treeData = try? Data(contentsOf: treeURL),
@@ -110,10 +118,9 @@ final class KernelClient: @unchecked Sendable {
             CachedMesh(id: $0.id, name: $0.name, file: $0.fileName, color: $0.color, edges: $0.edgesJSON)
         }
         let manifest = CachedManifest(
-            version: 3,
+            version: Self.cacheVersion,
             kernel: version,
             deflection: Self.linearDeflection,
-            tree: "tree.json",
             meshes: cachedMeshes
         )
         let data = try JSONEncoder().encode(manifest)
@@ -140,9 +147,14 @@ final class KernelClient: @unchecked Sendable {
         }
     }
 
-    func open(path: String) throws -> String {
+    func open(path: String, sequence: UInt64) throws -> String? {
         lock.lock()
         defer { lock.unlock() }
+
+        // A superseded load must never replace a newer document. This can
+        // happen when Open is tapped while a previous detached open is queued.
+        guard sequence >= openSequence else { return nil }
+        openSequence = sequence
         closeLocked()
 
         var options = av_tessellation_options(
@@ -218,30 +230,6 @@ final class KernelClient: @unchecked Sendable {
         return String(cString: result)
     }
 
-    func section(normal: [Double], point: [Double]) throws -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let document else {
-            throw KernelError(message: "No STEP document is open")
-        }
-        guard normal.count == 3, point.count == 3 else {
-            throw KernelError(message: "Invalid section plane")
-        }
-
-        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
-        defer { error.deallocate() }
-        guard let result = av_document_section_json(
-            document,
-            normal[0], normal[1], normal[2],
-            point[0], point[1], point[2],
-            error
-        ) else {
-            throw KernelError(message: errorMessage(error, fallback: "Section failed"))
-        }
-        defer { av_string_free(result) }
-        return String(cString: result)
-    }
-
     func faceInfo(nodeID: String, faceIndex: Int32) throws -> String {
         lock.lock()
         defer { lock.unlock() }
@@ -258,7 +246,7 @@ final class KernelClient: @unchecked Sendable {
         return String(cString: result)
     }
 
-    func measureEntities(a: MeasureEntity, b: MeasureEntity, reference: [Double]? = nil) throws -> String {
+    func measureEntities(a: MeasureEntity, b: MeasureEntity) throws -> String {
         lock.lock()
         defer { lock.unlock() }
         guard let document else {
@@ -275,9 +263,7 @@ final class KernelClient: @unchecked Sendable {
             b.nodeID,
             b.kind,
             b.index,
-            reference?.count == 3 ? reference![0] : 0,
-            reference?.count == 3 ? reference![1] : 0,
-            reference?.count == 3 ? reference![2] : 0,
+            0, 0, 0,
             error
         ) else {
             throw KernelError(message: errorMessage(error, fallback: "Entity measurement failed"))
@@ -320,23 +306,6 @@ final class KernelClient: @unchecked Sendable {
         for file in contents where file.lastPathComponent != current.lastPathComponent {
             try? fileManager.removeItem(at: file)
         }
-    }
-
-    func cleanupMeshes(keeping files: [URL]) {
-        let keep = Set(files.map(\.lastPathComponent))
-        guard let contents = try? fileManager.contentsOfDirectory(
-            at: meshDirectory,
-            includingPropertiesForKeys: nil
-        ) else { return }
-        for file in contents where !keep.contains(file.lastPathComponent) {
-            try? fileManager.removeItem(at: file)
-        }
-    }
-
-    func close() {
-        lock.lock()
-        defer { lock.unlock() }
-        closeLocked()
     }
 
     private func closeLocked() {

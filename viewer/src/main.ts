@@ -22,18 +22,12 @@ const T = {
   bracketRight: text('Right Bracket', '右支架'),
   post: (index: number) => text(`Post ${index}`, `立柱 ${index}`),
   hint: text('Drag to orbit · Pinch to zoom', '单指旋转 · 双指缩放/平移'),
-  smartHint: text('Tap an entity to measure', '点选实体进行测量'),
   measureHint: text('Tap two points to measure', '点选两个点测量距离'),
   edgeHint: text('Tap an edge to measure its length', '点选一条边测量长度'),
   faceHint: text('Tap a face to inspect', '点选一个面查看信息'),
   angleHint: text('Tap two faces or edges to measure the angle', '点选两个面或边测量夹角'),
-  angleReferenceHint: text('Tap an edge or face as angle reference', '点选边或面作为角度参考'),
-  exactLabel: text('exact', '精确'),
   vertexSnap: text('Vertex', '顶点'),
   edgeSnap: text('Edge', '边'),
-  sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
-  sectionThreeHint: text('Tap three points to set the section plane', '点选三个点设置剖切平面'),
-  startPoint: text('Start', '起点'),
   pickSecond: text('Pick the second point', '选择第二个点'),
   meshNote: text(
     'Mesh distance · exact value after the native kernel is connected',
@@ -41,9 +35,7 @@ const T = {
   ),
   demoLoaded: text('Demo assembly loaded', '示例装配已加载'),
   modeShadedEdges: text('Shaded + Edges', '着色 + 边线'),
-  modeShaded: text('Shaded', '着色'),
   modeWireframe: text('Wireframe', '线框'),
-  modeXray: text('X-Ray', 'X-Ray'),
 };
 
 document.documentElement.lang = isChinese ? 'zh-Hans' : 'en';
@@ -99,9 +91,6 @@ const labelRenderer = new CSS2DRenderer();
 labelRenderer.domElement.style.position = 'absolute';
 labelRenderer.domElement.style.inset = '0';
 labelRenderer.domElement.style.pointerEvents = 'none';
-const leaderLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-leaderLayer.setAttribute('class', 'annotation-leaders');
-app.appendChild(leaderLayer);
 app.appendChild(labelRenderer.domElement);
 
 const hud = document.createElement('div');
@@ -169,23 +158,12 @@ const sectionState: {
   axis: SectionAxis;
   offset: number;
   flipped: boolean;
-  custom: boolean;
-  customNormal: THREE.Vector3;
-  customPoint: THREE.Vector3;
 } = {
   enabled: false,
   axis: 'x',
   offset: 0.5,
   flipped: false,
-  custom: false,
-  customNormal: new THREE.Vector3(1, 0, 0),
-  customPoint: new THREE.Vector3(),
 };
-type SectionPickKind = 'face' | 'three';
-let sectionPickMode: SectionPickKind | null = null;
-const sectionPickPoints: THREE.Vector3[] = [];
-const sectionPickGroup = new THREE.Group();
-scene.add(sectionPickGroup);
 const sectionBox = new THREE.Box3();
 const sectionPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
 let sectionHelper: THREE.PlaneHelper | null = null;
@@ -453,22 +431,17 @@ function updateSectionPlane(): void {
 
   const point = new THREE.Vector3();
   const normal = new THREE.Vector3();
-  if (sectionState.custom) {
-    point.copy(sectionState.customPoint);
-    normal.copy(sectionState.customNormal);
-  } else {
-    const min = sectionBox.min;
-    const max = sectionBox.max;
-    point.copy(sectionBox.getCenter(new THREE.Vector3()));
-    if (sectionState.axis === 'x') point.x = min.x + (max.x - min.x) * sectionState.offset;
-    if (sectionState.axis === 'y') point.y = min.y + (max.y - min.y) * sectionState.offset;
-    if (sectionState.axis === 'z') point.z = min.z + (max.z - min.z) * sectionState.offset;
-    normal.set(
-      sectionState.axis === 'x' ? 1 : 0,
-      sectionState.axis === 'y' ? 1 : 0,
-      sectionState.axis === 'z' ? 1 : 0,
-    );
-  }
+  const min = sectionBox.min;
+  const max = sectionBox.max;
+  point.copy(sectionBox.getCenter(new THREE.Vector3()));
+  if (sectionState.axis === 'x') point.x = min.x + (max.x - min.x) * sectionState.offset;
+  if (sectionState.axis === 'y') point.y = min.y + (max.y - min.y) * sectionState.offset;
+  if (sectionState.axis === 'z') point.z = min.z + (max.z - min.z) * sectionState.offset;
+  normal.set(
+    sectionState.axis === 'x' ? 1 : 0,
+    sectionState.axis === 'y' ? 1 : 0,
+    sectionState.axis === 'z' ? 1 : 0,
+  );
   if (sectionState.flipped) normal.negate();
   sectionPlane.setFromNormalAndCoplanarPoint(normal, point);
   applySectionToParts();
@@ -491,93 +464,7 @@ function setSection(enabled: boolean, axis: string, offset: number, flipped: boo
   sectionState.axis = axis === 'y' || axis === 'z' ? axis : 'x';
   sectionState.offset = Math.max(0, Math.min(1, offset));
   sectionState.flipped = flipped;
-  sectionState.custom = false;
   updateSectionPlane();
-}
-
-function setSectionFromFace(point: THREE.Vector3, normal: THREE.Vector3): void {
-  sectionState.custom = true;
-  sectionState.customPoint.copy(point);
-  sectionState.customNormal.copy(normal.normalize());
-  sectionState.enabled = true;
-  sectionState.flipped = false;
-  updateSectionPlane();
-}
-
-function setSectionFromFaceExact(
-  px: number,
-  py: number,
-  pz: number,
-  nx: number,
-  ny: number,
-  nz: number,
-): void {
-  setSectionFromFace(new THREE.Vector3(px, py, pz), new THREE.Vector3(nx, ny, nz));
-}
-
-function clearSectionPickPoints(): void {
-  while (sectionPickGroup.children.length > 0) {
-    const child = sectionPickGroup.children.pop();
-    if (!child) continue;
-    sectionPickGroup.remove(child);
-    if (child instanceof THREE.Mesh) {
-      child.geometry.dispose();
-      (child.material as THREE.Material).dispose();
-    }
-  }
-  sectionPickPoints.length = 0;
-}
-
-function addSectionPickPoint(point: THREE.Vector3): void {
-  sectionPickPoints.push(point.clone());
-
-  const radius = Math.max(modelDiagonal * 0.004, 0.5);
-  const marker = new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 16, 16),
-    new THREE.MeshBasicMaterial({ color: 0x58a6ff, depthTest: false }),
-  );
-  marker.position.copy(point);
-  marker.renderOrder = 11;
-  sectionPickGroup.add(marker);
-
-  if (sectionPickPoints.length < 3) {
-    post('status', {
-      message: text(
-        `Pick point ${sectionPickPoints.length + 1} of 3`,
-        `选择第 ${sectionPickPoints.length + 1}/3 个点`,
-      ),
-    });
-    return;
-  }
-
-  const [a, b, c] = sectionPickPoints as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
-  const plane = new THREE.Plane().setFromCoplanarPoints(a, b, c);
-  if (!Number.isFinite(plane.normal.x) || plane.normal.lengthSq() < 1e-12) {
-    post('error', { message: text('The three points are collinear', '三个点共线，无法确定平面') });
-    clearSectionPickPoints();
-    return;
-  }
-
-  const pointOnPlane = plane.coplanarPoint(new THREE.Vector3());
-  const kind = sectionPickMode === 'face' ? 'face' : 'three';
-  setSectionFromFace(pointOnPlane, plane.normal.clone());
-  clearSectionPickPoints();
-  setSectionPickMode(false);
-  post('sectionFace', { kind });
-}
-
-function setSectionPickMode(enabled: boolean, mode: SectionPickKind = 'face'): void {
-  sectionPickMode = enabled ? mode : null;
-  if (enabled) {
-    measureMode = false;
-  } else {
-    clearSectionPickPoints();
-  }
-  crosshairEl.classList.toggle('on', enabled || measureMode);
-  hintEl.textContent = enabled
-    ? (mode === 'three' ? T.sectionThreeHint : T.sectionPickHint)
-    : T.hint;
-  hintEl.classList.toggle('hidden', enabled || measureMode);
 }
 
 // --- Selection ----------------------------------------------------------
@@ -726,23 +613,7 @@ scene.add(snapMarker);
 let edgeHighlight: THREE.Line | null = null;
 let edgePreview: THREE.Line | null = null;
 let lastEdgePreviewAt = 0;
-interface MeasurementAnnotation {
-  id: string;
-  kind: 'distance' | 'angle' | 'edge';
-  objects: THREE.Object3D[];
-  label: CSS2DObject | null;
-  line: THREE.Line | null;
-  leader?: SVGLineElement;
-}
-const annotations = new Map<string, MeasurementAnnotation>();
-let annotationCounter = 0;
-let pendingAnnotationId: string | null = null;
-let pendingAnnotationStart = 0;
-let pendingStartLabel: CSS2DObject | null = null;
-let lastAnnotationLayoutAt = 0;
-let focusAnimationFrame = 0;
 let measureMode = false;
-let angleReferencePickMode = false;
 type MeasureKind = 'distance' | 'angle' | 'edge' | 'face';
 let measureKind: MeasureKind = 'distance';
 const measurePoints: THREE.Vector3[] = [];
@@ -757,8 +628,7 @@ interface AngleEntityRef {
 const anglePoints: THREE.Vector3[] = [];
 const angleRefs: AngleEntityRef[] = [];
 let pendingDot: THREE.Mesh | null = null;
-let lastMeasureLabel: CSS2DObject | null = null;
-let lastMeasureLine: THREE.Line | null = null;
+let pendingMeasurementStart: number | null = null;
 
 function disposeMeasurementObject(object: THREE.Object3D): void {
   object.traverse((child) => {
@@ -772,126 +642,12 @@ function disposeMeasurementObject(object: THREE.Object3D): void {
   });
 }
 
-function nextAnnotationId(): string {
-  annotationCounter += 1;
-  return `m-${Date.now()}-${annotationCounter}`;
+function beginPendingMeasurement(): void {
+  pendingMeasurementStart = measureGroup.children.length;
 }
 
-function beginAnnotation(): void {
-  pendingAnnotationId = nextAnnotationId();
-  pendingAnnotationStart = measureGroup.children.length;
-}
-
-function removeAnnotation(id: string): void {
-  const record = annotations.get(id);
-  if (!record) return;
-  for (const object of record.objects) {
-    measureGroup.remove(object);
-    disposeMeasurementObject(object);
-  }
-  record.leader?.remove();
-  annotations.delete(id);
-  if (pendingAnnotationId === id) {
-    pendingAnnotationId = null;
-    pendingStartLabel = null;
-  }
-}
-
-function layoutAnnotationLabels(): void {
-  if (annotations.size === 0) return;
-  const now = performance.now();
-  if (now - lastAnnotationLayoutAt < 150) return;
-  lastAnnotationLayoutAt = now;
-
-  const rect = renderer.domElement.getBoundingClientRect();
-  leaderLayer.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
-  leaderLayer.setAttribute('width', String(rect.width));
-  leaderLayer.setAttribute('height', String(rect.height));
-  const placed: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
-  const entries: Array<{
-    annotation: MeasurementAnnotation;
-    label: CSS2DObject;
-    x: number;
-    y: number;
-  }> = [];
-
-  for (const annotation of annotations.values()) {
-    if (!annotation.label) continue;
-    const projected = annotation.label.position.clone().project(camera);
-    if (projected.z < -1 || projected.z > 1) {
-      annotation.label.element.style.visibility = 'hidden';
-      if (annotation.leader) annotation.leader.style.display = 'none';
-      continue;
-    }
-    annotation.label.element.style.visibility = '';
-    entries.push({
-      annotation,
-      label: annotation.label,
-      x: (projected.x * 0.5 + 0.5) * rect.width,
-      y: (-projected.y * 0.5 + 0.5) * rect.height,
-    });
-  }
-
-  entries.sort((a, b) => a.y - b.y || a.x - b.x);
-
-  for (const entry of entries) {
-    const element = entry.label.element;
-    const width = element.offsetWidth || 88;
-    const height = element.offsetHeight || 24;
-    const centerX = Math.min(
-      Math.max(entry.x, width / 2 + 6),
-      Math.max(rect.width - width / 2 - 6, width / 2 + 6),
-    );
-    let offsetY = 0;
-    let placedRect: { x1: number; y1: number; x2: number; y2: number } | null = null;
-
-    for (let attempt = 0; attempt < 10; attempt += 1) {
-      const centerY = entry.y + offsetY;
-      const candidate = {
-        x1: centerX - width / 2 - 3,
-        y1: centerY - height / 2 - 2,
-        x2: centerX + width / 2 + 3,
-        y2: centerY + height / 2 + 2,
-      };
-      const overlaps = placed.some(
-        (other) =>
-          candidate.x1 < other.x2 &&
-          candidate.x2 > other.x1 &&
-          candidate.y1 < other.y2 &&
-          candidate.y2 > other.y1,
-      );
-      if (!overlaps) {
-        placedRect = candidate;
-        break;
-      }
-      offsetY += height + 4;
-    }
-
-    if (placedRect) placed.push(placedRect);
-    const clampedOffsetY = Math.max(
-      Math.min(offsetY, rect.height - height / 2 - 6 - entry.y),
-      -entry.y + height / 2 + 6,
-    );
-    element.style.translate = `${centerX - entry.x}px ${clampedOffsetY}px`;
-
-    const finalY = entry.y + clampedOffsetY;
-    if (Math.abs(centerX - entry.x) > 2 || Math.abs(finalY - entry.y) > 2) {
-      let leader = entry.annotation.leader;
-      if (!leader) {
-        leader = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-        leader.setAttribute('class', 'annotation-leader');
-        leaderLayer.appendChild(leader);
-        entry.annotation.leader = leader;
-      }
-      leader.setAttribute('x1', String(entry.x));
-      leader.setAttribute('y1', String(entry.y));
-      leader.setAttribute('x2', String(centerX));
-      leader.setAttribute('y2', String(finalY));
-      leader.style.display = '';
-    } else if (entry.annotation.leader) {
-      entry.annotation.leader.style.display = 'none';
-    }
-  }
+function finishPendingMeasurement(): void {
+  pendingMeasurementStart = null;
 }
 
 function clearMeasurement(): void {
@@ -901,23 +657,18 @@ function clearMeasurement(): void {
     measureGroup.remove(child);
     disposeMeasurementObject(child);
   }
-  annotations.clear();
-  leaderLayer.replaceChildren();
   measurePoints.length = 0;
   measureRefs.length = 0;
   measureKinds.length = 0;
   anglePoints.length = 0;
   angleRefs.length = 0;
-  lastMeasureLabel = null;
-  lastMeasureLine = null;
   pendingDot = null;
-  pendingAnnotationId = null;
-  pendingStartLabel = null;
+  pendingMeasurementStart = null;
 }
 
 function discardPendingMeasurement(): void {
-  if (pendingAnnotationId) {
-    const objects = measureGroup.children.slice(pendingAnnotationStart);
+  if (pendingMeasurementStart !== null) {
+    const objects = measureGroup.children.slice(pendingMeasurementStart);
     for (const object of objects) {
       measureGroup.remove(object);
       disposeMeasurementObject(object);
@@ -929,8 +680,7 @@ function discardPendingMeasurement(): void {
   anglePoints.length = 0;
   angleRefs.length = 0;
   pendingDot = null;
-  pendingAnnotationId = null;
-  pendingStartLabel = null;
+  pendingMeasurementStart = null;
 }
 
 function clearEdgeHighlight(): void {
@@ -991,14 +741,7 @@ function updateEdgePreview(
   radius: number,
   suppressed = false,
 ): void {
-  if (
-    !angleReferencePickMode
-    && (
-      !measureMode
-      || (measureKind !== 'edge' && measureKind !== 'angle')
-    )
-    || suppressed
-  ) {
+  if (!measureMode || (measureKind !== 'edge' && measureKind !== 'angle') || suppressed) {
     clearEdgePreview();
     if (!suppressed) hideSnapType();
     return;
@@ -1036,25 +779,6 @@ function makeLabel(point: THREE.Vector3, text: string): CSS2DObject {
   label.position.copy(point);
   measureGroup.add(label);
   return label;
-}
-
-function finishAnnotation(kind: 'distance' | 'angle'): string | null {
-  if (!pendingAnnotationId) return null;
-  if (pendingStartLabel) {
-    measureGroup.remove(pendingStartLabel);
-    disposeMeasurementObject(pendingStartLabel);
-    pendingStartLabel = null;
-  }
-  const id = pendingAnnotationId;
-  annotations.set(id, {
-    id,
-    kind,
-    objects: measureGroup.children.slice(pendingAnnotationStart),
-    label: lastMeasureLabel,
-    line: lastMeasureLine,
-  });
-  pendingAnnotationId = null;
-  return id;
 }
 
 function buildSnapPoints(edgePoints: Map<number, THREE.Vector3[]>): THREE.Vector3[] {
@@ -1125,11 +849,10 @@ function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
   clearEdgeHighlight();
   snapMarker.visible = false;
   if (measurePoints.length === 0) {
-    beginAnnotation();
+    beginPendingMeasurement();
     measurePoints.push(point.clone());
     measureKinds.push('vertex');
     pendingDot = makeDot(point);
-    pendingStartLabel = makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
     post('status', { message: T.pickSecond });
     return;
   }
@@ -1144,15 +867,12 @@ function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
   );
   line.renderOrder = 9;
   measureGroup.add(line);
-  lastMeasureLine = line;
-
   const distance = a.distanceTo(b);
   const midpoint = a.clone().add(b).multiplyScalar(0.5);
-  lastMeasureLabel = makeLabel(midpoint, `${distance.toFixed(2)} mm`);
+  makeLabel(midpoint, `${distance.toFixed(2)} mm`);
   const exact = measureKinds[0] === 'vertex';
-  const annotationId = finishAnnotation(measureKind === 'angle' ? 'angle' : 'distance');
+  finishPendingMeasurement();
   post('measurement', {
-    id: annotationId,
     mode: measureKind,
     value: distance,
     unit: 'mm',
@@ -1167,12 +887,11 @@ function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
 function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex: number, nodeId: string | null): void {
   clearEdgeHighlight();
   if (measurePoints.length === 0) {
-    beginAnnotation();
+    beginPendingMeasurement();
     measurePoints.push(point.clone());
     measureRefs.push({ nodeId: nodeId ?? partId ?? '', faceIndex });
     measureKinds.push('face');
     pendingDot = makeDot(point);
-    pendingStartLabel = makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
     post('inspectRequest', {
       a: { nodeId: nodeId ?? partId ?? '', faceIndex },
     });
@@ -1192,17 +911,15 @@ function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex:
   );
   line.renderOrder = 9;
   measureGroup.add(line);
-  lastMeasureLine = line;
 
   const distance = a.distanceTo(b);
   const midpoint = a.clone().add(b).multiplyScalar(0.5);
-  lastMeasureLabel = makeLabel(midpoint, `${distance.toFixed(2)} mm`);
-  const annotationId = finishAnnotation(measureKind === 'angle' ? 'angle' : 'distance');
+  makeLabel(midpoint, `${distance.toFixed(2)} mm`);
+  finishPendingMeasurement();
 
   const [refA, refB] = measureRefs;
   const hasNativeRequest = measureKinds[0] === 'face' && !!refA && !!refB && !!refA.nodeId && !!refB.nodeId;
   post('measurement', {
-    id: annotationId,
     mode: measureKind === 'angle' ? 'angle' : 'distance',
     value: distance,
     unit: 'mm',
@@ -1213,7 +930,6 @@ function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex:
 
   if (hasNativeRequest) {
     post('measureRequest', {
-      id: annotationId,
       mode: measureKind === 'angle' ? 'angle' : 'distance',
       a: { nodeId: refA.nodeId, faceIndex: refA.faceIndex },
       b: { nodeId: refB.nodeId, faceIndex: refB.faceIndex },
@@ -1236,11 +952,10 @@ function addAngleEntity(
   clearEdgePreview();
   hideSnapType();
   if (anglePoints.length === 0) {
-    beginAnnotation();
+    beginPendingMeasurement();
     anglePoints.push(point.clone());
     angleRefs.push({ nodeId: partId, kind, index });
     makeDot(point);
-    pendingStartLabel = makeLabel(point, `${T.startPoint} · ${partId}`.trim());
     post('status', { message: T.pickSecond });
     return;
   }
@@ -1255,13 +970,11 @@ function addAngleEntity(
   );
   line.renderOrder = 9;
   measureGroup.add(line);
-  lastMeasureLine = line;
 
   const midpoint = a.clone().add(b).multiplyScalar(0.5);
-  lastMeasureLabel = makeLabel(midpoint, '—');
-  const annotationId = finishAnnotation('angle');
+  makeLabel(midpoint, '—');
+  finishPendingMeasurement();
   post('measurement', {
-    id: annotationId,
     mode: 'angle',
     value: a.distanceTo(b),
     unit: 'mm',
@@ -1273,7 +986,6 @@ function addAngleEntity(
   const [refA, refB] = angleRefs;
   if (refA && refB) {
     post('entityMeasureRequest', {
-      id: annotationId,
       mode: 'angle',
       reference: camera.getWorldDirection(new THREE.Vector3()).toArray(),
       a: { nodeId: refA.nodeId, kind: refA.kind, index: refA.index },
@@ -1282,44 +994,6 @@ function addAngleEntity(
   }
   anglePoints.length = 0;
   angleRefs.length = 0;
-}
-
-function debugSectionFace(): void {
-  setSectionFromFace(new THREE.Vector3(0, 700, 0), new THREE.Vector3(0, 1, 0));
-  post('sectionFace', {});
-}
-
-function debugSectionBRepFace(): void {
-  post('sectionFacePick', {
-    nodeId: 'root/0/0',
-    faceIndex: 0,
-    point: [0, 0, 0],
-    normal: [0, 0, 1],
-  });
-  setSectionPickMode(false);
-}
-
-function debugSectionBRepCurvedFace(): void {
-  post('sectionFacePick', {
-    nodeId: 'root/0/0',
-    faceIndex: 3,
-    point: [0, 0, 0],
-    normal: [0, 0, 1],
-  });
-  setSectionPickMode(false);
-}
-
-function measureSection(): void {
-  if (!sectionState.enabled) {
-    post('error', { message: text('Section is off', '剖切未开启') });
-    return;
-  }
-  const normal = sectionPlane.normal.clone().normalize();
-  const point = sectionPlane.coplanarPoint(new THREE.Vector3());
-  post('sectionPlane', {
-    normal: normal.toArray(),
-    point: point.toArray(),
-  });
 }
 
 function debugVertexMeasure(): void {
@@ -1332,18 +1006,7 @@ function debugVertexMeasure(): void {
 function debugEdgeMeasure(): void {
   highlightEdge('root/0/0', 0);
   post('edgeMeasureRequest', {
-    id: nextAnnotationId(),
     a: { nodeId: 'root/0/0', edgeIndex: 0 },
-  });
-}
-
-function debugEntityAngle(): void {
-  post('entityMeasureRequest', {
-    id: nextAnnotationId(),
-    mode: 'angle',
-    reference: camera.getWorldDirection(new THREE.Vector3()).toArray(),
-    a: { nodeId: 'root/0/0', kind: 'edge', index: 0 },
-    b: { nodeId: 'root/0/0', kind: 'edge', index: 1 },
   });
 }
 
@@ -1359,15 +1022,6 @@ function debugEdgeAnglePick(): void {
   addAngleEntity(b, part.id, 'edge', 1);
 }
 
-function debugSectionThreePoints(): void {
-  if (sectionBox.isEmpty()) return;
-  const min = sectionBox.min;
-  const max = sectionBox.max;
-  addSectionPickPoint(new THREE.Vector3(min.x, min.y, min.z));
-  addSectionPickPoint(new THREE.Vector3(max.x, min.y, min.z));
-  addSectionPickPoint(new THREE.Vector3(min.x, max.y, min.z));
-}
-
 function debugInspect(): void {
   post('inspectRequest', {
     a: { nodeId: 'root/0/0', faceIndex: 3 },
@@ -1376,141 +1030,10 @@ function debugInspect(): void {
 
 function debugMeasure(): void {
   post('measureRequest', {
-    id: nextAnnotationId(),
     mode: measureKind === 'angle' ? 'angle' : 'distance',
     a: { nodeId: 'root/0/0', faceIndex: 0 },
     b: { nodeId: 'root/0/1', faceIndex: 0 },
   });
-}
-
-function createMeasurementAnnotation(id: string, json: string, mode: string): void {
-  try {
-    const result = JSON.parse(json) as { points?: number[][] };
-    const points = (result.points ?? [])
-      .filter((point) => point.length === 3)
-      .map((point) => new THREE.Vector3(point[0]!, point[1]!, point[2]!));
-    if (points.length < 2) return;
-    const [a, b] = points as [THREE.Vector3, THREE.Vector3];
-    const dotA = makeDot(a);
-    const dotB = makeDot(b);
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([a, b]),
-      new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }),
-    );
-    line.renderOrder = 9;
-    measureGroup.add(line);
-    const midpoint = a.clone().add(b).multiplyScalar(0.5);
-    const label = makeLabel(midpoint, '—');
-    annotations.set(id, {
-      id,
-      kind: mode === 'angle' ? 'angle' : 'distance',
-      objects: [dotA, dotB, line, label],
-      label,
-      line,
-    });
-    lastMeasureLine = line;
-    lastMeasureLabel = label;
-  } catch (error) {
-    post('error', { message: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-function showMeasurement(json: string, annotationId?: string): void {
-  try {
-    const result = JSON.parse(json) as {
-      value: number;
-      unit?: string;
-      exact?: boolean;
-      angle?: number;
-      points?: number[][];
-    };
-    const annotation = annotationId ? annotations.get(annotationId) : null;
-    const targetLine = annotationId ? annotation?.line ?? null : lastMeasureLine;
-    const targetLabel = annotationId ? annotation?.label ?? null : lastMeasureLabel;
-    const unit = result.unit ?? 'mm';
-    const suffix = result.exact === false ? '' : ` · ${T.exactLabel}`;
-    if (result.points && result.points.length === 2 && targetLine) {
-      const points = result.points.map((p) => new THREE.Vector3(p[0]!, p[1]!, p[2]!));
-      targetLine.geometry.dispose();
-      targetLine.geometry = new THREE.BufferGeometry().setFromPoints(points);
-      if (targetLabel) {
-        targetLabel.position.copy(points[0]!.clone().add(points[1]!).multiplyScalar(0.5));
-      }
-    }
-    if (targetLabel) {
-      if (annotation?.kind === 'angle' && result.angle !== undefined) {
-        targetLabel.element.textContent = `${result.angle.toFixed(2)}°${suffix}`;
-      } else {
-        const angleText = result.angle !== undefined ? ` · ${result.angle.toFixed(1)}°` : '';
-        targetLabel.element.textContent = `${result.value.toFixed(2)} ${unit}${angleText}${suffix}`;
-      }
-    }
-  } catch (error) {
-    post('error', { message: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-function showEdgeMeasurement(
-  id: string,
-  partId: string,
-  edgeIndex: number,
-  json: string,
-): void {
-  try {
-    const result = JSON.parse(json) as { length: number; exact?: boolean };
-    const points = partMap.get(partId)?.edgePoints.get(edgeIndex);
-    if (!points || points.length < 2) return;
-    removeAnnotation(id);
-    const line = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(points),
-      new THREE.LineBasicMaterial({
-        color: 0xff8a3d,
-        depthTest: false,
-        transparent: true,
-        opacity: 0.9,
-      }),
-    );
-    line.renderOrder = 9;
-    measureGroup.add(line);
-    const midpoint = points[0]!.clone().lerp(points[points.length - 1]!, 0.3);
-    const suffix = result.exact === false ? '' : ` · ${T.exactLabel}`;
-    const label = makeLabel(midpoint, `${result.length.toFixed(2)} mm${suffix}`);
-    annotations.set(id, { id, kind: 'edge', objects: [line, label], label, line });
-    clearEdgeHighlight();
-  } catch (error) {
-    post('error', { message: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-// --- Picking ------------------------------------------------------------
-
-function focusAnnotation(id: string): void {
-  const annotation = annotations.get(id);
-  if (!annotation?.label) return;
-  const target = annotation.label.position.clone();
-  const direction = camera.position.clone().sub(controls.target);
-  if (direction.lengthSq() < 1e-8) direction.set(1, 0.7, 1);
-  direction.normalize();
-  const currentDistance = camera.position.distanceTo(controls.target);
-  const distance = Math.max(currentDistance * 1.2, 1);
-  const startTarget = controls.target.clone();
-  const startPosition = camera.position.clone();
-  const endPosition = target.clone().addScaledVector(direction, distance);
-  const start = performance.now();
-  const duration = 420;
-
-  cancelAnimationFrame(focusAnimationFrame);
-  const step = (now: number) => {
-    const t = Math.min(1, (now - start) / duration);
-    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-    controls.target.lerpVectors(startTarget, target, eased);
-    camera.position.lerpVectors(startPosition, endPosition, eased);
-    controls.update();
-    if (t < 1) {
-      focusAnimationFrame = requestAnimationFrame(step);
-    }
-  };
-  focusAnimationFrame = requestAnimationFrame(step);
 }
 
 const raycaster = new THREE.Raycaster();
@@ -1605,7 +1128,6 @@ renderer.domElement.addEventListener('pointerup', (event) => {
       if (hit.edgeIndex !== null) {
         highlightEdge(hit.partId, hit.edgeIndex);
         post('edgeMeasureRequest', {
-          id: nextAnnotationId(),
           a: { nodeId: hit.partId, edgeIndex: hit.edgeIndex },
         });
       }
@@ -1643,7 +1165,6 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     if (hit.edgeIndex !== null) {
       highlightEdge(hit.partId, hit.edgeIndex);
       post('edgeMeasureRequest', {
-        id: nextAnnotationId(),
         a: { nodeId: hit.partId, edgeIndex: hit.edgeIndex },
       });
     } else {
@@ -1713,7 +1234,6 @@ function disposeGroup(group: THREE.Object3D): void {
 }
 
 function clearModel(): void {
-  angleReferencePickMode = false;
   while (root.children.length > 0) {
     const child = root.children[0];
     root.remove(child);
@@ -1728,9 +1248,7 @@ function clearModel(): void {
   measurePoints.length = 0;
   clearMeasurement();
   removeSectionHelper();
-  clearSectionPickPoints();
   clearEdgeHighlight();
-  sectionPickMode = null;
   explodeFactor = 0;
 }
 
@@ -1774,11 +1292,6 @@ interface NativeEdge {
   i: number;
   length: number;
   points: number[][];
-}
-
-interface NativeModelPayload {
-  tree: TreeNode;
-  meshes: NativeMeshDef[];
 }
 
 function createPartGroup(
@@ -1974,95 +1487,6 @@ async function endModel(): Promise<void> {
   });
 }
 
-async function loadModel(json: string): Promise<void> {
-  try {
-    const payload = JSON.parse(json) as NativeModelPayload;
-    beginModel(JSON.stringify(payload.tree));
-    for (const mesh of payload.meshes) {
-      await addModelPart(JSON.stringify(mesh));
-    }
-    await endModel();
-  } catch (error) {
-    post('error', { message: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-async function loadMeshFromURL(url: string, name: string): Promise<void> {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const buffer = await response.arrayBuffer();
-    const parsed = parseAssemViewMesh(buffer);
-
-    clearModel();
-
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(parsed.positions, 3));
-    geometry.setIndex(new THREE.BufferAttribute(parsed.indices, 1));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-
-    const material = new THREE.MeshStandardMaterial({
-      color: 0x8a94a3,
-      metalness: 0.18,
-      roughness: 0.56,
-      side: THREE.DoubleSide,
-    });
-    const mesh = new THREE.Mesh(geometry, material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.userData.partId = 'root';
-    mesh.userData.faceRanges = parsed.faceRanges;
-
-    const group = new THREE.Group();
-    group.name = name;
-    group.add(mesh);
-
-    const triangleCount = parsed.indices.length / 3;
-    if (triangleCount <= 300_000) {
-      const edge = new THREE.LineSegments(
-        new THREE.EdgesGeometry(geometry, 32),
-        new THREE.LineBasicMaterial({
-          color: 0x05070a,
-          transparent: true,
-          opacity: 0.55,
-          depthWrite: false,
-        }),
-      );
-      edge.userData.isEdge = true;
-      group.add(edge);
-    }
-
-    root.add(group);
-    const record: PartRecord = {
-      id: 'root',
-      name,
-      group,
-      meshes: [mesh],
-      edges: group.children.filter(
-        (child): child is THREE.LineSegments =>
-          child instanceof THREE.LineSegments && child.userData.isEdge === true,
-      ),
-      edgePoints: new Map(),
-      snapPoints: [],
-      home: group.position.clone(),
-      center: new THREE.Vector3(),
-      direction: new THREE.Vector3(0, 1, 0),
-      explodeScale: 0,
-    };
-    partMap.set('root', record);
-    allParts.push(record);
-    nodeIndex.set('root', { id: 'root', name, kind: 'part' });
-    computeExplodeVectors();
-    updateSectionPlane();
-    frameAll();
-    post('meshLoaded', { name, triangles: triangleCount, vertices: parsed.vertexCount, faces: parsed.faceCount });
-  } catch (error) {
-    post('error', { message: error instanceof Error ? error.message : String(error) });
-  }
-}
-
 // --- Bridge / API -------------------------------------------------------
 
 function post(type: string, payload: Record<string, unknown> = {}): void {
@@ -2096,30 +1520,12 @@ function setMeasureMode(enabled: boolean, mode: string = 'distance'): void {
   }
   hintEl.classList.toggle('hidden', enabled);
   if (!enabled) {
-    angleReferencePickMode = false;
     discardPendingMeasurement();
     clearEdgeHighlight();
     clearEdgePreview();
     snapMarker.visible = false;
     hideSnapType();
   }
-}
-
-function setAngleReferencePickMode(enabled: boolean): void {
-  angleReferencePickMode = enabled;
-  if (enabled) {
-    crosshairEl.classList.add('on');
-    hintEl.textContent = T.angleReferenceHint;
-    hintEl.classList.remove('hidden');
-    clearEdgePreview();
-    hideSnapType();
-  } else {
-    setMeasureMode(measureMode, measureKind);
-  }
-}
-
-function setHint(text: string): void {
-  hintEl.textContent = text;
 }
 
 function handleCommand(json: string): void {

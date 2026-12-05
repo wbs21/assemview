@@ -196,14 +196,19 @@ struct KernelMesh: Sendable {
     let edgesJSON: String?
 }
 
+private struct ViewerMeshPayload: Encodable {
+    let id: String
+    let name: String
+    let url: String
+    let color: [Double]?
+    let edges: String?
+}
+
 @MainActor
 @Observable
 final class AppModel {
     var roots: [AssemblyNode] = []
     var selectedNode: AssemblyNode?
-    var measurement: Measurement?
-    var faceInfo: FaceInfo?
-    var edgeInfo: EdgeInfo?
     var screenshotImage: UIImage?
     var isScreenshotPresented = false
     var status = L10n.text("Loading 3D viewport…")
@@ -212,11 +217,25 @@ final class AppModel {
     var hidden: Set<String> = []
     var ghosted: Set<String> = []
     var displayMode: DisplayMode = .shadedEdges
-    var isMeasuring = false
-    var measurementMode: MeasurementMode = .distance
+
+    private let measurements = MeasurementStore()
+    @ObservationIgnored private lazy var measurementService = MeasurementService(
+        kernel: documents.kernel,
+        store: measurements
+    )
+
+    var measurement: Measurement? { measurements.measurement }
+    var faceInfo: FaceInfo? { measurements.faceInfo }
+    var edgeInfo: EdgeInfo? { measurements.edgeInfo }
+    var measurementHistory: [MeasurementRecord] { measurements.history }
+    var isMeasuring: Bool { measurements.isMeasuring }
+    var measurementMode: MeasurementMode { measurements.mode }
 
     init() {
         LegacyDataCleanup.runIfNeeded()
+        measurementService.onStatus = { [weak self] message in
+            self?.status = message
+        }
         documents.onStart = { [weak self] fileName in
             guard let self else { return }
             self.lastFileName = fileName
@@ -225,10 +244,9 @@ final class AppModel {
             self.loadStatus = L10n.format("Opening %@…", fileName)
             self.status = self.loadStatus
         }
-        documents.onTree = { [weak self] treeJSON, hash in
+        documents.onTree = { [weak self] treeJSON, root in
             guard let self else { return }
-            self.lastFileHash = hash
-            self.applyTree(treeJSON)
+            self.applyTree(root: root)
             self.isDemo = false
             self.bridge.beginModel(treeJSON)
             self.loadStatus = L10n.text("Loading cached meshes…")
@@ -264,9 +282,7 @@ final class AppModel {
             self.status = L10n.format("Unable to open file: %@", error.localizedDescription)
         }
     }
-    var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
-    var lastFileHash: String?
     var isDemo = true
     var lastFileName: String?
     var isSectionEnabled = false
@@ -284,76 +300,60 @@ final class AppModel {
     private var nodeIndex: [String: AssemblyNode] = [:]
 
     func handle(_ message: [String: Any]) {
-        guard let type = message["type"] as? String else { return }
+        guard let event = ViewerEvent(message) else { return }
 
-        switch type {
-        case "ready":
+        switch event {
+        case let .ready(demo, tree):
             bridge.markReady()
             if !isDemo && !roots.isEmpty {
                 status = L10n.text("Model loaded")
                 return
             }
-            isDemo = message["demo"] as? Bool ?? false
-            if let raw = message["tree"],
-               let data = try? JSONSerialization.data(withJSONObject: raw),
-               let root = try? JSONDecoder().decode(AssemblyNode.self, from: data) {
-                roots = [root]
+            isDemo = demo
+            if let tree {
+                roots = [tree]
                 nodeIndex = [:]
-                index(root)
+                index(tree)
             }
-            status = isDemo ? L10n.text("Demo assembly · native OCCT kernel pending") : L10n.text("Model loaded")
+            status = isDemo
+                ? L10n.text("Demo assembly · native OCCT kernel pending")
+                : L10n.text("Model loaded")
 
-        case "selection":
-            if let id = message["id"] as? String, let node = nodeIndex[id] {
-                selectedNode = node
-            } else {
-                selectedNode = nil
-            }
+        case let .selection(id):
+            selectedNode = id.flatMap(node(id:))
 
-        case "measurement":
-            guard let value = message["value"] as? Double else { return }
-            let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? measurementMode
+        case let .measurement(value, unit, exact, mode, pending):
             let result = Measurement(
                 value: value,
-                unit: message["unit"] as? String ?? "mm",
-                exact: message["exact"] as? Bool ?? false,
-                mode: mode
+                unit: unit,
+                exact: exact,
+                mode: mode ?? measurementMode
             )
-            measurement = result
-            if !(message["pending"] as? Bool ?? false) {
-                remember(result, id: message["id"] as? String)
-            }
+            measurements.apply(result, remember: !pending)
 
-        case "explode":
-            if let value = message["value"] as? Double {
-                explode = value
-            }
+        case let .explode(value):
+            explode = value
 
-        case "status":
+        case let .status(text):
             if !isDemo && !roots.isEmpty {
                 return
             }
-            if let text = message["message"] as? String {
-                status = text
-            }
+            status = text
 
-        case "inspectRequest":
-            handleInspectRequest(message)
+        case let .inspect(target):
+            measurementService.inspect(target)
 
-        case "edgeMeasureRequest":
-            handleEdgeMeasureRequest(message)
+        case let .edgeMeasure(target, edgeIndex):
+            measurementService.measureEdge(target, edgeIndex: edgeIndex)
 
-        case "entityMeasureRequest":
-            handleEntityMeasureRequest(message)
+        case let .entityMeasure(a, b, mode):
+            measurementService.measureEntities(a: a, b: b, mode: mode)
 
-        case "measureRequest":
-            handleMeasureRequest(message)
+        case let .measure(a, b, mode):
+            measurementService.measure(a: a, b: b, mode: mode)
 
-        case "error":
-            status = message["message"] as? String ?? L10n.text("3D viewport error")
-
-        default:
-            break
+        case let .error(text):
+            status = text
         }
     }
 
@@ -467,38 +467,28 @@ final class AppModel {
     }
 
     func toggleMeasure() {
-        isMeasuring.toggle()
-        bridge.setMeasureMode(isMeasuring, mode: measurementMode.rawValue)
-        if !isMeasuring {
-            measurement = nil
-            faceInfo = nil
-            edgeInfo = nil
-        }
+        measurements.toggleMeasuring()
+        bridge.setMeasureMode(measurements.isMeasuring, mode: measurements.mode.rawValue)
     }
 
     func setMeasurementMode(_ mode: MeasurementMode) {
-        measurementMode = mode
-        if isMeasuring {
+        measurements.setMode(mode)
+        if measurements.isMeasuring {
             bridge.setMeasureMode(true, mode: mode.rawValue)
         }
     }
 
     func dismissMeasurement() {
-        measurement = nil
-        faceInfo = nil
-        edgeInfo = nil
+        measurements.dismiss()
     }
 
     func clearMeasurement() {
-        measurement = nil
-        faceInfo = nil
-        edgeInfo = nil
-        measurementHistory.removeAll()
+        measurements.clear()
         bridge.clearMeasurement()
     }
 
     func removeHistoryRecord(_ record: MeasurementRecord) {
-        measurementHistory.removeAll { $0.id == record.id }
+        measurements.remove(record)
     }
 
     func exportHistoryPDF() async -> URL? {
@@ -518,36 +508,7 @@ final class AppModel {
 
     func selectHistoryRecord(_ record: MeasurementRecord) {
         isHistoryPresented = false
-        faceInfo = nil
-        switch record.mode {
-        case .edge:
-            edgeInfo = EdgeInfo(length: record.value)
-            measurement = nil
-        default:
-            measurement = Measurement(
-                value: record.value,
-                unit: record.unit,
-                exact: record.exact,
-                angle: record.angle,
-                mode: record.mode
-            )
-            edgeInfo = nil
-        }
-    }
-
-    private func remember(_ measurement: Measurement, id: String?) {
-        let record = MeasurementRecord(
-            id: UUID().uuidString,
-            mode: measurement.mode,
-            value: measurement.value,
-            unit: measurement.unit,
-            angle: measurement.angle,
-            exact: measurement.displayExact
-        )
-        measurementHistory.insert(record, at: 0)
-        if measurementHistory.count > 100 {
-            measurementHistory.removeLast(measurementHistory.count - 100)
-        }
+        measurements.selectHistoryRecord(record)
     }
 
     func cancelLoading() {
@@ -640,207 +601,29 @@ final class AppModel {
     }
 
     private func meshJSON(_ mesh: KernelMesh) -> String? {
-        var object: [String: Any] = [
-            "id": mesh.id,
-            "name": mesh.name,
-            "url": mesh.url,
-        ]
-        if let color = mesh.color, color.count == 3 {
-            object["color"] = color
-        }
-        if let edges = mesh.edgesJSON {
-            object["edges"] = edges
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
-        return String(data: data, encoding: .utf8)
-    }
-
-    private func handleInspectRequest(_ message: [String: Any]) {
-        guard let a = message["a"] as? [String: Any],
-              let nodeID = a["nodeId"] as? String,
-              let faceIndex = (a["faceIndex"] as? NSNumber)?.int32Value,
-              faceIndex >= 0 else { return }
-        let kernel = self.kernel
-
-        Task { [weak self] in
-            do {
-                let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.faceInfo(nodeID: nodeID, faceIndex: faceIndex)
-                }.value
-                await MainActor.run {
-                    guard let self,
-                          let data = json.data(using: .utf8),
-                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let type = object["type"] as? String,
-                          let area = object["area"] as? Double else { return }
-                    self.faceInfo = FaceInfo(
-                        type: type,
-                        area: area,
-                        radius: object["radius"] as? Double,
-                        diameter: object["diameter"] as? Double,
-                        secondaryRadius: object["secondaryRadius"] as? Double
-                    )
-                    self.measurement = nil
-                    self.edgeInfo = nil
-                }
-            } catch {
-                await MainActor.run {
-                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private func handleEdgeMeasureRequest(_ message: [String: Any]) {
-        guard let a = message["a"] as? [String: Any],
-              let nodeID = a["nodeId"] as? String,
-              let edgeIndex = (a["edgeIndex"] as? NSNumber)?.int32Value,
-              edgeIndex >= 0 else { return }
-        let kernel = self.kernel
-
-        Task { [weak self] in
-            do {
-                let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.edgeLength(nodeID: nodeID, edgeIndex: edgeIndex)
-                }.value
-                await MainActor.run {
-                    guard let self,
-                          let data = json.data(using: .utf8),
-                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let length = object["length"] as? Double else { return }
-                    self.edgeInfo = EdgeInfo(length: length)
-                    self.measurement = nil
-                    self.faceInfo = nil
-                    self.status = L10n.text("Edge length measured")
-                    self.remember(
-                        Measurement(value: length, unit: "mm", exact: true, mode: .edge),
-                        id: nil
-                    )
-                }
-            } catch {
-                await MainActor.run {
-                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private func handleEntityMeasureRequest(_ message: [String: Any]) {
-        guard let a = message["a"] as? [String: Any],
-              let b = message["b"] as? [String: Any],
-              let nodeA = a["nodeId"] as? String,
-              let nodeB = b["nodeId"] as? String,
-              let indexA = (a["index"] as? NSNumber)?.int32Value,
-              let indexB = (b["index"] as? NSNumber)?.int32Value,
-              let kindA = entityKind(a["kind"]),
-              let kindB = entityKind(b["kind"]) else { return }
-        let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? .angle
-        let kernel = self.kernel
-        let first = MeasureEntity(nodeID: nodeA, kind: kindA, index: indexA)
-        let second = MeasureEntity(nodeID: nodeB, kind: kindB, index: indexB)
-
-        Task { [weak self] in
-            do {
-                let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.measureEntities(a: first, b: second)
-                }.value
-                await MainActor.run {
-                    self?.applyEntityMeasurement(json: json, mode: mode)
-                }
-            } catch {
-                await MainActor.run {
-                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private func applyEntityMeasurement(json: String, mode: MeasurementMode) {
-        guard let data = json.data(using: .utf8),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let value = object["value"] as? Double else { return }
-        let result = Measurement(
-            value: value,
-            unit: object["unit"] as? String ?? "mm",
-            exact: object["exact"] as? Bool ?? true,
-            angle: object["angle"] as? Double,
-            mode: mode
+        let payload = ViewerMeshPayload(
+            id: mesh.id,
+            name: mesh.name,
+            url: mesh.url,
+            color: mesh.color?.count == 3 ? mesh.color : nil,
+            edges: mesh.edgesJSON
         )
-        measurement = result
-        faceInfo = nil
-        edgeInfo = nil
-        remember(result, id: nil)
-        if let angle = result.angle {
-            status = L10n.format(
-                "Angle measured: %@",
-                "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
-            )
+        do {
+            let data = try JSONEncoder().encode(payload)
+            return String(decoding: data, as: UTF8.self)
+        } catch {
+            status = L10n.format("Unable to prepare part: %@", error.localizedDescription)
+            return nil
         }
     }
 
-    private func entityKind(_ value: Any?) -> Int32? {
-        guard let raw = value as? String else { return nil }
-        switch raw {
-        case "face": return 1
-        case "edge": return 2
-        default: return nil
-        }
-    }
-
-    private func handleMeasureRequest(_ message: [String: Any]) {
-        guard let a = message["a"] as? [String: Any],
-              let b = message["b"] as? [String: Any],
-              let nodeA = a["nodeId"] as? String,
-              let nodeB = b["nodeId"] as? String else { return }
-        let faceA = (a["faceIndex"] as? NSNumber)?.int32Value ?? -1
-        let faceB = (b["faceIndex"] as? NSNumber)?.int32Value ?? -1
-        let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? measurementMode
-        let kernel = self.kernel
-
-        Task { [weak self] in
-            do {
-                let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.measure(nodeA: nodeA, faceA: faceA, nodeB: nodeB, faceB: faceB)
-                }.value
-                await MainActor.run {
-                    guard let self,
-                          let data = json.data(using: .utf8),
-                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let value = object["value"] as? Double else { return }
-                    let result = Measurement(
-                        value: value,
-                        unit: object["unit"] as? String ?? "mm",
-                        exact: object["exact"] as? Bool ?? true,
-                        angle: object["angle"] as? Double,
-                        mode: mode
-                    )
-                    self.measurement = result
-                    self.faceInfo = nil
-                    self.edgeInfo = nil
-                    self.remember(result, id: nil)
-                }
-            } catch {
-                await MainActor.run {
-                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private func applyTree(_ json: String) {
-        guard let data = json.data(using: .utf8),
-              let root = try? JSONDecoder().decode(AssemblyNode.self, from: data) else {
-            status = L10n.text("3D viewport error")
-            return
-        }
+    private func applyTree(root: AssemblyNode) {
+        measurementService.reset()
         roots = [root]
         nodeIndex = [:]
         index(root)
         selectedNode = nil
-        measurement = nil
-        faceInfo = nil
-        edgeInfo = nil
-        measurementHistory.removeAll()
+        measurements.clear()
         explode = 0
         hidden.removeAll()
         ghosted.removeAll()

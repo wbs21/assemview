@@ -97,7 +97,7 @@ networking/WebKit primitives and no custom cryptography.
    - tree, hide/isolate, explode;
    - Distance/Angle/Edge/Face measurement;
    - vertex and edge snapping;
-   - XYZ section with offset/flip and caps;
+   - XYZ section with offset/flip;
    - inspection PDF and share sheet;
    - basic flat BOM;
    - English and Simplified Chinese;

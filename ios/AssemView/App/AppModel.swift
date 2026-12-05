@@ -118,7 +118,6 @@ struct MeasurementRecord: Identifiable, Equatable {
     let unit: String
     let angle: Double?
     let exact: Bool
-    let date: Date
 
     private var hasAngle: Bool {
         mode == .angle && angle != nil
@@ -152,13 +151,6 @@ struct MeasurementRecord: Identifiable, Equatable {
         return valueText
     }
 
-    var secondaryText: String? {
-        if hasAngle, value > 0.005 {
-            return L10n.format("Gap %@", valueText)
-        }
-        if let angleText { return L10n.format("Angle %@", angleText) }
-        return nil
-    }
 }
 
 struct EdgeInfo: Equatable {
@@ -467,31 +459,36 @@ final class AppModel {
     private func buildBOM() -> [BOMRow] {
         struct Group {
             var quantity = 0
-            var path = ""
+            var name = ""
+            var parent = ""
         }
         var grouped: [String: Group] = [:]
 
-        func walk(_ node: AssemblyNode, path: [String]) {
+        func walk(_ node: AssemblyNode, parentName: String) {
             if node.isPart {
                 let name = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                let key = name.isEmpty ? node.id : name
-                var group = grouped[key] ?? Group()
-                if group.quantity == 0 {
-                    group.path = (path + [name]).joined(separator: " / ")
-                }
+                let displayName = name.isEmpty ? node.id : name
+                let parent = parentName.isEmpty ? "—" : parentName
+                let key = displayName + "|" + parent
+                var group = grouped[key] ?? Group(name: displayName, parent: parent)
                 group.quantity += 1
                 grouped[key] = group
             } else {
-                let nextPath = path + [node.name]
-                node.children?.forEach { walk($0, path: nextPath) }
+                let nextParent = node.name
+                node.children?.forEach { walk($0, parentName: nextParent) }
             }
         }
-        roots.forEach { walk($0, path: []) }
+        roots.forEach { walk($0, parentName: "") }
 
-        return grouped.map { key, value in
-            BOMRow(name: key, quantity: value.quantity, path: value.path)
+        return grouped.values.map { value in
+            BOMRow(name: value.name, quantity: value.quantity, parent: value.parent)
         }
-        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        .sorted {
+            if $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedSame {
+                return $0.parent.localizedCaseInsensitiveCompare($1.parent) == .orderedAscending
+            }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
     }
 
     func selectHistoryRecord(_ record: MeasurementRecord) {
@@ -520,8 +517,7 @@ final class AppModel {
             value: measurement.value,
             unit: measurement.unit,
             angle: measurement.angle,
-            exact: measurement.displayExact,
-            date: .now
+            exact: measurement.displayExact
         )
         measurementHistory.insert(record, at: 0)
         if measurementHistory.count > 100 {

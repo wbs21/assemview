@@ -46,7 +46,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Adaptive edge picking, vertex snapping, measurement history (re-select, delete, clear, PDF).
 - One-tap viewport screenshot via the camera button.
 - PDF inspection report: fixed title, file/date, parts/assemblies count, measurement table and a basic flat BOM (part name / quantity / path).
-- Section display: X/Y/Z plane, offset, flip and caps.
+- Section display: X/Y/Z plane, offset and flip.
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation.
 - English base language; Simplified Chinese follows system/app language.
 
@@ -83,12 +83,11 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Material density table, per-part/quantity overrides, BOM editing/import/export and BOM table were removed.
 - Angle supplements, directed angles and reference picking were removed.
 - Face-picked, curved-face and three-point sections were removed.
-- Section caps use a stencil pass; complex overlapping parts may need refinement.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is synchronous.
 - Old cache entries are evicted after a successful load; only the current model copy is kept.
 
 ## Next
 
 1. Multi-file cache LRU and large-assembly performance tuning.
-2. Device QA for touch picking, annotations and section caps.
+2. Device QA for touch picking and measurement flow.
 3. TestFlight, privacy manifest and App Store signing.

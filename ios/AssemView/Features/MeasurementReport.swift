@@ -8,7 +8,7 @@ struct ModelReportInfo {
 struct BOMRow {
     let name: String
     let quantity: Int
-    let path: String
+    let parent: String
 }
 
 @MainActor
@@ -50,7 +50,6 @@ enum MeasurementReport {
             if let modelInfo {
                 y = drawModelSummary(modelInfo, y: y)
             }
-            y = drawSummary(records: records, y: y)
             y = drawMeasurementHeader(y: y)
 
             for (index, record) in records.enumerated() {
@@ -135,49 +134,13 @@ enum MeasurementReport {
         return y + 20
     }
 
-    private static func drawSummary(records: [MeasurementRecord], y: CGFloat) -> CGFloat {
-        let exactCount = records.filter(\.exact).count
-        let approximateCount = records.count - exactCount
-        let angleCount = records.filter { $0.mode == .angle }.count
-        let edgeCount = records.filter { $0.mode == .edge }.count
-        let summaryRect = CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 50)
-        UIColor(white: 0.96, alpha: 1).setFill()
-        UIBezierPath(roundedRect: summaryRect, cornerRadius: 8).fill()
-
-        let columns: [(String, String)] = [
-            (L10n.text("Total"), "\(records.count)"),
-            (L10n.text("Exact"), "\(exactCount)"),
-            (L10n.text("Approx"), "\(approximateCount)"),
-            (L10n.text("Angle"), "\(angleCount)"),
-            (L10n.text("Edge"), "\(edgeCount)")
-        ]
-        let columnWidth = summaryRect.width / CGFloat(columns.count)
-        for (index, column) in columns.enumerated() {
-            let x = summaryRect.minX + columnWidth * CGFloat(index) + 10
-            drawText(
-                column.0,
-                in: CGRect(x: x, y: y + 7, width: columnWidth - 20, height: 12),
-                font: .systemFont(ofSize: 8, weight: .semibold),
-                color: secondaryColor
-            )
-            drawText(
-                column.1,
-                in: CGRect(x: x, y: y + 20, width: columnWidth - 20, height: 22),
-                font: .systemFont(ofSize: 16, weight: .bold),
-                color: titleColor
-            )
-        }
-        return summaryRect.maxY + 16
-    }
-
     private static func measurementColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
         [
             ("No.", margin, 24),
-            ("Type", margin + 28, 80),
-            ("Value", margin + 112, 120),
-            ("Angle", margin + 236, 70),
-            ("Acc.", margin + 310, 60),
-            ("Time", margin + 374, pageRect.width - margin * 2 - 374)
+            ("Type", margin + 28, 100),
+            ("Value", margin + 132, 160),
+            ("Angle", margin + 296, 90),
+            ("Acc.", margin + 390, pageRect.width - margin * 2 - 390)
         ]
     }
 
@@ -207,8 +170,7 @@ enum MeasurementReport {
             record.title,
             record.valueText,
             record.angleText ?? "—",
-            record.exact ? L10n.text("Exact") : L10n.text("Approx"),
-            record.date.formatted(date: .omitted, time: .shortened)
+            record.exact ? L10n.text("Exact") : L10n.text("Approx")
         ]
 
         for (columnIndex, column) in columns.enumerated() {
@@ -233,9 +195,9 @@ enum MeasurementReport {
     private static func bomColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
         [
             ("No.", margin, 24),
-            ("Part", margin + 28, 180),
-            ("Qty", margin + 212, 40),
-            ("Path", margin + 256, pageRect.width - margin * 2 - 256)
+            ("Part", margin + 28, 210),
+            ("Parent", margin + 242, 180),
+            ("Qty", margin + 426, 40)
         ]
     }
 
@@ -248,14 +210,6 @@ enum MeasurementReport {
             color: titleColor
         )
         cursor += 24
-        drawText(
-            "\(L10n.text("Document")): \(documentName ?? "AssemView")  ·  \(L10n.text("Total Parts")): \(bom.reduce(0) { $0 + $1.quantity })  ·  \(L10n.text("Unique Parts")): \(bom.count)",
-            in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 14),
-            font: .systemFont(ofSize: 8.5, weight: .regular),
-            color: secondaryColor
-        )
-        cursor += 20
-
         let columns = bomColumns()
         UIColor(white: 0.90, alpha: 1).setFill()
         UIBezierPath(rect: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 22)).fill()
@@ -279,15 +233,15 @@ enum MeasurementReport {
         let values: [String] = [
             "\(index + 1)",
             row.name,
-            "\(row.quantity)",
-            row.path
+            row.parent,
+            "\(row.quantity)"
         ]
         for (columnIndex, column) in columns.enumerated() {
             drawText(
                 values[columnIndex],
                 in: CGRect(x: column.x, y: y + 4, width: column.width, height: 14),
                 font: .systemFont(ofSize: columnIndex == 1 ? 8.5 : 7.5, weight: columnIndex == 1 ? .medium : .regular),
-                color: columnIndex == 3 ? secondaryColor : titleColor
+                color: columnIndex == 2 ? secondaryColor : titleColor
             )
         }
         return y + bomRowHeight

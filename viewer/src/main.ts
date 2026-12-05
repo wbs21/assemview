@@ -189,31 +189,6 @@ scene.add(sectionPickGroup);
 const sectionBox = new THREE.Box3();
 const sectionPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
 let sectionHelper: THREE.PlaneHelper | null = null;
-let sectionCapMesh: THREE.Mesh | null = null;
-const sectionCapMaterial = new THREE.MeshStandardMaterial({
-  color: 0x9aa7b6,
-  metalness: 0.05,
-  roughness: 0.8,
-  side: THREE.DoubleSide,
-  stencilWrite: true,
-  stencilRef: 0,
-  stencilFunc: THREE.NotEqualStencilFunc,
-  stencilFail: THREE.ReplaceStencilOp,
-  stencilZFail: THREE.ReplaceStencilOp,
-  stencilZPass: THREE.ReplaceStencilOp,
-});
-const sectionStencilMaterial = new THREE.MeshBasicMaterial({
-  colorWrite: false,
-  depthWrite: false,
-  depthTest: false,
-  side: THREE.BackSide,
-  stencilWrite: true,
-  stencilFunc: THREE.AlwaysStencilFunc,
-  stencilFail: THREE.KeepStencilOp,
-  stencilZFail: THREE.KeepStencilOp,
-  stencilZPass: THREE.IncrementWrapStencilOp,
-});
-
 function addPart(
   id: string,
   name: string,
@@ -466,10 +441,6 @@ function removeSectionHelper(): void {
     (sectionHelper.material as THREE.Material).dispose();
     sectionHelper = null;
   }
-  if (sectionCapMesh) {
-    sectionCapMesh.geometry.dispose();
-    sectionCapMesh = null;
-  }
 }
 
 function updateSectionPlane(): void {
@@ -511,54 +482,7 @@ function updateSectionPlane(): void {
     sectionHelper.renderOrder = 2;
     scene.add(sectionHelper);
 
-    sectionCapMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sectionCapMaterial);
-    sectionCapMesh.frustumCulled = false;
-    sectionCapMesh.visible = false;
-    const capPoint = sectionPlane.coplanarPoint(new THREE.Vector3());
-    sectionCapMesh.position.copy(capPoint);
-    sectionCapMesh.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 0, 1),
-      sectionPlane.normal.clone().normalize(),
-    );
-    sectionCapMesh.scale.setScalar(sectionBox.getSize(new THREE.Vector3()).length() * 1.2);
-    sectionCapMesh.updateMatrixWorld(true);
   }
-}
-
-function renderSectionCaps(): void {
-  if (!sectionState.enabled || !sectionCapMesh) return;
-
-  const previousAutoClear = renderer.autoClear;
-  renderer.autoClear = false;
-
-  for (const part of allParts) {
-    if (!part.group.visible) continue;
-
-    renderer.clear(false, false, true);
-    part.group.updateMatrixWorld(true);
-
-    const previousMaterials = part.meshes.map((mesh) => mesh.material);
-    const previousEdgeVisibility = part.edges.map((edge) => edge.visible);
-    sectionStencilMaterial.clippingPlanes = [sectionPlane];
-    for (const mesh of part.meshes) mesh.material = sectionStencilMaterial;
-    for (const edge of part.edges) edge.visible = false;
-    renderer.render(part.group, camera);
-
-    const firstMaterial = previousMaterials[0];
-    const sourceMaterial = (Array.isArray(firstMaterial) ? firstMaterial[0] : firstMaterial) as THREE.MeshStandardMaterial;
-    sectionCapMaterial.color.copy(sourceMaterial.color);
-    sectionCapMaterial.needsUpdate = true;
-    renderer.render(sectionCapMesh, camera);
-
-    part.meshes.forEach((mesh, index) => {
-      mesh.material = previousMaterials[index]!;
-    });
-    part.edges.forEach((edge, index) => {
-      edge.visible = previousEdgeVisibility[index]!;
-    });
-  }
-
-  renderer.autoClear = previousAutoClear;
 }
 
 function setSection(enabled: boolean, axis: string, offset: number, flipped: boolean): void {
@@ -2275,7 +2199,6 @@ function render(): void {
   try {
     controls.update();
     renderer.render(scene, camera);
-    renderSectionCaps();
     labelRenderer.render(scene, camera);
     layoutAnnotationLabels();
   } catch (error) {

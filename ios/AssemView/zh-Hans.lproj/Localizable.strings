@@ -156,21 +156,9 @@
 
 "Supplement %@" = "补角 %@";
 
-"History" = "历史";
-"Section History" = "剖切历史";
-"No saved sections" = "暂无已保存剖面";
-"Measure a section profile to save it here." = "测量剖面后会保存在这里。";
 
-"Export All (ZIP)" = "全部导出 (ZIP)";
 
-"Section plane restored" = "已恢复剖切平面";
 
-"AssemView Section Report" = "AssemView 剖切报告";
-"Sections" = "剖切数量";
-"Total Area" = "总面积";
-"Total Perimeter" = "总周长";
-"Largest Section" = "最大剖面";
-"Section %d" = "剖面 %d";
 
 "Directed (view) %@" = "有向角（视图）%@";
 
@@ -183,9 +171,7 @@
 "Pick a reference edge or face" = "点选参考边或面";
 "Reference updated" = "参考方向已更新";
 
-"Contents" = "目录";
 
-"Report Title" = "报告标题";
 
 "Save" = "保存";
 "Name" = "名称";
@@ -217,7 +203,6 @@
 "Preset updated" = "预设已更新";
 "Preset name already exists" = "预设名称已存在";
 
-"Index" = "索引";
 
 "Open an angle measurement to apply this reference" = "请先打开一个角度测量再应用该参考";
 

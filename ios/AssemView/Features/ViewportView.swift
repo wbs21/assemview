@@ -97,34 +97,6 @@ struct ViewportView: View {
                     }
                 }
             }
-            if ProcessInfo.processInfo.arguments.contains("-RestoreSectionHistory") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-                    model.setSectionAxis(.y)
-                    model.setSectionOffset(0.2)
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
-                    if let record = model.sectionHistory.first {
-                        model.selectSectionRecord(record)
-                    }
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-SectionReportTitle") {
-                model.sectionReportTitle = "Custom Section Report"
-            }
-            if ProcessInfo.processInfo.arguments.contains("-ExportSectionPDF") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
-                    if let url = model.exportSectionHistoryPDF() {
-                        NSLog("[AssemView] section PDF: %@", url.path)
-                    }
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-ExportSectionHistory") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
-                    if let url = model.exportSectionHistoryZIP() {
-                        NSLog("[AssemView] section ZIP: %@", url.path)
-                    }
-                }
-            }
             if ProcessInfo.processInfo.arguments.contains("-ExportHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
                     if let url = model.exportHistoryCSV() {
@@ -135,14 +107,6 @@ struct ViewportView: View {
                             NSLog("[AssemView] history PDF: %@", url.path)
                         }
                     }
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-OpenSectionHistory") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-                    model.isSectionPanelPresented = true
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
-                    model.isSectionHistoryPresented = true
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("-OpenHistory") {

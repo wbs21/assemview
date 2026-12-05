@@ -267,21 +267,6 @@ struct SectionProfile: Equatable {
     }
 }
 
-struct SectionRecord: Identifiable, Equatable {
-    let id: String
-    let date: Date
-    let profile: SectionProfile
-    let svgURL: URL?
-    let dxfURL: URL?
-    let label: String
-    let axis: SectionAxis?
-    let offset: Double?
-    let flipped: Bool
-    let isCustom: Bool
-    let normal: [Double]?
-    let point: [Double]?
-}
-
 struct PresetEntityRef: Codable, Equatable {
     let nodeID: String
     let kind: Int32
@@ -406,11 +391,6 @@ final class AppModel {
     var isSectionPanelPresented = false
     var sectionPickMode: SectionPickMode?
     var sectionIsCustom = false
-    var sectionHistory: [SectionRecord] = []
-    var isSectionHistoryPresented = false
-    var sectionReportTitle = L10n.text("AssemView Section Report")
-    @ObservationIgnored private var currentSectionRecordID: String?
-    @ObservationIgnored private var measuredSectionPlane: (normal: [Double], point: [Double])?
     var isLoading = false
     var loadProgress: Double = 0
     var loadStatus = ""
@@ -1181,174 +1161,16 @@ final class AppModel {
     }
 
     private func updateSectionProfile(_ profile: SectionProfile) {
-        let id = UUID().uuidString
-        let currentSVG = writeSectionSVG(profile, fileName: "assemview-section.svg")
-        let currentDXF = writeSectionDXF(profile, fileName: "assemview-section.dxf")
-        let historySVG = writeSectionSVG(profile, fileName: "assemview-section-\(id).svg")
-        let historyDXF = writeSectionDXF(profile, fileName: "assemview-section-\(id).dxf")
-
         sectionProfile = profile
-        sectionSVGURL = currentSVG
-        sectionDXFURL = currentDXF
-        currentSectionRecordID = id
-
-        let plane = measuredSectionPlane
-        let record = SectionRecord(
-            id: id,
-            date: .now,
-            profile: profile,
-            svgURL: historySVG,
-            dxfURL: historyDXF,
-            label: sectionLabel,
-            axis: sectionAxis,
-            offset: sectionOffset,
-            flipped: sectionFlipped,
-            isCustom: sectionIsCustom,
-            normal: plane?.normal,
-            point: plane?.point
-        )
-        sectionHistory.insert(record, at: 0)
-        if sectionHistory.count > 50 {
-            let removed = sectionHistory.removeLast()
-            removeSectionFiles(removed)
-        }
-    }
-
-    private var sectionLabel: String {
-        if sectionIsCustom {
-            return L10n.text("Custom plane")
-        }
-        return "\(sectionAxis.rawValue.uppercased()) \(Int((sectionOffset * 100).rounded()))%"
-    }
-
-    private func removeSectionFiles(_ record: SectionRecord) {
-        if let url = record.svgURL { try? fileManager.removeItem(at: url) }
-        if let url = record.dxfURL { try? fileManager.removeItem(at: url) }
-    }
-
-    func removeSectionRecord(_ record: SectionRecord) {
-        sectionHistory.removeAll { $0.id == record.id }
-        removeSectionFiles(record)
-        if currentSectionRecordID == record.id {
-            sectionProfile = nil
-            sectionSVGURL = nil
-            sectionDXFURL = nil
-            currentSectionRecordID = nil
-        }
-    }
-
-    func selectSectionRecord(_ record: SectionRecord) {
-        sectionProfile = record.profile
-        sectionSVGURL = record.svgURL
-        sectionDXFURL = record.dxfURL
-        currentSectionRecordID = record.id
-        sectionPickMode = nil
-        bridge.setSectionPickMode(false)
-        isSectionEnabled = true
-
-        if record.isCustom,
-           let normal = record.normal,
-           let point = record.point,
-           normal.count == 3,
-           point.count == 3 {
-            sectionIsCustom = true
-            sectionFlipped = false
-            bridge.setSectionFromFaceExact(point: point, normal: normal)
-            status = L10n.text("Section plane restored")
-        } else if let axis = record.axis, let offset = record.offset {
-            sectionAxis = axis
-            sectionOffset = offset
-            sectionFlipped = record.flipped
-            sectionIsCustom = false
-            bridge.setSection(enabled: true, axis: axis.rawValue, offset: offset, flipped: record.flipped)
-            status = L10n.text("Section plane restored")
-        }
-    }
-
-    func exportSectionHistoryPDF() -> URL? {
-        guard let data = SectionReport.makePDF(
-            records: sectionHistory,
-            documentName: lastFileName,
-            title: sectionReportTitle
-        ) else {
-            return nil
-        }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("assemview-sections.pdf")
-        do {
-            try data.write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
-        }
-    }
-
-    func exportSectionHistoryZIP() -> URL? {
-        guard !sectionHistory.isEmpty else { return nil }
-        let formatter = ISO8601DateFormatter()
-        var entries: [ZipWriter.Entry] = []
-        var csv = "Label,Area mm2,Perimeter mm,Loops,Timestamp,SVG,DXF\n"
-
-        func csvField(_ value: String) -> String {
-            "\"\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
-        }
-
-        for (index, record) in sectionHistory.enumerated() {
-            let base = String(format: "section-%02d-%@", index + 1, String(record.id.prefix(8)))
-            var svgName = ""
-            var dxfName = ""
-            if let svgURL = record.svgURL, let data = try? Data(contentsOf: svgURL) {
-                svgName = "\(base).svg"
-                entries.append(ZipWriter.Entry(name: svgName, data: data))
-            }
-            if let dxfURL = record.dxfURL, let data = try? Data(contentsOf: dxfURL) {
-                dxfName = "\(base).dxf"
-                entries.append(ZipWriter.Entry(name: dxfName, data: data))
-            }
-            csv += [
-                csvField(record.label),
-                String(format: "%.4f", record.profile.area),
-                String(format: "%.4f", record.profile.perimeter),
-                "\(record.profile.loops)",
-                csvField(formatter.string(from: record.date)),
-                csvField(svgName),
-                csvField(dxfName)
-            ].joined(separator: ",") + "\n"
-        }
-
-        entries.append(ZipWriter.Entry(name: "sections.csv", data: Data(csv.utf8)))
-        guard let data = ZipWriter.create(entries: entries) else { return nil }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("assemview-sections.zip")
-        do {
-            try data.write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
-        }
-    }
-
-    func clearSectionHistory() {
-        for record in sectionHistory {
-            removeSectionFiles(record)
-        }
-        sectionHistory.removeAll()
-        if currentSectionRecordID != nil {
-            sectionProfile = nil
-            sectionSVGURL = nil
-            sectionDXFURL = nil
-            currentSectionRecordID = nil
-        }
+        sectionSVGURL = writeSectionSVG(profile, fileName: "assemview-section.svg")
+        sectionDXFURL = writeSectionDXF(profile, fileName: "assemview-section.dxf")
     }
 
     private func clearSectionProfile() {
         sectionProfile = nil
         sectionSVGURL = nil
         sectionDXFURL = nil
-        currentSectionRecordID = nil
-        measuredSectionPlane = nil
     }
-
 
     private func writeSectionSVG(_ profile: SectionProfile, fileName: String) -> URL? {
         let points = profile.profiles.flatMap { $0 }
@@ -2045,7 +1867,6 @@ final class AppModel {
         guard let normal = message["normal"] as? [Double],
               let point = message["point"] as? [Double],
               normal.count == 3, point.count == 3 else { return }
-        measuredSectionPlane = (normal, point)
         let kernel = self.kernel
         Task { [weak self] in
             do {
@@ -2657,9 +2478,6 @@ final class AppModel {
         lastAngleRequest = nil
         isPickingAngleReference = false
         bridge.setAngleReferencePickMode(false)
-        sectionHistory.removeAll()
-        currentSectionRecordID = nil
-        measuredSectionPlane = nil
         sectionPickMode = nil
         clearSectionProfile()
         isMeasuringSection = false

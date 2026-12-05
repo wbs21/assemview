@@ -82,11 +82,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-DemoSectionCurvedFace` — open the sample with a tangent plane derived from an exact curved B-Rep face
 - `-DemoSectionThreePoints` — open the sample with a three-point section plane
 - `-DemoSectionProfile` — open the sample, section it, measure the profile, and write SVG/DXF exports
-- `-OpenSectionHistory` — open the section panel and its saved-profile history
-- `-ExportSectionHistory` — write the section-history ZIP to the app temp directory and log its path
-- `-RestoreSectionHistory` — measure a section, change the plane, then restore the saved record
-- `-ExportSectionPDF` — write the section-history PDF to the app temp directory and log its path
-- `-SectionReportTitle` — set a custom section-report title before exporting
 - `-OpenSectionPanel` — open the section controls
 - `-OpenHistory` — open the measurement history sheet
 - `-FocusHistory` — open the sample, measure, and focus the newest history annotation
@@ -104,9 +99,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
-- Section history is session-only (up to 50 records). ZIP export uses store-only entries (no compression) and is generated on demand.
-- Restoring an axis record re-applies axis/offset/flip; restoring a custom face record re-applies the exact saved normal/point.
-- Section PDF pages draw native line/arc/circle paths; ellipse/spline loops use sampled polylines. Contents lists up to 16 sections per page with 34 pt thumbnails, and page numbers match the section pages. The end Index rows are clickable; the front Contents page remains a visual summary. The custom title is session-only.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
 - DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Overall W/H dimensions are true R12 `DIMENSION` entities with anonymous blocks and a `STANDARD` DIMSTYLE; feature leaders remain LINE/TEXT.
 - Circle/arc features get `R`/`%%c` leader labels and center marks; duplicate split arcs are deduplicated by center+radius.
@@ -117,9 +109,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Picking any face now uses the exact local B-Rep surface normal and projected point, including cylindrical/spherical faces; mesh normals remain as a fallback.
 - Section DXF export emits exact LINE/ARC/CIRCLE/ELLIPSE/SPLINE entities with layers, overall W/H dimension lines, arrowheads and area/perimeter/loop annotations; unsupported curves fall back to POLYLINE.
-- Section history keeps up to 50 measured profiles with unique SVG/DXF files, re-select (restoring the plane), share and delete.
-- Batch ZIP export packages all saved section SVG/DXF files plus `sections.csv`.
-- Section history PDF report: cover summary, paginated Contents page with profile thumbnails/labels/areas/page numbers, one page per section with profile drawing/W-H dimensions/radius-diameter leaders, and a clickable Index at the end. Index rows use CoreGraphics destinations and jump to the matching section page. The report title is editable and appears on the cover and every footer.
 - Section SVG uses exact `A` arc commands and `<circle>` elements for lines/arcs/circles; ellipse/spline loops use the sampled profile polyline.
 - Section SVG includes grouped profile/dimension/feature-dimension/annotation layers, overall W/H dimension lines with arrow markers, radius/diameter leaders with center marks, and area/perimeter/loop text.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
@@ -128,7 +117,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. Per-feature DXF DIMENSION entities and a clickable front Contents page.
+1. Per-feature DXF DIMENSION entities.
 2. Full measurement presets for distance/edge/face modes and model-hash validation.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

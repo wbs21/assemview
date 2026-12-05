@@ -156,21 +156,9 @@
 
 "Supplement %@" = "Supplement %@";
 
-"History" = "History";
-"Section History" = "Section History";
-"No saved sections" = "No saved sections";
-"Measure a section profile to save it here." = "Measure a section profile to save it here.";
 
-"Export All (ZIP)" = "Export All (ZIP)";
 
-"Section plane restored" = "Section plane restored";
 
-"AssemView Section Report" = "AssemView Section Report";
-"Sections" = "Sections";
-"Total Area" = "Total Area";
-"Total Perimeter" = "Total Perimeter";
-"Largest Section" = "Largest Section";
-"Section %d" = "Section %d";
 
 "Directed (view) %@" = "Directed (view) %@";
 
@@ -183,9 +171,7 @@
 "Pick a reference edge or face" = "Pick a reference edge or face";
 "Reference updated" = "Reference updated";
 
-"Contents" = "Contents";
 
-"Report Title" = "Report Title";
 
 "Save" = "Save";
 "Name" = "Name";
@@ -217,7 +203,6 @@
 "Preset updated" = "Preset updated";
 "Preset name already exists" = "Preset name already exists";
 
-"Index" = "Index";
 
 "Open an angle measurement to apply this reference" = "Open an angle measurement to apply this reference";
 

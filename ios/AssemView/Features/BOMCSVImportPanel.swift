@@ -45,16 +45,20 @@ struct BOMCSVImportPanel: View {
 
                 Section {
                     Button {
-                        let result = model.importBOMOverridesCSV(document: document, mapping: mapping)
-                        var message = L10n.format(
-                            "Updated %d quantities and %d materials.",
-                            result.quantities,
-                            result.materials
-                        )
-                        if result.created > 0 {
-                            message += " " + L10n.format("Created %d materials.", result.created)
+                        do {
+                            let result = try model.importBOMOverridesCSV(document: document, mapping: mapping)
+                            var message = L10n.format(
+                                "Updated %d quantities and %d materials.",
+                                result.quantities,
+                                result.materials
+                            )
+                            if result.created > 0 {
+                                message += " " + L10n.format("Created %d materials.", result.created)
+                            }
+                            status = message
+                        } catch {
+                            status = error.localizedDescription
                         }
-                        status = message
                     } label: {
                         Label("Import", systemImage: "square.and.arrow.down")
                     }

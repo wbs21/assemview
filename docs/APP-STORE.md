@@ -56,7 +56,7 @@ AssemView 是一款面向 iPhone 和 iPad 的免费开源 STEP 查看器。
 - 精确测量 B-Rep 距离、角度、边长、面积、半径和直径。
 - 顶点吸附、边预览，测量结果可保留为视口标注和历史记录。
 - 剖切轮廓导出 SVG/DXF，包含图层、总尺寸和半径/直径引线。
-- 测量历史导出 CSV，或生成包含模型信息、分组/层级 BOM 与装配汇总（材质/体积/重量）、可导入的 BOM 覆盖、逐零件材质覆盖、剖面特征尺寸的几何/名义/GD&T 位置度校验（含基准框格与红绿超差标识）、可复用报告模板（标题/公司/Logo 文件/自定义字体/页眉颜色/Logo 位置，支持冲突处理的导入导出）、BOM CSV 列映射/剪贴板粘贴与批量表格编辑、测量表格、包围盒/哈希和视口截图的 PDF 检验报告。
+- 测量历史导出 CSV，或生成包含模型信息、分组/层级 BOM 与装配汇总（材质/体积/重量）、可导入的 BOM 覆盖、逐零件材质覆盖、剖面特征尺寸的几何/名义/GD&T 位置度/轮廓度/直线度/平面度/圆度校验（含基准框格与红绿超差标识）、可复用报告模板（标题/公司/Logo 文件/内嵌自定义字体/双 Logo/标题与页眉颜色，支持冲突处理的导入导出）、BOM CSV 版本/哈希校验、列映射、剪贴板粘贴与批量表格编辑、测量表格、包围盒/哈希和视口截图的 PDF 检验报告。
 - 支持英文和简体中文。
 
 所有处理均在设备本地完成，无需账号、不上传模型、不做跟踪。
@@ -103,10 +103,10 @@ networking/WebKit primitives and no custom cryptography.
    - vertex and edge snapping;
    - section by axis/face/curved face/three points;
    - SVG/DXF/CSV/PDF share sheets;
-   - section feature dimensions, nominal/GD&T position frames, datum editing and pass/fail colors;
-   - BOM quantity/material export/import as JSON and CSV with column mapping and clipboard paste, plus the BOM Table batch editor;
+   - section feature dimensions, nominal/GD&T frames, datum editing, form/position results and pass/fail colors;
+   - BOM quantity/material export/import as JSON and CSV with version/hash validation, column mapping and clipboard paste, plus the BOM Table batch editor;
    - save, rename, export, import (Keep Newest/Replace All/Keep Local), apply, preview and reset report templates;
-   - logo file import, logo position, header color, built-in/custom font and title-size variants, plus page headers on multi-page PDF reports;
+   - logo file import, dual-logo layout, logo position, header/title/background colors, built-in/custom font and title-size variants, plus page headers on multi-page PDF reports;
    - English and Simplified Chinese;
    - dark/light system appearance and rotation.
 4. Verify the privacy manifest is present in the archive.

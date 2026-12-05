@@ -139,7 +139,7 @@ struct FeatureNominalPanel: View {
                 } header: {
                     Text("GD&T Frame")
                 } footer: {
-                    Text("Position tolerance uses datum A as origin and datum B as rotation. Other frame types are displayed but not evaluated numerically.")
+                    Text("Position uses datum A as origin, datum B as rotation and optional datum C as a secondary shift. Form results are evaluated against the sampled section after saving.")
                 }
 
                 Section {

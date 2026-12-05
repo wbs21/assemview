@@ -53,7 +53,11 @@ enum MeasurementReport {
         headerTitleSize: Double = 22,
         customFontName: String? = nil,
         headerColorHex: String = "#FF8A3D",
+        headerTitleColorHex: String = "#191C21",
+        headerBackgroundHex: String = "#FFFFFF",
         logoPosition: ReportLogoPosition = .automatic,
+        dualLogo: Bool = false,
+        secondaryLogo: UIImage? = nil,
         sectionFeatures: [SectionFeature] = [],
         sectionTolerance: Double = 0
     ) -> Data? {
@@ -84,6 +88,10 @@ enum MeasurementReport {
                 customFontName: customFontName,
                 headerColorHex: headerColorHex,
                 logoPosition: logoPosition,
+                        headerTitleColorHex: headerTitleColorHex,
+                        headerBackgroundHex: headerBackgroundHex,
+                        dualLogo: dualLogo,
+                        secondaryLogo: secondaryLogo,
                 y: y
             )
             if let modelInfo {
@@ -109,6 +117,10 @@ enum MeasurementReport {
                         customFontName: customFontName,
                         headerColorHex: headerColorHex,
                         logoPosition: logoPosition,
+                        headerTitleColorHex: headerTitleColorHex,
+                        headerBackgroundHex: headerBackgroundHex,
+                        dualLogo: dualLogo,
+                        secondaryLogo: secondaryLogo,
                         y: y
                     )
                     y = drawMeasurementHeader(y: y)
@@ -144,6 +156,10 @@ enum MeasurementReport {
                         customFontName: customFontName,
                         headerColorHex: headerColorHex,
                         logoPosition: logoPosition,
+                        headerTitleColorHex: headerTitleColorHex,
+                        headerBackgroundHex: headerBackgroundHex,
+                        dualLogo: dualLogo,
+                        secondaryLogo: secondaryLogo,
                         y: featureY
                     )
                     featureY = drawSectionFeatureHeader(
@@ -185,6 +201,10 @@ enum MeasurementReport {
                         customFontName: customFontName,
                         headerColorHex: headerColorHex,
                         logoPosition: logoPosition,
+                        headerTitleColorHex: headerTitleColorHex,
+                        headerBackgroundHex: headerBackgroundHex,
+                        dualLogo: dualLogo,
+                        secondaryLogo: secondaryLogo,
                         y: gdtY
                     )
                     gdtY = drawGDTFrameHeader(features: gdtFeatures, y: gdtY)
@@ -221,6 +241,10 @@ enum MeasurementReport {
                         customFontName: customFontName,
                         headerColorHex: headerColorHex,
                         logoPosition: logoPosition,
+                        headerTitleColorHex: headerTitleColorHex,
+                        headerBackgroundHex: headerBackgroundHex,
+                        dualLogo: dualLogo,
+                        secondaryLogo: secondaryLogo,
                         y: bomY
                     )
                     bomY = drawBOMHeader(bom: bom, documentName: documentName, y: bomY)
@@ -253,7 +277,11 @@ enum MeasurementReport {
                     titleSize: headerTitleSize,
                     customFontName: customFontName,
                     headerColorHex: headerColorHex,
-                    logoPosition: logoPosition
+                    logoPosition: logoPosition,
+                    headerTitleColorHex: headerTitleColorHex,
+                    headerBackgroundHex: headerBackgroundHex,
+                    dualLogo: dualLogo,
+                    secondaryLogo: secondaryLogo
                 )
             }
 
@@ -277,6 +305,10 @@ enum MeasurementReport {
         customFontName: String?,
         headerColorHex: String,
         logoPosition: ReportLogoPosition,
+        headerTitleColorHex: String,
+        headerBackgroundHex: String,
+        dualLogo: Bool,
+        secondaryLogo: UIImage?,
         y: CGFloat
     ) -> CGFloat {
         let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
@@ -288,13 +320,32 @@ enum MeasurementReport {
         let alignment: NSTextAlignment = template == .centered ? .center : .left
         let position = resolvedLogoPosition(logoPosition, template: template)
         let accent = headerAccentColor(headerColorHex)
+        let titleTint = headerAccentColor(headerTitleColorHex)
+        if headerBackgroundHex.uppercased() != "#FFFFFF" {
+            headerAccentColor(headerBackgroundHex).setFill()
+            let bandHeight = y + renderedTitleSize + 65
+            UIBezierPath(rect: CGRect(x: 0, y: 0, width: pageRect.width, height: bandHeight)).fill()
+        }
 
         var textX = margin
         var textWidth = fullWidth
         var cursor = y
         var logoBottom = y
 
-        if let logo, position != .hidden {
+        if dualLogo, let secondaryLogo {
+            let logoWidth: CGFloat = compact ? 40 : 76
+            let logoHeight: CGFloat = compact ? 40 : 46
+            if let logo {
+                drawLogo(logo, in: CGRect(x: margin, y: y, width: logoWidth, height: logoHeight))
+            }
+            drawLogo(
+                secondaryLogo,
+                in: CGRect(x: pageRect.maxX - margin - logoWidth, y: y, width: logoWidth, height: logoHeight)
+            )
+            textX = margin + logoWidth + 14
+            textWidth = fullWidth - logoWidth * 2 - 28
+            logoBottom = y + logoHeight + 4
+        } else if let logo, position != .hidden {
             switch position {
             case .left:
                 let logoWidth: CGFloat = compact ? 40 : 86
@@ -325,7 +376,7 @@ enum MeasurementReport {
             displayTitle,
             in: CGRect(x: textX, y: cursor, width: textWidth, height: renderedTitleSize + 8),
             font: titleFont,
-            color: titleColor,
+            color: titleTint,
             alignment: alignment
         )
         cursor += renderedTitleSize + 12
@@ -410,6 +461,10 @@ enum MeasurementReport {
         customFontName: String?,
         headerColorHex: String,
         logoPosition: ReportLogoPosition,
+        headerTitleColorHex: String,
+        headerBackgroundHex: String,
+        dualLogo: Bool,
+        secondaryLogo: UIImage?,
         y: CGFloat
     ) -> CGFloat {
         let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
@@ -419,12 +474,24 @@ enum MeasurementReport {
         let alignment: NSTextAlignment = template == .centered ? .center : .left
         let position = resolvedLogoPosition(logoPosition, template: template)
         let accent = headerAccentColor(headerColorHex)
+        let titleTint = headerAccentColor(headerTitleColorHex)
+        if headerBackgroundHex.uppercased() != "#FFFFFF" {
+            headerAccentColor(headerBackgroundHex).setFill()
+            UIBezierPath(rect: CGRect(x: 0, y: 0, width: pageRect.width, height: y + 64)).fill()
+        }
 
         var textX = margin
         var textWidth = fullWidth
         var cursor = y
 
-        if let logo, position != .hidden {
+        if dualLogo, let secondaryLogo {
+            if let logo {
+                drawLogo(logo, in: CGRect(x: margin, y: y, width: 46, height: 22))
+            }
+            drawLogo(secondaryLogo, in: CGRect(x: pageRect.maxX - margin - 46, y: y, width: 46, height: 22))
+            textX = margin + 56
+            textWidth = fullWidth - 112
+        } else if let logo, position != .hidden {
             switch position {
             case .left:
                 drawLogo(logo, in: CGRect(x: margin, y: y, width: 46, height: 22))
@@ -448,7 +515,7 @@ enum MeasurementReport {
             displayTitle,
             in: CGRect(x: textX, y: cursor, width: textWidth, height: continuationSize + 5),
             font: titleFont,
-            color: titleColor,
+            color: titleTint,
             alignment: alignment
         )
         cursor += continuationSize + 5
@@ -776,7 +843,7 @@ enum MeasurementReport {
         )
         cursor += 25
         let failed = features.filter { $0.status == .gdtFail }.count
-        let checked = features.filter { $0.gdtPosition != nil }.count
+        let checked = features.filter { $0.gdtEvaluation != nil }.count
         let status = failed == 0 ? L10n.text("PASS") : L10n.text("GDT FAIL")
         let statusColor = failed == 0 ? exactColor : UIColor(red: 0.78, green: 0.16, blue: 0.16, alpha: 1)
         drawText(
@@ -799,7 +866,7 @@ enum MeasurementReport {
             ("No.", margin, 18),
             ("Feature", margin + 22, 100),
             ("Frame", margin + 126, 230),
-            ("True Pos.", margin + 360, 60),
+            ("Measured", margin + 360, 60),
             ("Status", margin + 424, pageRect.width - margin * 2 - 424)
         ]
         for header in headers {
@@ -844,7 +911,7 @@ enum MeasurementReport {
         )
 
         drawText(
-            feature.gdtPosition != nil ? feature.truePositionText : "—",
+            feature.gdtEvaluation != nil ? feature.gdtValueText : "—",
             in: CGRect(x: margin + 360, y: y + 7, width: 60, height: 14),
             font: .systemFont(ofSize: 8.5, weight: .medium),
             color: titleColor
@@ -941,7 +1008,11 @@ enum MeasurementReport {
         titleSize: Double,
         customFontName: String?,
         headerColorHex: String,
-        logoPosition: ReportLogoPosition
+        logoPosition: ReportLogoPosition,
+        headerTitleColorHex: String,
+        headerBackgroundHex: String,
+        dualLogo: Bool,
+        secondaryLogo: UIImage?
     ) {
         var y = margin
         y = drawContinuationHeader(
@@ -954,6 +1025,10 @@ enum MeasurementReport {
             customFontName: customFontName,
             headerColorHex: headerColorHex,
             logoPosition: logoPosition,
+                        headerTitleColorHex: headerTitleColorHex,
+                        headerBackgroundHex: headerBackgroundHex,
+                        dualLogo: dualLogo,
+                        secondaryLogo: secondaryLogo,
             y: y
         )
         drawText(

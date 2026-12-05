@@ -394,12 +394,8 @@
 "None" = "无";
 "Column Mapping" = "列映射";
 "Node ID" = "节点 ID";
-"Name" = "名称";
-"Path" = "路径";
 "Material ID" = "材质 ID";
-"Density" = "密度";
 "Preview" = "预览";
-"Import" = "导入";
 "Column %d" = "第 %d 列";
 "The selected file is not a valid OpenType or TrueType font." = "所选文件不是有效的 OpenType 或 TrueType 字体。";
 "The font file could not be stored." = "字体文件无法保存。";
@@ -443,3 +439,15 @@
 "Left" = "左";
 "Right" = "右";
 "Hidden" = "隐藏";
+
+"Title Color" = "标题颜色";
+"Header Background" = "页眉背景";
+"Dual Logo Layout" = "双 Logo 布局";
+"Choose Secondary Logo" = "选择第二 Logo";
+"Replace Secondary Logo" = "更换第二 Logo";
+"Remove Secondary Logo" = "移除第二 Logo";
+"GDT Measured" = "GDT 实测";
+"Use in Position Frame" = "用于位置度";
+"This BOM override file uses an unsupported format version (%d)." = "该 BOM 覆盖文件使用了不支持的格式版本（%d）。";
+
+"Position uses datum A as origin, datum B as rotation and optional datum C as a secondary shift. Form results are evaluated against the sampled section after saving." = "位置度以基准 A 为原点、基准 B 为旋转，可选基准 C 作为二次偏移；形状/轮廓结果在保存后按采样剖面计算。";

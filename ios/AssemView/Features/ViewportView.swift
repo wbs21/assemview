@@ -10,6 +10,28 @@ struct ViewportView: View {
         UIDevice.current.userInterfaceIdiom == .phone
     }
 
+    private func demoSecondaryLogo() -> UIImage {
+        let size = CGSize(width: 240, height: 72)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor(red: 0.10, green: 0.35, blue: 0.65, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 14).fill()
+            ("ISO" as NSString).draw(
+                at: CGPoint(x: 20, y: 12),
+                withAttributes: [
+                    .font: UIFont.systemFont(ofSize: 28, weight: .heavy),
+                    .foregroundColor: UIColor.white
+                ]
+            )
+            ("9001" as NSString).draw(
+                at: CGPoint(x: 110, y: 20),
+                withAttributes: [
+                    .font: UIFont.monospacedSystemFont(ofSize: 20, weight: .bold),
+                    .foregroundColor: UIColor.white
+                ]
+            )
+        }
+    }
+
     private func demoLogo() -> UIImage {
         let size = CGSize(width: 320, height: 96)
         return UIGraphicsImageRenderer(size: size).image { _ in
@@ -299,6 +321,79 @@ struct ViewportView: View {
                     model.bridge.debugEdgeMeasure()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestDualLogo") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.reportHeaderTemplate = .centered
+                    model.reportHeaderFont = .serif
+                    model.reportHeaderTitleSize = 24
+                    model.reportHeaderColorHex = "#6A1B9A"
+                    model.reportHeaderTitleColorHex = "#4A148C"
+                    model.reportHeaderBackgroundHex = "#FFF3E0"
+                    model.reportDualLogoEnabled = true
+                    model.setReportLogo(demoLogo())
+                    model.setSecondaryLogo(demoSecondaryLogo())
+                    model.reportTitle = "Dual Logo Report"
+                    model.reportCompany = "Dual Brand QA"
+                    if let data = model.makeReportPreviewPDF() {
+                        let url = FileManager.default.temporaryDirectory
+                            .appendingPathComponent("assemview-dual-logo.pdf")
+                        try? data.write(to: url)
+                        NSLog("[AssemView] dual logo preview: %@", url.path)
+                    }
+                    NSLog(
+                        "[AssemView] dual logo enabled=%d bg=%@ title=%@ accent=%@",
+                        model.reportDualLogoEnabled ? 1 : 0,
+                        model.reportHeaderBackgroundHex,
+                        model.reportHeaderTitleColorHex,
+                        model.reportHeaderColorHex
+                    )
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestGDTForm") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+                    guard let profile = model.sectionProfile else { return }
+                    let analysis = model.analyzeSection(profile)
+                    if let line = analysis.features.first(where: { $0.kind == L10n.text("Line") }) {
+                        model.setGDTFrame(
+                            featureID: line.id,
+                            frame: FeatureGDT(
+                                type: .straightness,
+                                tolerance: 0.05,
+                                modifier: .rfs,
+                                datumA: "",
+                                datumB: "",
+                                datumC: "",
+                                nominalX: 0,
+                                nominalY: 0
+                            )
+                        )
+                    }
+                    if let circle = analysis.features.first(where: { $0.kind == L10n.text("Arc") || $0.kind == L10n.text("Circle") }) {
+                        model.setGDTFrame(
+                            featureID: circle.id,
+                            frame: FeatureGDT(
+                                type: .circularity,
+                                tolerance: 0.05,
+                                modifier: .rfs,
+                                datumA: "",
+                                datumB: "",
+                                datumC: "",
+                                nominalX: 0,
+                                nominalY: 0
+                            )
+                        )
+                    }
+                    let after = model.analyzeSection(profile)
+                    for feature in after.features where feature.gdtEvaluation != nil {
+                        NSLog(
+                            "[AssemView] gdt form type=%@ value=%@ status=%@",
+                            feature.gdt?.type.rawValue ?? "nil",
+                            feature.gdtValueText,
+                            feature.statusText
+                        )
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestGDT") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
                     guard let profile = model.sectionProfile else { return }
@@ -352,11 +447,15 @@ struct ViewportView: View {
                             try? data.write(to: preview)
                             NSLog("[AssemView] custom font preview: %@", preview.path)
                         }
+                        model.saveCurrentReportTemplate(named: "Custom Font Template")
+                        let templateURL = model.exportReportTemplates()
+                        let templateSize = templateURL.flatMap { try? Data(contentsOf: $0).count } ?? 0
                         NSLog(
-                            "[AssemView] custom font=%@ display=%@ file=%@",
+                            "[AssemView] custom font=%@ display=%@ file=%@ templateBytes=%d",
                             model.customHeaderFontName ?? "nil",
                             model.customHeaderFontDisplayName ?? "nil",
-                            model.customHeaderFontFile ?? "nil"
+                            model.customHeaderFontFile ?? "nil",
+                            templateSize
                         )
                     } catch {
                         NSLog("[AssemView] custom font error: %@", error.localizedDescription)
@@ -384,17 +483,19 @@ struct ViewportView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
                     let text = "Part;Qty;Material;NodeID\nPLATE;6;Brass;root/0/0\nBOLT;2;Steel;root/0/1/1/0\n"
                     guard let document = model.bomCSVDocument(from: text) else { return }
-                    let result = model.importBOMOverridesCSV(
+                    let result = try? model.importBOMOverridesCSV(
                         document: document,
                         mapping: document.suggestedMapping
                     )
                     NSLog(
-                        "[AssemView] bom mapping header=%d qtyCol=%@ nameCol=%@ q=%d m=%d",
+                        "[AssemView] bom mapping header=%d version=%@ hash=%@ qtyCol=%@ nameCol=%@ q=%d m=%d",
                         document.hasHeader ? 1 : 0,
+                        document.formatVersion.map(String.init) ?? "nil",
+                        document.modelHash?.prefix(8).description ?? "nil",
                         document.suggestedMapping.quantity.map(String.init) ?? "nil",
                         document.suggestedMapping.name.map(String.init) ?? "nil",
-                        result.quantities,
-                        result.materials
+                        result?.quantities ?? -1,
+                        result?.materials ?? -1
                     )
                 }
             }

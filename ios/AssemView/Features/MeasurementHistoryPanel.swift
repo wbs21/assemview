@@ -9,6 +9,7 @@ struct MeasurementHistoryPanel: View {
     @State private var isExportingPDF = false
     @State private var isPreviewing = false
     @State private var logoItem: PhotosPickerItem?
+    @State private var secondaryLogoItem: PhotosPickerItem?
     @State private var activeSheet: ActiveSheet?
     @State private var showResetConfirm = false
     @State private var showTemplatePrompt = false
@@ -41,6 +42,15 @@ struct MeasurementHistoryPanel: View {
                     if let data = try? await newItem.loadTransferable(type: Data.self),
                        let image = UIImage(data: data) {
                         model.setReportLogo(image)
+                    }
+                }
+            }
+            .onChange(of: secondaryLogoItem) { _, newItem in
+                guard let newItem else { return }
+                Task { @MainActor in
+                    if let data = try? await newItem.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        model.setSecondaryLogo(image)
                     }
                 }
             }
@@ -124,6 +134,7 @@ struct MeasurementHistoryPanel: View {
                 Button("Reset", role: .destructive) {
                     model.resetReportSettings()
                     logoItem = nil
+                    secondaryLogoItem = nil
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -235,6 +246,43 @@ struct MeasurementHistoryPanel: View {
                 ),
                 supportsOpacity: false
             )
+            ColorPicker(
+                "Title Color",
+                selection: Binding(
+                    get: { Color(hex: model.reportHeaderTitleColorHex) },
+                    set: { model.reportHeaderTitleColorHex = $0.hexString }
+                ),
+                supportsOpacity: false
+            )
+            ColorPicker(
+                "Header Background",
+                selection: Binding(
+                    get: { Color(hex: model.reportHeaderBackgroundHex) },
+                    set: { model.reportHeaderBackgroundHex = $0.hexString }
+                ),
+                supportsOpacity: false
+            )
+            Toggle("Dual Logo Layout", isOn: $model.reportDualLogoEnabled)
+            PhotosPicker(selection: $secondaryLogoItem, matching: .images) {
+                Label(
+                    model.reportSecondaryLogoImage == nil ? "Choose Secondary Logo" : "Replace Secondary Logo",
+                    systemImage: "photo.on.rectangle.angled"
+                )
+            }
+            if let secondaryLogo = model.reportSecondaryLogoImage {
+                HStack {
+                    Spacer()
+                    Image(uiImage: secondaryLogo)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: 40)
+                    Spacer()
+                }
+                Button("Remove Secondary Logo", role: .destructive) {
+                    model.setSecondaryLogo(nil)
+                    secondaryLogoItem = nil
+                }
+            }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Title Size")
@@ -322,6 +370,7 @@ struct MeasurementHistoryPanel: View {
         Button {
             model.applyReportTemplate(template)
             logoItem = nil
+            secondaryLogoItem = nil
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
@@ -472,7 +521,11 @@ struct MeasurementHistoryPanel: View {
             && template.effectiveHeaderFont == model.reportHeaderFont
             && abs(template.effectiveHeaderTitleSize - model.reportHeaderTitleSize) < 0.01
             && (template.headerColor ?? "#FF8A3D") == model.reportHeaderColorHex
+            && (template.headerTitleColor ?? "#191C21") == model.reportHeaderTitleColorHex
+            && (template.headerBackground ?? "#FFFFFF") == model.reportHeaderBackgroundHex
             && (template.logoPosition ?? .automatic) == model.reportLogoPosition
+            && (template.dualLogo ?? false) == model.reportDualLogoEnabled
+            && template.secondaryLogoPNG == model.reportSecondaryLogoPNG
             && (template.effectiveHeaderFont != .custom || template.customFontName == model.customHeaderFontName)
     }
 

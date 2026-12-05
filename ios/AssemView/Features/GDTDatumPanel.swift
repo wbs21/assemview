@@ -7,6 +7,7 @@ struct GDTDatumPanel: View {
     @State private var x: Double
     @State private var y: Double
     @State private var angle: Double
+    @State private var active: Bool
 
     init(model: AppModel, datum: GDTDatum) {
         self._model = Bindable(wrappedValue: model)
@@ -14,6 +15,7 @@ struct GDTDatumPanel: View {
         self._x = State(initialValue: datum.x)
         self._y = State(initialValue: datum.y)
         self._angle = State(initialValue: datum.angle)
+        self._active = State(initialValue: datum.isActive)
     }
 
     var body: some View {
@@ -23,6 +25,9 @@ struct GDTDatumPanel: View {
                     numberRow("Origin X", value: $x)
                     numberRow("Origin Y", value: $y)
                     numberRow("Rotation", value: $angle, suffix: "°")
+                    if datum.label == "C" {
+                        Toggle("Use in Position Frame", isOn: $active)
+                    }
                 } header: {
                     Text("Datum \(datum.label)")
                 } footer: {
@@ -46,7 +51,7 @@ struct GDTDatumPanel: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         model.setGDTDatum(
-                            GDTDatum(label: datum.label, x: x, y: y, angle: angle)
+                            GDTDatum(label: datum.label, x: x, y: y, angle: angle, active: active)
                         )
                         dismiss()
                     }

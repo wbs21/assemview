@@ -113,10 +113,11 @@ struct SectionPanel: View {
                                     Spacer()
                                     Text(
                                         String(
-                                            format: "X %.2f  Y %.2f  ∠ %.1f°",
+                                            format: "X %.2f  Y %.2f  ∠ %.1f°%@",
                                             datum.x,
                                             datum.y,
-                                            datum.angle
+                                            datum.angle,
+                                            datum.label == "C" && !datum.isActive ? "  ·  OFF" : ""
                                         )
                                     )
                                     .font(.system(size: 10, weight: .regular))
@@ -198,8 +199,8 @@ struct SectionPanel: View {
                                                 .font(.system(size: 9, weight: .medium, design: .monospaced))
                                                 .foregroundStyle(feature.status == .gdtFail ? Color.red : Color.secondary)
                                         }
-                                        if feature.gdtPosition != nil {
-                                            Text("True Position \(feature.truePositionText)")
+                                        if feature.gdtEvaluation != nil {
+                                            Text("GD&T \(feature.gdtValueText) mm")
                                                 .font(.system(size: 9, weight: .medium))
                                                 .foregroundStyle(statusColor(feature.status))
                                                 .monospacedDigit()

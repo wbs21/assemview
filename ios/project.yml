@@ -38,8 +38,6 @@ targets:
         buildPhase: resources
       - path: AssemView/Resources/Samples/as1-oc-214.stp
         buildPhase: resources
-      - path: AssemView/Resources/Samples/diameter_sample.stp
-        buildPhase: resources
     dependencies:
       - framework: ../core/AssemViewOCCT.xcframework
         embed: false
@@ -53,7 +51,6 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_EMIT_LOC_STRINGS: YES
         SWIFT_OBJC_BRIDGING_HEADER: AssemView/AssemView-Bridging-Header.h
-        CODE_SIGN_ENTITLEMENTS: AssemView/AssemView.entitlements
         HEADER_SEARCH_PATHS:
           - "$(SRCROOT)/../core/include"
           - "$(SRCROOT)/../.build/occt-ios-device/include/opencascade"

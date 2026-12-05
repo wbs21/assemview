@@ -9,36 +9,26 @@
 /* Begin PBXBuildFile section */
 		0436C7BB22CDF30103919E25 /* BOMPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02FB111BC84308AC6A14097 /* BOMPanel.swift */; };
 		06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A7E8FBE89765CD664825C8 /* AppModel.swift */; };
-		084E6D7441598D2C8D987F93 /* SurfaceGDTPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F59DA0082E91346AAA0E208B /* SurfaceGDTPanel.swift */; };
 		08FD9F4D0C10E1B622F8A14F /* AssemViewOCCT.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC37539768AEE5C4A8D37252 /* AssemViewOCCT.xcframework */; };
-		09FB59335A6A59A7DA08FB32 /* ReferencePresetPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C44C0A1FA30935F5922629E0 /* ReferencePresetPanel.swift */; };
 		0BAF1D3C1C5EF606D87316F4 /* KernelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */; };
 		26705E97CD83B15C8DAD6C50 /* MeasurementHistoryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */; };
 		2CD9323C085B3659FEB712D7 /* viewer in Resources */ = {isa = PBXBuildFile; fileRef = 52F172E41AC0B9D0691DEB1E /* viewer */; };
 		2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10471A3A7317B812CBD929C /* AssemViewApp.swift */; };
 		311DFE40DF62A590CCBE399F /* as1-oc-214.stp in Resources */ = {isa = PBXBuildFile; fileRef = 0903160E2E1E31250A6800B0 /* as1-oc-214.stp */; };
 		35D9BA9D1C796AC191F37291 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 650E1DDCFD71772BF8079278 /* Assets.xcassets */; };
-		37FFDFACA426F30FB1FC5D71 /* BOMTableEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0263716FAA764EC2293A6401 /* BOMTableEditor.swift */; };
 		38CF77668204179B653694D6 /* FileTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C62F168E6716CFBA96E72BF /* FileTypes.swift */; };
-		3C95CF0E7AEB70AC3911B43F /* diameter_sample.stp in Resources */ = {isa = PBXBuildFile; fileRef = DD649DBF3164DA258F36C416 /* diameter_sample.stp */; };
 		3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCB2231D59B7C608F83AFC8 /* ContentView.swift */; };
 		4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */ = {isa = PBXBuildFile; fileRef = 01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */; };
-		4C41C35491279D1D8CD5089E /* ReportPreviewPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB95A1864B3B1CE6BA99A2A3 /* ReportPreviewPanel.swift */; };
 		4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */; };
 		63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87544145D76BB18525CE8559 /* SectionPanel.swift */; };
-		69FABDFA00E7867F0F29B201 /* FeatureNominalPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 449FE7CB8FAB54FD605C2835 /* FeatureNominalPanel.swift */; };
 		74A2F88354BB55118070D67D /* ViewportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E304AEBAEABAC12563A0BA /* ViewportView.swift */; };
 		817E826289AB3FE78B172398 /* ViewerWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D867FA265066449EDAF71782 /* ViewerWebView.swift */; };
-		865A622C135FCEF69C34A3D5 /* BOMCSVImportPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0662230E6D5B5EA7F44CBAB5 /* BOMCSVImportPanel.swift */; };
 		9817ED1C6E3EC2CDF44E7D76 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C47F52EE40A94042BA1077C /* Localization.swift */; };
 		9868BC73000BB6216A59BA41 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 619098867A5369419DE69F33 /* PrivacyInfo.xcprivacy */; };
 		C3AE2C959A013EF5CB5D9185 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 06E6AF6A46CC2ABC29C1F805 /* Localizable.strings */; };
-		C458E5DA9E54F7F3FF16956F /* GDTDatumPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD9CD700A51AA8179B79E076 /* GDTDatumPanel.swift */; };
 		CEBF348F6A1E3A434ECBE23B /* TreePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1052F2E0116F30C5054FAED0 /* TreePanel.swift */; };
 		D3E41F994B479E56F5E66B32 /* ShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 781375770020D91E9FC435A6 /* ShareSheet.swift */; };
 		D458D4595960C416F12A8BC3 /* ViewerSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2614842042C2FF5CC29A5710 /* ViewerSchemeHandler.swift */; };
-		DD4F227B149D25E55AEF64D7 /* FontSubsetter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8DA798A489289708CF2155A /* FontSubsetter.swift */; };
-		DFCD5467C5BD2AEDFC0C793D /* MaterialPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C3849034149B11C5D7FB0E0 /* MaterialPanel.swift */; };
 		E36C33E5FE85516F982980E5 /* assemview.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CC1F8966076B894433948BF8 /* assemview.cpp */; };
 		EB301588310F5566E5C5E9D9 /* as1_pe_203.stp in Resources */ = {isa = PBXBuildFile; fileRef = 2F055B3E9DAFEA3CB2539D24 /* as1_pe_203.stp */; };
 		F4DCD37B895379F70FFEF597 /* MeasurementReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */; };
@@ -47,19 +37,14 @@
 /* Begin PBXFileReference section */
 		00F066DA12F962FB912B1F37 /* PDFDestinationHelper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PDFDestinationHelper.h; sourceTree = "<group>"; };
 		01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PDFDestinationHelper.c; sourceTree = "<group>"; };
-		0263716FAA764EC2293A6401 /* BOMTableEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMTableEditor.swift; sourceTree = "<group>"; };
-		0662230E6D5B5EA7F44CBAB5 /* BOMCSVImportPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMCSVImportPanel.swift; sourceTree = "<group>"; };
 		0903160E2E1E31250A6800B0 /* as1-oc-214.stp */ = {isa = PBXFileReference; path = "as1-oc-214.stp"; sourceTree = "<group>"; };
-		0FBDA2A8A6914A5FCABF2109 /* AssemView.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AssemView.entitlements; sourceTree = "<group>"; };
 		1052F2E0116F30C5054FAED0 /* TreePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreePanel.swift; sourceTree = "<group>"; };
 		1131ECF5C63DF60EEB04671B /* AssemView-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "AssemView-Bridging-Header.h"; sourceTree = "<group>"; };
 		1C47F52EE40A94042BA1077C /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		2614842042C2FF5CC29A5710 /* ViewerSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerSchemeHandler.swift; sourceTree = "<group>"; };
 		27A7E8FBE89765CD664825C8 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementReport.swift; sourceTree = "<group>"; };
-		2C3849034149B11C5D7FB0E0 /* MaterialPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialPanel.swift; sourceTree = "<group>"; };
 		2F055B3E9DAFEA3CB2539D24 /* as1_pe_203.stp */ = {isa = PBXFileReference; path = as1_pe_203.stp; sourceTree = "<group>"; };
-		449FE7CB8FAB54FD605C2835 /* FeatureNominalPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureNominalPanel.swift; sourceTree = "<group>"; };
 		4DCB2231D59B7C608F83AFC8 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		52F172E41AC0B9D0691DEB1E /* viewer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = viewer; path = AssemView/Resources/viewer; sourceTree = SOURCE_ROOT; };
 		619098867A5369419DE69F33 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -69,22 +54,16 @@
 		781375770020D91E9FC435A6 /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSheet.swift; sourceTree = "<group>"; };
 		87544145D76BB18525CE8559 /* SectionPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionPanel.swift; sourceTree = "<group>"; };
 		A02FB111BC84308AC6A14097 /* BOMPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMPanel.swift; sourceTree = "<group>"; };
-		A8DA798A489289708CF2155A /* FontSubsetter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FontSubsetter.swift; sourceTree = "<group>"; };
 		AA37B06DE9FE61724D3B4E16 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B10471A3A7317B812CBD929C /* AssemViewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssemViewApp.swift; sourceTree = "<group>"; };
-		BD9CD700A51AA8179B79E076 /* GDTDatumPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GDTDatumPanel.swift; sourceTree = "<group>"; };
-		C44C0A1FA30935F5922629E0 /* ReferencePresetPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferencePresetPanel.swift; sourceTree = "<group>"; };
-		CB95A1864B3B1CE6BA99A2A3 /* ReportPreviewPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportPreviewPanel.swift; sourceTree = "<group>"; };
 		CC1F8966076B894433948BF8 /* assemview.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = assemview.cpp; path = ../core/src/assemview.cpp; sourceTree = "<group>"; };
 		D341BA6635B89C7A4B3C9A37 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerBridge.swift; sourceTree = "<group>"; };
 		D867FA265066449EDAF71782 /* ViewerWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerWebView.swift; sourceTree = "<group>"; };
 		DAB03A4180FB32A327158A48 /* AssemView.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AssemView.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		DD649DBF3164DA258F36C416 /* diameter_sample.stp */ = {isa = PBXFileReference; path = diameter_sample.stp; sourceTree = "<group>"; };
 		E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelClient.swift; sourceTree = "<group>"; };
 		EC37539768AEE5C4A8D37252 /* AssemViewOCCT.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AssemViewOCCT.xcframework; path = ../core/AssemViewOCCT.xcframework; sourceTree = "<group>"; };
 		F2E304AEBAEABAC12563A0BA /* ViewportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportView.swift; sourceTree = "<group>"; };
-		F59DA0082E91346AAA0E208B /* SurfaceGDTPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurfaceGDTPanel.swift; sourceTree = "<group>"; };
 		F5E81606870B5DC6E4E1FFC7 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -125,7 +104,6 @@
 				B10471A3A7317B812CBD929C /* AssemViewApp.swift */,
 				4DCB2231D59B7C608F83AFC8 /* ContentView.swift */,
 				6C62F168E6716CFBA96E72BF /* FileTypes.swift */,
-				A8DA798A489289708CF2155A /* FontSubsetter.swift */,
 				E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */,
 				1C47F52EE40A94042BA1077C /* Localization.swift */,
 				01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */,
@@ -160,7 +138,6 @@
 			children = (
 				2F055B3E9DAFEA3CB2539D24 /* as1_pe_203.stp */,
 				0903160E2E1E31250A6800B0 /* as1-oc-214.stp */,
-				DD649DBF3164DA258F36C416 /* diameter_sample.stp */,
 			);
 			path = Samples;
 			sourceTree = "<group>";
@@ -176,19 +153,11 @@
 		A8B22F4E6DE0C8C655C3789F /* Features */ = {
 			isa = PBXGroup;
 			children = (
-				0662230E6D5B5EA7F44CBAB5 /* BOMCSVImportPanel.swift */,
 				A02FB111BC84308AC6A14097 /* BOMPanel.swift */,
-				0263716FAA764EC2293A6401 /* BOMTableEditor.swift */,
-				449FE7CB8FAB54FD605C2835 /* FeatureNominalPanel.swift */,
-				BD9CD700A51AA8179B79E076 /* GDTDatumPanel.swift */,
-				2C3849034149B11C5D7FB0E0 /* MaterialPanel.swift */,
 				721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */,
 				2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */,
-				C44C0A1FA30935F5922629E0 /* ReferencePresetPanel.swift */,
-				CB95A1864B3B1CE6BA99A2A3 /* ReportPreviewPanel.swift */,
 				87544145D76BB18525CE8559 /* SectionPanel.swift */,
 				781375770020D91E9FC435A6 /* ShareSheet.swift */,
-				F59DA0082E91346AAA0E208B /* SurfaceGDTPanel.swift */,
 				1052F2E0116F30C5054FAED0 /* TreePanel.swift */,
 				F2E304AEBAEABAC12563A0BA /* ViewportView.swift */,
 			);
@@ -204,7 +173,6 @@
 				5397589112C1D0784805528B /* Resources */,
 				0D53690D5F74C6B639E3D505 /* Viewer */,
 				1131ECF5C63DF60EEB04671B /* AssemView-Bridging-Header.h */,
-				0FBDA2A8A6914A5FCABF2109 /* AssemView.entitlements */,
 				D341BA6635B89C7A4B3C9A37 /* Info.plist */,
 			);
 			path = AssemView;
@@ -285,7 +253,6 @@
 				9868BC73000BB6216A59BA41 /* PrivacyInfo.xcprivacy in Resources */,
 				311DFE40DF62A590CCBE399F /* as1-oc-214.stp in Resources */,
 				EB301588310F5566E5C5E9D9 /* as1_pe_203.stp in Resources */,
-				3C95CF0E7AEB70AC3911B43F /* diameter_sample.stp in Resources */,
 				2CD9323C085B3659FEB712D7 /* viewer in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -299,25 +266,16 @@
 			files = (
 				06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */,
 				2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */,
-				865A622C135FCEF69C34A3D5 /* BOMCSVImportPanel.swift in Sources */,
 				0436C7BB22CDF30103919E25 /* BOMPanel.swift in Sources */,
-				37FFDFACA426F30FB1FC5D71 /* BOMTableEditor.swift in Sources */,
 				3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */,
-				69FABDFA00E7867F0F29B201 /* FeatureNominalPanel.swift in Sources */,
 				38CF77668204179B653694D6 /* FileTypes.swift in Sources */,
-				DD4F227B149D25E55AEF64D7 /* FontSubsetter.swift in Sources */,
-				C458E5DA9E54F7F3FF16956F /* GDTDatumPanel.swift in Sources */,
 				0BAF1D3C1C5EF606D87316F4 /* KernelClient.swift in Sources */,
 				9817ED1C6E3EC2CDF44E7D76 /* Localization.swift in Sources */,
-				DFCD5467C5BD2AEDFC0C793D /* MaterialPanel.swift in Sources */,
 				26705E97CD83B15C8DAD6C50 /* MeasurementHistoryPanel.swift in Sources */,
 				F4DCD37B895379F70FFEF597 /* MeasurementReport.swift in Sources */,
 				4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */,
-				09FB59335A6A59A7DA08FB32 /* ReferencePresetPanel.swift in Sources */,
-				4C41C35491279D1D8CD5089E /* ReportPreviewPanel.swift in Sources */,
 				63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */,
 				D3E41F994B479E56F5E66B32 /* ShareSheet.swift in Sources */,
-				084E6D7441598D2C8D987F93 /* SurfaceGDTPanel.swift in Sources */,
 				CEBF348F6A1E3A434ECBE23B /* TreePanel.swift in Sources */,
 				4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */,
 				D458D4595960C416F12A8BC3 /* ViewerSchemeHandler.swift in Sources */,
@@ -349,7 +307,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_CXX_LIBRARY = "libc++";
-				CODE_SIGN_ENTITLEMENTS = AssemView/AssemView.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -461,7 +418,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_CXX_LIBRARY = "libc++";
-				CODE_SIGN_ENTITLEMENTS = AssemView/AssemView.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				FRAMEWORK_SEARCH_PATHS = (

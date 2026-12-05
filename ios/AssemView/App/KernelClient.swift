@@ -35,6 +35,8 @@ struct CachedModel: Sendable {
 final class KernelClient: @unchecked Sendable {
     private var document: OpaquePointer?
     private let lock = NSLock()
+    private let cancelLock = NSLock()
+    private var cancelDocument: OpaquePointer?
     private let fileManager = FileManager.default
 
     static let linearDeflection = 0.12
@@ -147,6 +149,9 @@ final class KernelClient: @unchecked Sendable {
             throw KernelError(message: errorMessage(error, fallback: "STEP open failed"))
         }
         document = opened
+        cancelLock.lock()
+        cancelDocument = opened
+        cancelLock.unlock()
         av_document_reset_cancel(opened)
 
         guard let tree = av_document_tree_json(opened, error) else {
@@ -322,10 +327,12 @@ final class KernelClient: @unchecked Sendable {
     }
 
     func cancel() {
-        lock.lock()
-        defer { lock.unlock() }
-        if let document {
-            av_document_cancel(document)
+        // Cancellation must not wait for the main document lock: tessellation
+        // holds that lock while it runs, so waiting here would make cancel a no-op.
+        cancelLock.lock()
+        defer { cancelLock.unlock() }
+        if let cancelDocument {
+            av_document_cancel(cancelDocument)
         }
     }
 
@@ -357,10 +364,14 @@ final class KernelClient: @unchecked Sendable {
     }
 
     private func closeLocked() {
+        // Keep cancelLock while freeing so cancel() cannot use a freed document.
+        cancelLock.lock()
+        cancelDocument = nil
         if let document {
             av_document_close(document)
             self.document = nil
         }
+        cancelLock.unlock()
     }
 
     private func errorMessage(_ error: UnsafeMutablePointer<av_error>, fallback: String) -> String {

@@ -48,9 +48,11 @@ enum MeasurementReport {
         title: String = "AssemView Inspection Report",
         company: String = "",
         logo: UIImage? = nil,
-        headerTemplate: ReportHeaderTemplate = .classic
+        headerTemplate: ReportHeaderTemplate = .classic,
+        sectionFeatures: [SectionFeature] = [],
+        sectionTolerance: Double = 0
     ) -> Data? {
-        guard !records.isEmpty || modelInfo != nil || !bom.isEmpty else { return nil }
+        guard !records.isEmpty || modelInfo != nil || !bom.isEmpty || !sectionFeatures.isEmpty else { return nil }
 
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [
@@ -87,6 +89,13 @@ enum MeasurementReport {
                     pageNumber += 1
                     fillPage(context.cgContext)
                     y = margin
+                    y = drawContinuationHeader(
+                        documentName: documentName,
+                        title: title,
+                        logo: logo,
+                        template: headerTemplate,
+                        y: y
+                    )
                     y = drawMeasurementHeader(y: y)
                 }
                 y = drawMeasurementRow(record, index: index, y: y)
@@ -101,6 +110,41 @@ enum MeasurementReport {
                 )
             }
 
+            if !sectionFeatures.isEmpty {
+                drawFooter(pageNumber: pageNumber)
+                context.beginPage()
+                pageNumber += 1
+                fillPage(context.cgContext)
+
+                var featureIndex = 0
+                repeat {
+                    var featureY = margin
+                    featureY = drawContinuationHeader(
+                        documentName: documentName,
+                        title: title,
+                        logo: logo,
+                        template: headerTemplate,
+                        y: featureY
+                    )
+                    featureY = drawSectionFeatureHeader(
+                        features: sectionFeatures,
+                        tolerance: sectionTolerance,
+                        y: featureY
+                    )
+                    let featureBottom = pageRect.maxY - 62
+                    while featureIndex < sectionFeatures.count && featureY + 20 <= featureBottom {
+                        featureY = drawSectionFeatureRow(sectionFeatures[featureIndex], index: featureIndex, y: featureY)
+                        featureIndex += 1
+                    }
+                    if featureIndex < sectionFeatures.count {
+                        drawFooter(pageNumber: pageNumber)
+                        context.beginPage()
+                        pageNumber += 1
+                        fillPage(context.cgContext)
+                    }
+                } while featureIndex < sectionFeatures.count
+            }
+
             if !bom.isEmpty {
                 drawFooter(pageNumber: pageNumber)
                 context.beginPage()
@@ -110,6 +154,13 @@ enum MeasurementReport {
                 var index = 0
                 repeat {
                     var bomY = margin
+                    bomY = drawContinuationHeader(
+                        documentName: documentName,
+                        title: title,
+                        logo: logo,
+                        template: headerTemplate,
+                        y: bomY
+                    )
                     bomY = drawBOMHeader(bom: bom, documentName: documentName, y: bomY)
                     let bomBottom = pageRect.maxY - 62
                     while index < bom.count && bomY + bomRowHeight <= bomBottom {
@@ -130,7 +181,13 @@ enum MeasurementReport {
                 context.beginPage()
                 pageNumber += 1
                 fillPage(context.cgContext)
-                drawSnapshotPage(snapshot, documentName: documentName)
+                drawSnapshotPage(
+                    snapshot,
+                    documentName: documentName,
+                    title: title,
+                    logo: logo,
+                    template: headerTemplate
+                )
             }
 
             drawFooter(pageNumber: pageNumber)
@@ -274,6 +331,166 @@ enum MeasurementReport {
             height: size.height
         )
         image.draw(in: drawRect)
+    }
+
+    private static func drawContinuationHeader(
+        documentName: String?,
+        title: String,
+        logo: UIImage?,
+        template: ReportHeaderTemplate,
+        y: CGFloat
+    ) -> CGFloat {
+        let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
+        let fullWidth = pageRect.width - margin * 2
+        var cursor = y
+
+        switch template {
+        case .centered:
+            if let logo {
+                let logoHeight: CGFloat = 20
+                let ratio = logo.size.width / max(logo.size.height, 1)
+                let logoWidth = min(fullWidth, logoHeight * ratio)
+                drawLogo(logo, in: CGRect(x: pageRect.midX - logoWidth / 2, y: y, width: logoWidth, height: logoHeight))
+                cursor = y + logoHeight + 5
+            }
+            drawText(
+                displayTitle,
+                in: CGRect(x: margin, y: cursor, width: fullWidth, height: 18),
+                font: .systemFont(ofSize: 13, weight: .bold),
+                color: titleColor,
+                alignment: .center
+            )
+            cursor += 17
+            drawText(
+                documentName ?? "AssemView",
+                in: CGRect(x: margin, y: cursor, width: fullWidth, height: 11),
+                font: .systemFont(ofSize: 8, weight: .regular),
+                color: secondaryColor,
+                alignment: .center
+            )
+            cursor += 12
+
+        default:
+            var textX = margin
+            if let logo {
+                drawLogo(logo, in: CGRect(x: margin, y: y, width: 46, height: 22))
+                textX = margin + 54
+            }
+            drawText(
+                displayTitle,
+                in: CGRect(x: textX, y: y + 1, width: pageRect.maxX - margin - textX - 110, height: 18),
+                font: .systemFont(ofSize: 13, weight: .bold),
+                color: titleColor
+            )
+            drawText(
+                documentName ?? "AssemView",
+                in: CGRect(x: pageRect.maxX - margin - 110, y: y + 4, width: 110, height: 12),
+                font: .systemFont(ofSize: 8, weight: .regular),
+                color: secondaryColor,
+                alignment: .right
+            )
+            cursor = max(y + 22, cursor)
+        }
+
+        accentColor.setFill()
+        UIBezierPath(rect: CGRect(x: margin, y: cursor, width: fullWidth, height: 0.8)).fill()
+        return cursor + 10
+    }
+
+    private static func sectionFeatureColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
+        [
+            ("No.", margin, 20),
+            ("Type", margin + 24, 76),
+            ("Size", margin + 104, 156),
+            ("Center", margin + 264, 150),
+            ("Dev. mm", margin + 418, 56),
+            ("Status", margin + 476, pageRect.width - margin * 2 - 476)
+        ]
+    }
+
+    private static func drawSectionFeatureHeader(
+        features: [SectionFeature],
+        tolerance: Double,
+        y: CGFloat
+    ) -> CGFloat {
+        var cursor = y
+        drawText(
+            L10n.text("Section Features"),
+            in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 26),
+            font: .systemFont(ofSize: 20, weight: .bold),
+            color: titleColor
+        )
+        cursor += 25
+
+        let checked = features.filter { $0.deviation != nil }
+        let failed = checked.filter { !$0.passed }.count
+        let maxDeviation = checked.compactMap(\.deviation).max()
+        let status = failed == 0 ? L10n.text("PASS") : L10n.text("FAIL")
+        let statusColor = failed == 0 ? exactColor : approximateColor
+        let summary = L10n.format("Tolerance ±%.3f mm", tolerance)
+            + "  ·  " + L10n.format("Checked %d", checked.count)
+            + "  ·  " + L10n.format("Failed %d", failed)
+            + "  ·  " + L10n.format("Max deviation %@", maxDeviation.map { String(format: "%.3f mm", $0) } ?? "—")
+        drawText(
+            summary,
+            in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2 - 48, height: 14),
+            font: .systemFont(ofSize: 8.5, weight: .regular),
+            color: secondaryColor
+        )
+        drawText(
+            status,
+            in: CGRect(x: pageRect.maxX - margin - 44, y: cursor - 2, width: 44, height: 16),
+            font: .systemFont(ofSize: 9, weight: .bold),
+            color: statusColor,
+            alignment: .right
+        )
+        cursor += 20
+
+        let columns = sectionFeatureColumns()
+        UIColor(white: 0.90, alpha: 1).setFill()
+        UIBezierPath(rect: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 22)).fill()
+        for column in columns {
+            drawText(
+                L10n.text(column.title),
+                in: CGRect(x: column.x, y: cursor + 5, width: column.width, height: 13),
+                font: .systemFont(ofSize: 8, weight: .bold),
+                color: secondaryColor
+            )
+        }
+        return cursor + 22
+    }
+
+    private static func drawSectionFeatureRow(_ feature: SectionFeature, index: Int, y: CGFloat) -> CGFloat {
+        let columns = sectionFeatureColumns()
+        if index.isMultiple(of: 2) {
+            UIColor(white: 0.975, alpha: 1).setFill()
+            UIBezierPath(rect: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 20)).fill()
+        }
+        let values: [String] = [
+            "\(index + 1)",
+            feature.kind,
+            feature.sizeText,
+            feature.centerText,
+            feature.deviationText,
+            feature.statusText
+        ]
+        for (columnIndex, column) in columns.enumerated() {
+            let color: UIColor
+            if columnIndex == 5 {
+                color = feature.deviation == nil ? secondaryColor : (feature.passed ? exactColor : approximateColor)
+            } else if columnIndex == 0 {
+                color = secondaryColor
+            } else {
+                color = titleColor
+            }
+            drawText(
+                values[columnIndex],
+                in: CGRect(x: column.x, y: y + 4, width: column.width, height: 13),
+                font: .systemFont(ofSize: columnIndex == 2 ? 8.5 : 8, weight: columnIndex == 5 ? .semibold : .regular),
+                color: color
+            )
+        }
+        return y + 20
     }
 
     private static func drawModelInfo(_ info: ModelReportInfo, y: CGFloat) -> CGFloat {
@@ -484,8 +701,21 @@ enum MeasurementReport {
         return y + bomRowHeight
     }
 
-    private static func drawSnapshotPage(_ image: UIImage, documentName: String?) {
+    private static func drawSnapshotPage(
+        _ image: UIImage,
+        documentName: String?,
+        title: String,
+        logo: UIImage?,
+        template: ReportHeaderTemplate
+    ) {
         var y = margin
+        y = drawContinuationHeader(
+            documentName: documentName,
+            title: title,
+            logo: logo,
+            template: template,
+            y: y
+        )
         drawText(
             L10n.text("Viewport"),
             in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 26),

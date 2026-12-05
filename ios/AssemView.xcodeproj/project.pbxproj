@@ -21,6 +21,7 @@
 		3C95CF0E7AEB70AC3911B43F /* diameter_sample.stp in Resources */ = {isa = PBXBuildFile; fileRef = DD649DBF3164DA258F36C416 /* diameter_sample.stp */; };
 		3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCB2231D59B7C608F83AFC8 /* ContentView.swift */; };
 		4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */ = {isa = PBXBuildFile; fileRef = 01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */; };
+		4C41C35491279D1D8CD5089E /* ReportPreviewPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB95A1864B3B1CE6BA99A2A3 /* ReportPreviewPanel.swift */; };
 		4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */; };
 		63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87544145D76BB18525CE8559 /* SectionPanel.swift */; };
 		74A2F88354BB55118070D67D /* ViewportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E304AEBAEABAC12563A0BA /* ViewportView.swift */; };
@@ -62,6 +63,7 @@
 		AA37B06DE9FE61724D3B4E16 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B10471A3A7317B812CBD929C /* AssemViewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssemViewApp.swift; sourceTree = "<group>"; };
 		C44C0A1FA30935F5922629E0 /* ReferencePresetPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReferencePresetPanel.swift; sourceTree = "<group>"; };
+		CB95A1864B3B1CE6BA99A2A3 /* ReportPreviewPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportPreviewPanel.swift; sourceTree = "<group>"; };
 		CC1F8966076B894433948BF8 /* assemview.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = assemview.cpp; path = ../core/src/assemview.cpp; sourceTree = "<group>"; };
 		D341BA6635B89C7A4B3C9A37 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerBridge.swift; sourceTree = "<group>"; };
@@ -166,6 +168,7 @@
 				721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */,
 				2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */,
 				C44C0A1FA30935F5922629E0 /* ReferencePresetPanel.swift */,
+				CB95A1864B3B1CE6BA99A2A3 /* ReportPreviewPanel.swift */,
 				87544145D76BB18525CE8559 /* SectionPanel.swift */,
 				781375770020D91E9FC435A6 /* ShareSheet.swift */,
 				1052F2E0116F30C5054FAED0 /* TreePanel.swift */,
@@ -288,6 +291,7 @@
 				F4DCD37B895379F70FFEF597 /* MeasurementReport.swift in Sources */,
 				4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */,
 				09FB59335A6A59A7DA08FB32 /* ReferencePresetPanel.swift in Sources */,
+				4C41C35491279D1D8CD5089E /* ReportPreviewPanel.swift in Sources */,
 				63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */,
 				D3E41F994B479E56F5E66B32 /* ShareSheet.swift in Sources */,
 				CEBF348F6A1E3A434ECBE23B /* TreePanel.swift in Sources */,

@@ -49,7 +49,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Smart mode previews both B-Rep vertices and edges: vertex priority with an on-canvas Vertex/Edge type chip, edge preview when no vertex is within tolerance
 - Tapping a history record focuses the camera on its annotation with a short eased move
 - One-tap viewport screenshot via the camera button; captures the current model, section plane, explode state and CSS annotation labels, then opens the system share sheet
-- PDF inspection report: model information cards (parts, assemblies, display, section, explode, units, app version, bounds, SHA-256, default density), structured measurement table (#, type, value, angle, supplement, directed, accuracy, time), optional grouped or hierarchical BOM (quantity, material, volume, weight, hierarchy path), editable report title/company, logo and classic/centered/minimal header templates, and a full-page current-viewport snapshot
+- PDF inspection report: model information cards (parts, assemblies, display, section, explode, units, app version, bounds, SHA-256, default density), structured measurement table (#, type, value, angle, supplement, directed, accuracy, time), optional grouped or hierarchical BOM (quantity, material, volume, weight, hierarchy path), section feature dimensions with tolerance validation, editable report title/company, logo and classic/centered/minimal header templates repeated on continuation pages, reusable report templates, PDF preview, and a full-page current-viewport snapshot
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
@@ -72,7 +72,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-ApplyFirstPreset` — apply the first saved full angle preset after loading the sample
 - `-TestPresetMerge` — merge a simulated cloud preset and open the manager
 - `-ReportBranding` — set a custom report title/company, default density and hierarchical BOM before exporting
-- `-ReportLogo` — apply a generated demo logo with the centered header template
+- `-ReportLogo` — apply a generated demo logo with the centered header template\n- `-TestBOMExport` / `-TestBOMImport` — export or import BOM quantity and material overrides\n- `-TestReportTemplate` — save, mutate and re-apply a report template\n- `-TestReportPreview` — write a report preview PDF to the app temp directory\n- `-TestSectionFeatures` — log section feature count, max deviation and tolerance result; write the feature CSV\n- `-TestLongReport` — append 36 synthetic measurements to test multi-page continuation headers\n- `-TestReportReset` — save a template, reset report settings and log the restored defaults
 - `-DemoDiameterSection` — open a cylinder sample and create a Z-section for diameter DIMENSION regression
 - `-TestInspect` — open the sample and show face type/area/radius
 - `-TestEdge` — open the sample and show an exact edge length
@@ -101,7 +101,9 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
 - The PDF BOM can be grouped or hierarchical; grouped rows show the first hierarchy path. Assembly rows aggregate quantity, volume and weight across their descendants. Material/weight come from XCAF material data, a per-part material override, or the manual default density when density is absent. Volume is converted from mm³ to cm³. The BOM Hierarchy screen uses an expandable assembly outline and lets a part choose a material from the density table.
-- Report settings (title, company, logo, header template, default density, grouped/hierarchical BOM, model info/BOM/snapshot toggles) persist in `UserDefaults`; the report can be exported with zero measurements.
+- Report settings (title, company, logo, header template, default density, tolerance, grouped/hierarchical BOM, model info/BOM/snapshot toggles) persist in `UserDefaults`; the report can be exported with zero measurements. Named report templates store the full settings set, support apply/save/delete, and the preview renders the actual PDF (including the viewport snapshot when enabled). Reset restores defaults but keeps saved templates.
+- BOM quantity/material overrides export to a hash-tagged JSON file and can be imported back; mismatched model hashes are rejected, unknown materials are created from the file density, and quantity overrides flow into grouped and hierarchical BOM totals.
+- Section feature analysis lists each line/arc/circle/ellipse/polyline primitive with its dimension, center and deviation from the sampled profile; deviations are checked against the geometric tolerance (default 0.5 mm) and exported to CSV and the PDF feature table. Splines are listed but not tolerance-checked.
 - Circle features export as DXF diameter `DIMENSION` entities (type 35) and arcs as radius `DIMENSION` entities (type 36); the bundled `diameter_sample.stp` covers the diameter path.
 - Annotation labels use a simple vertical stacking pass; dense clusters can still push labels far from their geometry or off-screen.
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
@@ -109,9 +111,9 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - The screenshot button captures the WKWebView viewport and CSS labels, not the SwiftUI measurement card/toolbars; output resolution follows the device.
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
-- DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Overall W/H dimensions are true R12 `DIMENSION` entities with anonymous blocks and a `STANDARD` DIMSTYLE; feature leaders remain LINE/TEXT.
+- DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Overall W/H dimensions, radial features and diameter features are true R12 `DIMENSION` entities with anonymous blocks and a `STANDARD` DIMSTYLE.
 - Circle/arc features get `R`/`%%c` leader labels and center marks; duplicate split arcs are deduplicated by center+radius.
-- SVG dimensions use line/arrow markers + text, not associative CAD dimensions. DXF feature leaders are also LINE/TEXT, not DIMENSION entities.
+- SVG dimensions use line/arrow markers + text, not associative CAD dimensions.
 - Polyline primitives are emitted for every unsupported edge, so DXF exports do not drop curve-only loops.
 - CSV/PDF exports use localized type names and timestamps. CSV includes `Angle`, `Supplement` and `Directed` columns; the PDF uses separate angle/supplement/directed columns.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
@@ -128,5 +130,5 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 1. Full measurement presets for distance/edge/face modes and model-hash validation.
 2. Section profile import into other tools and DXF arc entities.
-3. Editable BOM quantities and material assignment export.
+3. Spline/Bezier tolerance validation and nominal dimension entry.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

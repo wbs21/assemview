@@ -5,118 +5,27 @@ import UIKit
 struct MeasurementHistoryPanel: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    @State private var pdfExportURL: URL?
     @State private var isExportingPDF = false
-    @State private var isPDFSharePresented = false
+    @State private var isPreviewing = false
     @State private var logoItem: PhotosPickerItem?
+    @State private var activeSheet: ActiveSheet?
+    @State private var showResetConfirm = false
+    @State private var showTemplatePrompt = false
+    @State private var templateName = ""
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Report Contents") {
-                    Toggle("Model Information", isOn: $model.reportIncludesModelInfo)
-                    Toggle("Bill of Materials", isOn: $model.reportIncludesBOM)
-                    Toggle("Viewport Snapshot", isOn: $model.reportIncludesSnapshot)
-                    Toggle("Hierarchical BOM", isOn: $model.bomHierarchical)
-                }
-                Section("Report Settings") {
-                    TextField("Report Title", text: $model.reportTitle)
-                    TextField("Company", text: $model.reportCompany)
-                    Picker("Header Template", selection: $model.reportHeaderTemplate) {
-                        ForEach(ReportHeaderTemplate.allCases) { template in
-                            Text(template.title).tag(template)
-                        }
-                    }
-                    PhotosPicker(selection: $logoItem, matching: .images) {
-                        Label(
-                            model.reportLogoImage == nil ? "Choose Logo" : "Replace Logo",
-                            systemImage: "photo"
-                        )
-                    }
-                    if let logo = model.reportLogoImage {
-                        HStack {
-                            Spacer()
-                            Image(uiImage: logo)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(maxHeight: 48)
-                            Spacer()
-                        }
-                        .listRowBackground(Color.clear)
-                        Button("Remove Logo", role: .destructive) {
-                            model.setReportLogo(nil)
-                            logoItem = nil
-                        }
-                    }
-                    HStack {
-                        Text("Default Density")
-                        Spacer()
-                        TextField(
-                            "g/cm³",
-                            value: $model.modelDefaultDensity,
-                            format: .number.precision(.fractionLength(0...3))
-                        )
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .frame(width: 90)
-                    }
-                }
+                contentsSection
+                settingsSection
+                brandingSection
+                templatesSection
+                actionsSection
                 if !model.roots.isEmpty {
-                    Section {
-                        NavigationLink {
-                            BOMPanel(model: model)
-                        } label: {
-                            Label("BOM Hierarchy", systemImage: "square.stack.3d.up")
-                        }
-                    }
+                    bomSection
                 }
-                Section {
-                    if !model.measurementHistory.isEmpty,
-                       let exportURL = model.exportHistoryCSV() {
-                        ShareLink(item: exportURL) {
-                            Label("Export CSV", systemImage: "square.and.arrow.up")
-                        }
-                    }
-                    Button {
-                        Task {
-                            isExportingPDF = true
-                            pdfExportURL = await model.exportHistoryPDF()
-                            isExportingPDF = false
-                            isPDFSharePresented = pdfExportURL != nil
-                        }
-                    } label: {
-                        HStack {
-                            Label("Export PDF", systemImage: "doc.richtext")
-                            Spacer()
-                            if isExportingPDF {
-                                ProgressView()
-                            }
-                        }
-                    }
-                    .disabled(isExportingPDF || !hasReportContent)
-                }
-                Section("Measurements") {
-                    if model.measurementHistory.isEmpty {
-                        Text("No measurements yet")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(model.measurementHistory) { record in
-                            Button {
-                                model.selectHistoryRecord(record)
-                            } label: {
-                                row(record)
-                            }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button(role: .destructive) {
-                                    model.removeHistoryRecord(record)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                            }
-                        }
-                    }
-                }
+                exportSection
+                measurementsSection
             }
             .listStyle(.insetGrouped)
             .onChange(of: logoItem) { _, newItem in
@@ -130,10 +39,35 @@ struct MeasurementHistoryPanel: View {
             }
             .navigationTitle("Inspection Report")
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(isPresented: $isPDFSharePresented) {
-                if let pdfExportURL {
-                    ShareSheet(items: [pdfExportURL])
+            .sheet(item: $activeSheet) { sheet in
+                switch sheet {
+                case .share(let url):
+                    ShareSheet(items: [url])
+                case .preview(let data):
+                    ReportPreviewPanel(data: data)
                 }
+            }
+            .alert("Save Report Template", isPresented: $showTemplatePrompt) {
+                TextField("Template Name", text: $templateName)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    model.saveCurrentReportTemplate(named: templateName)
+                }
+            } message: {
+                Text("Save the current report settings as a reusable template.")
+            }
+            .confirmationDialog(
+                "Reset Report Settings?",
+                isPresented: $showResetConfirm,
+                titleVisibility: .visible
+            ) {
+                Button("Reset", role: .destructive) {
+                    model.resetReportSettings()
+                    logoItem = nil
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This restores the default title, company, logo, header template, density, tolerance and toggles. Saved templates are kept.")
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -151,11 +85,241 @@ struct MeasurementHistoryPanel: View {
         }
     }
 
+    private var contentsSection: some View {
+        Section("Report Contents") {
+            Toggle("Model Information", isOn: $model.reportIncludesModelInfo)
+            Toggle("Bill of Materials", isOn: $model.reportIncludesBOM)
+            Toggle("Viewport Snapshot", isOn: $model.reportIncludesSnapshot)
+            Toggle("Hierarchical BOM", isOn: $model.bomHierarchical)
+        }
+    }
+
+    private var settingsSection: some View {
+        Section("Report Settings") {
+            TextField("Report Title", text: $model.reportTitle)
+            TextField("Company", text: $model.reportCompany)
+            HStack {
+                Text("Default Density")
+                Spacer()
+                TextField(
+                    "g/cm³",
+                    value: $model.modelDefaultDensity,
+                    format: .number.precision(.fractionLength(0...3))
+                )
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 90)
+            }
+            HStack {
+                Text("Geometric Tolerance")
+                Spacer()
+                TextField(
+                    "mm",
+                    value: $model.sectionTolerance,
+                    format: .number.precision(.fractionLength(0...3))
+                )
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 76)
+                Text("mm")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var brandingSection: some View {
+        Section("Report Branding") {
+            Picker("Header Template", selection: $model.reportHeaderTemplate) {
+                ForEach(ReportHeaderTemplate.allCases) { template in
+                    Text(template.title).tag(template)
+                }
+            }
+            PhotosPicker(selection: $logoItem, matching: .images) {
+                Label(
+                    model.reportLogoImage == nil ? "Choose Logo" : "Replace Logo",
+                    systemImage: "photo"
+                )
+            }
+            if let logo = model.reportLogoImage {
+                HStack {
+                    Spacer()
+                    Image(uiImage: logo)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxHeight: 48)
+                    Spacer()
+                }
+                .listRowBackground(Color.clear)
+                Button("Remove Logo", role: .destructive) {
+                    model.setReportLogo(nil)
+                    logoItem = nil
+                }
+            }
+        }
+    }
+
+    private var templatesSection: some View {
+        Section("Report Templates") {
+            if model.reportTemplates.isEmpty {
+                Text("No saved templates")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(model.reportTemplates) { template in
+                templateRow(template)
+            }
+            .onDelete { offsets in
+                for index in offsets {
+                    model.deleteReportTemplate(id: model.reportTemplates[index].id)
+                }
+            }
+            Button {
+                templateName = ""
+                showTemplatePrompt = true
+            } label: {
+                Label("Save Current as Template", systemImage: "plus")
+            }
+        }
+    }
+
+    private func templateRow(_ template: ReportTemplate) -> some View {
+        Button {
+            model.applyReportTemplate(template)
+            logoItem = nil
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(template.name)
+                        .font(.system(size: 14, weight: .medium))
+                    Text(templateSubtitle(template))
+                        .font(.system(size: 10, weight: .regular))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                if isActive(template) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func templateSubtitle(_ template: ReportTemplate) -> String {
+        template.title + " · " + template.headerTemplate.title
+    }
+
+    private var actionsSection: some View {
+        Section {
+            Button {
+                Task {
+                    isPreviewing = true
+                    if let data = await model.makeReportPreviewPDFAsync() {
+                        activeSheet = .preview(data)
+                    }
+                    isPreviewing = false
+                }
+            } label: {
+                HStack {
+                    Label("Preview Report", systemImage: "doc.text.magnifyingglass")
+                    Spacer()
+                    if isPreviewing {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isPreviewing || !hasReportContent)
+            Button(role: .destructive) {
+                showResetConfirm = true
+            } label: {
+                Label("Reset Report Settings", systemImage: "arrow.counterclockwise")
+            }
+        }
+    }
+
+    private var bomSection: some View {
+        Section {
+            NavigationLink {
+                BOMPanel(model: model)
+            } label: {
+                Label("BOM Hierarchy", systemImage: "square.stack.3d.up")
+            }
+        }
+    }
+
+    private var exportSection: some View {
+        Section {
+            if !model.measurementHistory.isEmpty,
+               let exportURL = model.exportHistoryCSV() {
+                ShareLink(item: exportURL) {
+                    Label("Export CSV", systemImage: "square.and.arrow.up")
+                }
+            }
+            Button {
+                Task {
+                    isExportingPDF = true
+                    if let url = await model.exportHistoryPDF() {
+                        activeSheet = .share(url)
+                    }
+                    isExportingPDF = false
+                }
+            } label: {
+                HStack {
+                    Label("Export PDF", systemImage: "doc.richtext")
+                    Spacer()
+                    if isExportingPDF {
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isExportingPDF || !hasReportContent)
+        }
+    }
+
+    private var measurementsSection: some View {
+        Section("Measurements") {
+            if model.measurementHistory.isEmpty {
+                Text("No measurements yet")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(model.measurementHistory) { record in
+                    Button {
+                        model.selectHistoryRecord(record)
+                    } label: {
+                        row(record)
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                        Button(role: .destructive) {
+                            model.removeHistoryRecord(record)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func isActive(_ template: ReportTemplate) -> Bool {
+        template.title == model.reportTitle
+            && template.company == model.reportCompany
+            && template.logoPNG == model.reportLogoPNG
+            && template.headerTemplate == model.reportHeaderTemplate
+            && template.includesModelInfo == model.reportIncludesModelInfo
+            && template.includesBOM == model.reportIncludesBOM
+            && template.includesSnapshot == model.reportIncludesSnapshot
+            && template.hierarchicalBOM == model.bomHierarchical
+            && template.defaultDensity == model.modelDefaultDensity
+            && template.sectionTolerance == model.sectionTolerance
+    }
+
     private var hasReportContent: Bool {
         !model.measurementHistory.isEmpty
             || model.reportIncludesModelInfo
             || model.reportIncludesBOM
             || model.reportIncludesSnapshot
+            || model.sectionProfile != nil
     }
 
     private func row(_ record: MeasurementRecord) -> some View {
@@ -195,5 +359,17 @@ struct MeasurementHistoryPanel: View {
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
+    }
+}
+
+private enum ActiveSheet: Identifiable {
+    case share(URL)
+    case preview(Data)
+
+    var id: String {
+        switch self {
+        case .share(let url): "share-\(url.path)"
+        case .preview: "preview"
+        }
     }
 }

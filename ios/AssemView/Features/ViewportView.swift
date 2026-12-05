@@ -65,7 +65,7 @@ struct ViewportView: View {
         }
         .sheet(isPresented: $model.isSectionPanelPresented) {
             SectionPanel(model: model)
-                .presentationDetents([.height(360)])
+                .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $model.isHistoryPresented) {
@@ -297,6 +297,122 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-TestEdge") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugEdgeMeasure()
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestLongReport") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    let records = (1...36).map { index in
+                        MeasurementRecord(
+                            id: "long-\(index)",
+                            mode: .distance,
+                            value: Double(index) * 12.34,
+                            unit: "mm",
+                            angle: nil,
+                            supplementAngle: nil,
+                            directedAngle: nil,
+                            directedSource: nil,
+                            exact: true,
+                            date: .now
+                        )
+                    }
+                    model.measurementHistory.append(contentsOf: records)
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestBOMExport") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    if let part = model.firstPart() {
+                        model.setBOMQuantity(nodeID: part.id, quantity: 3)
+                        if let material = model.materialEntries.first(where: { $0.name == "Aluminum" }) {
+                            model.setMaterialOverride(nodeID: part.id, materialID: material.id)
+                        }
+                    }
+                    NSLog("[AssemView] bom export: %@", model.exportBOMOverrides()?.path ?? "nil")
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestBOMImport") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    let url = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("assemview-bom-overrides.json")
+                    do {
+                        let result = try model.importBOMOverrides(from: url)
+                        NSLog(
+                            "[AssemView] bom import q=%d m=%d c=%d",
+                            result.quantities,
+                            result.materials,
+                            result.created
+                        )
+                    } catch {
+                        NSLog("[AssemView] bom import error: %@", error.localizedDescription)
+                    }
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestReportTemplate") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.reportTitle = "QA Template"
+                    model.reportCompany = "QA Engineering"
+                    model.reportHeaderTemplate = .minimal
+                    model.reportIncludesSnapshot = false
+                    model.sectionTolerance = 0.25
+                    model.saveCurrentReportTemplate(named: "QA Template")
+                    model.reportTitle = "Changed"
+                    model.reportCompany = ""
+                    model.reportHeaderTemplate = .classic
+                    if let template = model.reportTemplates.first(where: { $0.name == "QA Template" }) {
+                        model.applyReportTemplate(template)
+                    }
+                    NSLog(
+                        "[AssemView] template restored=%@ company=%@ tolerance=%.3f",
+                        model.reportTitle,
+                        model.reportCompany,
+                        model.sectionTolerance
+                    )
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestReportReset") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.reportTitle = "Reset Test"
+                    model.reportCompany = "Reset Co"
+                    model.reportHeaderTemplate = .centered
+                    model.modelDefaultDensity = 3.2
+                    model.sectionTolerance = 0.05
+                    model.saveCurrentReportTemplate(named: "Keep Me")
+                    model.resetReportSettings()
+                    NSLog(
+                        "[AssemView] report reset title=%@ company=%@ template=%@ density=%.2f tolerance=%.2f templates=%d",
+                        model.reportTitle,
+                        model.reportCompany,
+                        model.reportHeaderTemplate.rawValue,
+                        model.modelDefaultDensity,
+                        model.sectionTolerance,
+                        model.reportTemplates.count
+                    )
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestReportPreview") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    Task {
+                        if let data = await model.makeReportPreviewPDFAsync() {
+                            let url = FileManager.default.temporaryDirectory
+                                .appendingPathComponent("assemview-preview.pdf")
+                            try? data.write(to: url)
+                            NSLog("[AssemView] report preview: %@", url.path)
+                        }
+                    }
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestSectionFeatures") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+                    if let example = model.sectionProfile {
+                        let analysis = model.analyzeSection(example)
+                        NSLog(
+                            "[AssemView] section features=%d max=%@ failed=%d tol=%.3f",
+                            analysis.features.count,
+                            analysis.maxDeviation.map { String(format: "%.4f", $0) } ?? "nil",
+                            analysis.failedCount,
+                            analysis.tolerance
+                        )
+                    }
+                    NSLog("[AssemView] features CSV: %@", model.exportSectionFeaturesCSV()?.path ?? "nil")
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("-DemoSectionProfile") {
@@ -680,7 +796,8 @@ struct ViewportView: View {
     }
 
     private func sectionProfileCard(_ profile: SectionProfile) -> some View {
-        HStack(spacing: 12) {
+        let analysis = model.analyzeSection(profile)
+        return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 Text("Section Profile")
                     .font(.system(size: 11, weight: .medium))
@@ -691,6 +808,7 @@ struct ViewportView: View {
                 HStack(spacing: 10) {
                     Text("Perimeter \(profile.perimeterText)")
                     Text("Loops \(profile.loops)")
+                    Text(L10n.format("%d features", analysis.features.count))
                 }
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
@@ -699,12 +817,15 @@ struct ViewportView: View {
 
             Spacer(minLength: 8)
 
-            Text("Exact")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.green)
+            Text(analysis.passed ? "TOL PASS" : "TOL FAIL")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(analysis.passed ? Color.green : Color.orange)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(.green.opacity(0.12), in: Capsule())
+                .background(
+                    (analysis.passed ? Color.green : Color.orange).opacity(0.12),
+                    in: Capsule()
+                )
 
             Button {
                 model.sectionProfile = nil

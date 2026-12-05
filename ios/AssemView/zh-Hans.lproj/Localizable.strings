@@ -102,3 +102,6 @@
 "Loops %d" = "环数 %d";
 "Measure Profile" = "测量轮廓";
 "Section is off" = "剖切未开启";
+
+"Export SVG" = "导出 SVG";
+"Export DXF" = "导出 DXF";

@@ -37,6 +37,18 @@ struct SectionPanel: View {
                     }
                     .disabled(!model.isSectionEnabled)
 
+                    if let svg = model.sectionSVGURL {
+                        ShareLink(item: svg) {
+                            Label("Export SVG", systemImage: "square.and.arrow.up")
+                        }
+                    }
+
+                    if let dxf = model.sectionDXFURL {
+                        ShareLink(item: dxf) {
+                            Label("Export DXF", systemImage: "square.and.arrow.up")
+                        }
+                    }
+
                     if model.sectionIsCustom {
                         Label("Custom plane", systemImage: "checkmark.circle")
                             .foregroundStyle(.secondary)

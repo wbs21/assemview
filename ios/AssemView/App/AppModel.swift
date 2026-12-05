@@ -81,6 +81,7 @@ struct SectionProfile: Equatable {
     let area: Double
     let perimeter: Double
     let loops: Int
+    let profiles: [[[Double]]]
 
     var areaText: String {
         "\(area.formatted(.number.precision(.fractionLength(0...1)))) mm²"
@@ -133,6 +134,8 @@ final class AppModel {
     var measurement: Measurement?
     var faceInfo: FaceInfo?
     var sectionProfile: SectionProfile?
+    var sectionSVGURL: URL?
+    var sectionDXFURL: URL?
     var isMeasuringSection = false
     var status = L10n.text("Loading 3D viewport…")
     var explode: Double = 0
@@ -337,28 +340,28 @@ final class AppModel {
     func setSectionEnabled(_ enabled: Bool) {
         isSectionEnabled = enabled
         sectionIsCustom = false
-        sectionProfile = nil
+        clearSectionProfile()
         applySection()
     }
 
     func setSectionAxis(_ axis: SectionAxis) {
         sectionAxis = axis
         sectionIsCustom = false
-        sectionProfile = nil
+        clearSectionProfile()
         applySection()
     }
 
     func setSectionOffset(_ value: Double) {
         sectionOffset = min(max(value, 0), 1)
         sectionIsCustom = false
-        sectionProfile = nil
+        clearSectionProfile()
         applySection()
     }
 
     func flipSection() {
         sectionFlipped.toggle()
         sectionIsCustom = false
-        sectionProfile = nil
+        clearSectionProfile()
         applySection()
     }
 
@@ -369,10 +372,76 @@ final class AppModel {
         sectionFlipped = false
         sectionIsCustom = false
         sectionPickMode = nil
-        sectionProfile = nil
+        clearSectionProfile()
         isMeasuringSection = false
         bridge.setSectionPickMode(false)
         applySection()
+    }
+
+    private func updateSectionProfile(_ profile: SectionProfile) {
+        sectionProfile = profile
+        sectionSVGURL = writeSectionSVG(profile)
+        sectionDXFURL = writeSectionDXF(profile)
+    }
+
+    private func clearSectionProfile() {
+        sectionProfile = nil
+        sectionSVGURL = nil
+        sectionDXFURL = nil
+    }
+
+    private func writeSectionSVG(_ profile: SectionProfile) -> URL? {
+        let points = profile.profiles.flatMap { $0 }
+        guard let first = points.first, first.count == 2 else { return nil }
+        var minX = first[0], maxX = first[0], minY = first[1], maxY = first[1]
+        for point in points where point.count == 2 {
+            minX = min(minX, point[0]); maxX = max(maxX, point[0])
+            minY = min(minY, point[1]); maxY = max(maxY, point[1])
+        }
+        let padding = max((maxX - minX) * 0.03, 1.0)
+        let width = max(maxX - minX + padding * 2, 1)
+        let height = max(maxY - minY + padding * 2, 1)
+        let path = profile.profiles.map { loop -> String in
+            let commands = loop.enumerated().map { index, point -> String in
+                let x = point[0] - minX + padding
+                let y = maxY - point[1] + padding
+                return "\(index == 0 ? "M" : "L") \(x) \(y)"
+            }.joined(separator: " ")
+            return commands + " Z"
+        }.joined(separator: " ")
+        let svg = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <svg xmlns="http://www.w3.org/2000/svg" width="\(width)mm" height="\(height)mm" viewBox="0 0 \(width) \(height)">
+          <path d="\(path)" fill="none" stroke="#000000" stroke-width="0.35"/>
+        </svg>
+        """
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.svg")
+        do {
+            try svg.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    private func writeSectionDXF(_ profile: SectionProfile) -> URL? {
+        var output = "0\nSECTION\n2\nENTITIES\n"
+        for loop in profile.profiles {
+            for index in 0..<(loop.count - 1) {
+                let a = loop[index]
+                let b = loop[index + 1]
+                guard a.count == 2, b.count == 2 else { continue }
+                output += "0\nLINE\n8\nSECTION\n10\n\(a[0])\n20\n\(a[1])\n30\n0\n11\n\(b[0])\n21\n\(b[1])\n31\n0\n"
+            }
+        }
+        output += "0\nENDSEC\n0\nEOF\n"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.dxf")
+        do {
+            try output.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
     }
 
     func measureSection() {
@@ -404,7 +473,10 @@ final class AppModel {
                         self?.isMeasuringSection = false
                         return
                     }
-                    self.sectionProfile = SectionProfile(area: area, perimeter: perimeter, loops: loops)
+                    let profiles = (object["profiles"] as? [[[NSNumber]]])?.map {
+                        $0.map { $0.map(\.doubleValue) }
+                    } ?? []
+                    self.updateSectionProfile(SectionProfile(area: area, perimeter: perimeter, loops: loops, profiles: profiles))
                     self.isMeasuringSection = false
                 }
             } catch {
@@ -737,7 +809,7 @@ final class AppModel {
         selectedNode = nil
         measurement = nil
         faceInfo = nil
-        sectionProfile = nil
+        clearSectionProfile()
         isMeasuringSection = false
         explode = 0
         hidden.removeAll()

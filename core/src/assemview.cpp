@@ -27,12 +27,16 @@
 #include <BRepGProp.hxx>
 #include <GProp_GProps.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepAdaptor_Curve.hxx>
+#include <BRepTools_WireExplorer.hxx>
+#include <GCPnts_QuasiUniformDeflection.hxx>
 #include <BRepAlgoAPI_Section.hxx>
 #include <ShapeAnalysis_FreeBounds.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <NCollection_HSequence.hxx>
 #include <TopoDS_Wire.hxx>
 #include <gp_Pln.hxx>
+#include <gp_Vec.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <Bnd_Box.hxx>
 #include <BRepBndLib.hxx>
@@ -634,6 +638,10 @@ char* av_document_section_json(av_document* document,
         double area = 0.0;
         double perimeter = 0.0;
         int loops = 0;
+        std::vector<std::vector<std::array<double, 2>>> profiles;
+        const gp_Pnt planeOrigin = plane.Location();
+        const gp_Dir planeX = plane.Position().XDirection();
+        const gp_Dir planeY = plane.Position().YDirection();
 
         auto processSolid = [&](const TopoDS_Shape& solid) {
             BRepAlgoAPI_Section section(solid, plane, false);
@@ -674,6 +682,40 @@ char* av_document_section_json(av_document* document,
             loops += static_cast<int>(sectionLoops.size());
             if (sectionLoops.empty()) return;
 
+            for (const SectionLoop& loop : sectionLoops) {
+                std::vector<std::array<double, 2>> polyline;
+                for (BRepTools_WireExplorer explorer(loop.wire); explorer.More(); explorer.Next()) {
+                    BRepAdaptor_Curve curve(explorer.Current());
+                    GCPnts_QuasiUniformDeflection sampler(curve, 0.25);
+                    if (!sampler.IsDone()) continue;
+                    const bool reversed = explorer.Orientation() == TopAbs_REVERSED;
+                    for (int step = 1; step <= sampler.NbPoints(); ++step) {
+                        const int k = reversed ? sampler.NbPoints() - step + 1 : step;
+                        const gp_Pnt point = sampler.Value(k);
+                        const gp_Vec offset(planeOrigin, point);
+                        const double u = offset.Dot(gp_Vec(planeX));
+                        const double v = offset.Dot(gp_Vec(planeY));
+                        if (!polyline.empty()) {
+                            const auto& last = polyline.back();
+                            const double du = last[0] - u;
+                            const double dv = last[1] - v;
+                            if (std::sqrt(du * du + dv * dv) < 1e-6) continue;
+                        }
+                        polyline.push_back({u, v});
+                    }
+                }
+                if (polyline.size() >= 2) {
+                    const auto& firstPoint = polyline.front();
+                    const auto& lastPoint = polyline.back();
+                    const double du = firstPoint[0] - lastPoint[0];
+                    const double dv = firstPoint[1] - lastPoint[1];
+                    if (std::sqrt(du * du + dv * dv) > 1e-6) {
+                        polyline.push_back(firstPoint);
+                    }
+                    profiles.push_back(std::move(polyline));
+                }
+            }
+
             size_t outer = 0;
             for (size_t i = 1; i < sectionLoops.size(); ++i) {
                 if (sectionLoops[i].area > sectionLoops[outer].area) outer = i;
@@ -706,7 +748,17 @@ char* av_document_section_json(av_document* document,
         std::ostringstream json;
         json << std::setprecision(12);
         json << "{\"area\":" << area << ",\"perimeter\":" << perimeter
-             << ",\"loops\":" << loops << ",\"exact\":true}";
+             << ",\"loops\":" << loops << ",\"exact\":true,\"profiles\":[";
+        for (size_t i = 0; i < profiles.size(); ++i) {
+            if (i > 0) json << ",";
+            json << "[";
+            for (size_t j = 0; j < profiles[i].size(); ++j) {
+                if (j > 0) json << ",";
+                json << "[" << profiles[i][j][0] << "," << profiles[i][j][1] << "]";
+            }
+            json << "]";
+        }
+        json << "]}";
         const std::string value = json.str();
         char* result = static_cast<char*>(std::malloc(value.size() + 1));
         if (!result) {

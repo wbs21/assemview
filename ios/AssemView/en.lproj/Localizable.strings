@@ -102,3 +102,6 @@
 "Loops %d" = "Loops %d";
 "Measure Profile" = "Measure Profile";
 "Section is off" = "Section is off";
+
+"Export SVG" = "Export SVG";
+"Export DXF" = "Export DXF";

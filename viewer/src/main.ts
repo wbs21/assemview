@@ -734,23 +734,23 @@ function animateExplode(target: number): void {
 
 // --- Display ------------------------------------------------------------
 
-type DisplayMode = 'shadedEdges' | 'shaded' | 'wireframe' | 'xray';
+type DisplayMode = 'shadedEdges' | 'wireframe';
 
 function setDisplayMode(mode: DisplayMode): void {
   for (const part of allParts) {
     for (const mesh of part.meshes) {
       for (const material of materialsOf(mesh)) {
         material.wireframe = mode === 'wireframe';
-        material.transparent = mode === 'xray';
-        material.opacity = mode === 'xray' ? 0.24 : 1;
-        material.depthWrite = mode !== 'xray';
+        material.transparent = false;
+        material.opacity = 1;
+        material.depthWrite = true;
         material.needsUpdate = true;
       }
     }
-    const showEdges = mode === 'shadedEdges' || mode === 'xray';
+    const showEdges = mode === 'shadedEdges';
     for (const edge of part.edges) edge.visible = showEdges;
   }
-  showToast(mode === 'shadedEdges' ? T.modeShadedEdges : mode === 'shaded' ? T.modeShaded : mode === 'wireframe' ? T.modeWireframe : T.modeXray);
+  showToast(mode === 'shadedEdges' ? T.modeShadedEdges : T.modeWireframe);
 }
 
 // --- Measurement --------------------------------------------------------
@@ -789,8 +789,8 @@ let lastAnnotationLayoutAt = 0;
 let focusAnimationFrame = 0;
 let measureMode = false;
 let angleReferencePickMode = false;
-type MeasureKind = 'smart' | 'distance' | 'angle' | 'edge' | 'face';
-let measureKind: MeasureKind = 'smart';
+type MeasureKind = 'distance' | 'angle' | 'edge' | 'face';
+let measureKind: MeasureKind = 'distance';
 const measurePoints: THREE.Vector3[] = [];
 const measureRefs: Array<{ nodeId: string; faceIndex: number }> = [];
 const measureKinds: Array<'vertex' | 'face'> = [];
@@ -1041,7 +1041,7 @@ function updateEdgePreview(
     !angleReferencePickMode
     && (
       !measureMode
-      || (measureKind !== 'edge' && measureKind !== 'smart' && measureKind !== 'angle')
+      || (measureKind !== 'edge' && measureKind !== 'angle')
     )
     || suppressed
   ) {
@@ -1150,7 +1150,7 @@ function hideSnapType(): void {
 }
 
 function updateSnapMarker(clientX: number, clientY: number, threshold = 16): boolean {
-  if (!measureMode || measureKind !== 'smart') {
+  if (!measureMode) {
     snapMarker.visible = false;
     return false;
   }
@@ -1624,13 +1624,6 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   }
 });
 
-renderer.domElement.addEventListener('pointermove', (event) => {
-  if (pointerDownAt) return;
-  const radius = event.pointerType === 'mouse' ? 16 : 26;
-  const snapped = updateSnapMarker(event.clientX, event.clientY, radius);
-  updateEdgePreview(event.clientX, event.clientY, radius, snapped);
-});
-
 renderer.domElement.addEventListener('pointerleave', () => {
   snapMarker.visible = false;
   clearEdgePreview();
@@ -1647,7 +1640,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
 
   const edgeRadius = angleReferencePickMode
     ? (event.pointerType === 'mouse' ? 12 : 26)
-    : measureMode && (measureKind === 'edge' || measureKind === 'smart' || measureKind === 'angle')
+    : measureMode && (measureKind === 'edge' || measureKind === 'angle')
       ? (event.pointerType === 'mouse' ? 12 : 26)
       : 0;
   const hit = pick(event.clientX, event.clientY, edgeRadius);
@@ -2173,9 +2166,9 @@ function showToast(message: string): void {
   window.setTimeout(() => toastEl.classList.remove('on'), 1200);
 }
 
-function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
+function setMeasureMode(enabled: boolean, mode: string = 'distance'): void {
   measureMode = enabled;
-  measureKind = mode === 'distance' || mode === 'angle' || mode === 'edge' || mode === 'face' ? mode : 'smart';
+  measureKind = mode === 'distance' || mode === 'angle' || mode === 'edge' || mode === 'face' ? mode : 'distance';
   crosshairEl.classList.toggle('on', enabled);
   if (enabled) {
     hintEl.textContent = measureKind === 'distance'
@@ -2184,9 +2177,7 @@ function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
         ? T.angleHint
         : measureKind === 'edge'
           ? T.edgeHint
-          : measureKind === 'face'
-            ? T.faceHint
-            : T.smartHint;
+          : T.faceHint;
   } else {
     hintEl.textContent = T.hint;
   }

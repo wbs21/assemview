@@ -92,6 +92,13 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-ExportSectionPDF") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
+                    if let url = model.exportSectionHistoryPDF() {
+                        NSLog("[AssemView] section PDF: %@", url.path)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-ExportSectionHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
                     if let url = model.exportSectionHistoryZIP() {

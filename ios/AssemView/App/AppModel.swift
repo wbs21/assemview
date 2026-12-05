@@ -763,6 +763,20 @@ final class AppModel {
         }
     }
 
+    func exportSectionHistoryPDF() -> URL? {
+        guard let data = SectionReport.makePDF(records: sectionHistory, documentName: lastFileName) else {
+            return nil
+        }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("assemview-sections.pdf")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
     func exportSectionHistoryZIP() -> URL? {
         guard !sectionHistory.isEmpty else { return nil }
         let formatter = ISO8601DateFormatter()

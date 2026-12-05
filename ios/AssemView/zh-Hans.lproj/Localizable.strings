@@ -164,3 +164,10 @@
 "Export All (ZIP)" = "全部导出 (ZIP)";
 
 "Section plane restored" = "已恢复剖切平面";
+
+"AssemView Section Report" = "AssemView 剖切报告";
+"Sections" = "剖切数量";
+"Total Area" = "总面积";
+"Total Perimeter" = "总周长";
+"Largest Section" = "最大剖面";
+"Section %d" = "剖面 %d";

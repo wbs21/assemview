@@ -1,0 +1,275 @@
+import UIKit
+
+@MainActor
+enum SectionReport {
+    private static let pageRect = CGRect(x: 0, y: 0, width: 595.28, height: 841.89)
+    private static let margin: CGFloat = 40
+
+    private static let titleColor = UIColor(red: 0.10, green: 0.11, blue: 0.13, alpha: 1)
+    private static let secondaryColor = UIColor(red: 0.42, green: 0.44, blue: 0.48, alpha: 1)
+    private static let accentColor = UIColor(red: 1.00, green: 0.54, blue: 0.24, alpha: 1)
+
+    static func makePDF(records: [SectionRecord], documentName: String?) -> Data? {
+        guard !records.isEmpty else { return nil }
+
+        let format = UIGraphicsPDFRendererFormat()
+        format.documentInfo = [
+            kCGPDFContextTitle as String: L10n.text("AssemView Section Report"),
+            kCGPDFContextCreator as String: "AssemView"
+        ]
+        let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
+
+        return renderer.pdfData { context in
+            var pageNumber = 1
+            context.beginPage()
+            fillPage(context.cgContext)
+            drawCover(records: records, documentName: documentName)
+            drawFooter(pageNumber: pageNumber)
+
+            for (index, record) in records.enumerated() {
+                context.beginPage()
+                pageNumber += 1
+                fillPage(context.cgContext)
+                drawSection(record, index: index, documentName: documentName)
+                drawFooter(pageNumber: pageNumber)
+            }
+        }
+    }
+
+    private static func fillPage(_ context: CGContext) {
+        context.setFillColor(UIColor.white.cgColor)
+        context.fill(pageRect)
+    }
+
+    private static func drawCover(records: [SectionRecord], documentName: String?) {
+        var y = margin
+        drawText(
+            L10n.text("AssemView Section Report"),
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 34),
+            font: .systemFont(ofSize: 26, weight: .bold),
+            color: titleColor
+        )
+        y += 42
+        drawText(
+            "\(L10n.text("Document")): \(documentName ?? "AssemView")",
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 18),
+            font: .systemFont(ofSize: 11, weight: .medium),
+            color: secondaryColor
+        )
+        y += 17
+        drawText(
+            "\(L10n.text("Generated")): \(Date.now.formatted(date: .abbreviated, time: .shortened))",
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 18),
+            font: .systemFont(ofSize: 10, weight: .regular),
+            color: secondaryColor
+        )
+        y += 28
+        accentColor.setFill()
+        UIBezierPath(rect: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 2)).fill()
+        y += 34
+
+        let totalArea = records.reduce(0) { $0 + $1.profile.area }
+        let totalPerimeter = records.reduce(0) { $0 + $1.profile.perimeter }
+        let largest = records.max { $0.profile.area < $1.profile.area }
+        let stats: [(String, String)] = [
+            (L10n.text("Sections"), "\(records.count)"),
+            (L10n.text("Total Area"), String(format: "%.1f mm²", totalArea)),
+            (L10n.text("Total Perimeter"), String(format: "%.1f mm", totalPerimeter)),
+            (L10n.text("Largest Section"), largest?.label ?? "—")
+        ]
+
+        let cardHeight: CGFloat = 70
+        for (index, stat) in stats.enumerated() {
+            let frame = CGRect(x: margin, y: y + CGFloat(index) * (cardHeight + 10), width: pageRect.width - margin * 2, height: cardHeight)
+            UIColor(white: 0.96, alpha: 1).setFill()
+            UIBezierPath(roundedRect: frame, cornerRadius: 8).fill()
+            drawText(
+                stat.0,
+                in: CGRect(x: frame.minX + 14, y: frame.minY + 10, width: frame.width - 28, height: 16),
+                font: .systemFont(ofSize: 10, weight: .semibold),
+                color: secondaryColor
+            )
+            drawText(
+                stat.1,
+                in: CGRect(x: frame.minX + 14, y: frame.minY + 28, width: frame.width - 28, height: 28),
+                font: .systemFont(ofSize: 21, weight: .bold),
+                color: titleColor
+            )
+        }
+    }
+
+    private static func drawSection(_ record: SectionRecord, index: Int, documentName: String?) {
+        var y = margin
+        drawText(
+            "\(L10n.format("Section %d", index + 1)) · \(record.label)",
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 28),
+            font: .systemFont(ofSize: 18, weight: .bold),
+            color: titleColor
+        )
+        y += 26
+        drawText(
+            "\(L10n.text("Document")): \(documentName ?? "AssemView")  ·  \(record.date.formatted(date: .abbreviated, time: .shortened))",
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 16),
+            font: .systemFont(ofSize: 9, weight: .regular),
+            color: secondaryColor
+        )
+        y += 24
+
+        let stats = "\(L10n.text("Area")) \(record.profile.areaText)   ·   \(L10n.format("Perimeter %@", record.profile.perimeterText))   ·   \(L10n.format("Loops %d", record.profile.loops))"
+        drawText(
+            stats,
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 20),
+            font: .systemFont(ofSize: 11, weight: .medium),
+            color: titleColor
+        )
+        y += 26
+
+        let drawingRect = CGRect(
+            x: margin,
+            y: y,
+            width: pageRect.width - margin * 2,
+            height: pageRect.maxY - y - 62
+        )
+        drawProfile(record.profile, in: drawingRect)
+    }
+
+    private static func drawProfile(_ profile: SectionProfile, in rect: CGRect) {
+        let points = profile.profiles.flatMap { $0 }
+        guard let first = points.first, first.count == 2 else { return }
+        var minX = first[0], maxX = first[0], minY = first[1], maxY = first[1]
+        for point in points where point.count == 2 {
+            minX = min(minX, point[0]); maxX = max(maxX, point[0])
+            minY = min(minY, point[1]); maxY = max(maxY, point[1])
+        }
+        let extent = max(maxX - minX, maxY - minY, 1)
+        let padding = max(extent * 0.12, 4)
+        let effectiveWidth = maxX - minX + padding * 2
+        let effectiveHeight = maxY - minY + padding * 2
+        let scale = min(rect.width / effectiveWidth, rect.height / effectiveHeight)
+        let originX = rect.midX - (minX + maxX) / 2 * scale
+        let originY = rect.midY + (minY + maxY) / 2 * scale
+        let map: (Double, Double) -> CGPoint = { u, v in
+            CGPoint(x: originX + u * scale, y: originY - v * scale)
+        }
+
+        let lineWidth = max(0.5, min(2.5, extent * scale * 0.0006))
+        UIColor.black.setStroke()
+        for loop in profile.profiles {
+            guard loop.count >= 2 else { continue }
+            let path = UIBezierPath()
+            for (index, point) in loop.enumerated() where point.count == 2 {
+                let mapped = map(point[0], point[1])
+                if index == 0 { path.move(to: mapped) } else { path.addLine(to: mapped) }
+            }
+            path.lineWidth = lineWidth
+            path.stroke()
+        }
+
+        let dimensionY = minY - padding * 0.45
+        let dimensionX = minX - padding * 0.45
+        let arrow = max(extent * 0.018, 2)
+        let textHeight = max(min(16, extent * scale * 0.025), 8)
+
+        drawLine(from: map(minX, minY), to: map(minX, dimensionY), width: lineWidth * 0.7)
+        drawLine(from: map(maxX, minY), to: map(maxX, dimensionY), width: lineWidth * 0.7)
+        drawLine(from: map(minX, dimensionY), to: map(maxX, dimensionY), width: lineWidth * 0.7)
+        drawArrow(at: map(minX, dimensionY), toward: map(minX + arrow, dimensionY), size: textHeight * 0.8)
+        drawArrow(at: map(maxX, dimensionY), toward: map(maxX - arrow, dimensionY), size: textHeight * 0.8)
+
+        drawLine(from: map(minX, minY), to: map(dimensionX, minY), width: lineWidth * 0.7)
+        drawLine(from: map(minX, maxY), to: map(dimensionX, maxY), width: lineWidth * 0.7)
+        drawLine(from: map(dimensionX, minY), to: map(dimensionX, maxY), width: lineWidth * 0.7)
+        drawArrow(at: map(dimensionX, minY), toward: map(dimensionX, minY + arrow), size: textHeight * 0.8)
+        drawArrow(at: map(dimensionX, maxY), toward: map(dimensionX, maxY - arrow), size: textHeight * 0.8)
+
+        let widthLabel = String(format: "W %.2f mm", maxX - minX)
+        let heightLabel = String(format: "H %.2f mm", maxY - minY)
+        let widthLabelPoint = map((minX + maxX) / 2, dimensionY)
+        let heightLabelPoint = map(dimensionX, (minY + maxY) / 2)
+
+        drawText(
+            widthLabel,
+            in: CGRect(x: widthLabelPoint.x - 80, y: widthLabelPoint.y + 4, width: 160, height: textHeight + 4),
+            font: .systemFont(ofSize: textHeight, weight: .medium),
+            color: titleColor,
+            alignment: .center
+        )
+        let vertical = NSMutableParagraphStyle()
+        vertical.alignment = .center
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: textHeight, weight: .medium),
+            .foregroundColor: titleColor,
+            .paragraphStyle: vertical
+        ]
+        let heightText = NSAttributedString(string: heightLabel, attributes: attributes)
+        let context = UIGraphicsGetCurrentContext()
+        context?.saveGState()
+        context?.translateBy(x: heightLabelPoint.x - 8, y: heightLabelPoint.y)
+        context?.rotate(by: -.pi / 2)
+        heightText.draw(in: CGRect(x: -80, y: -textHeight, width: 160, height: textHeight + 4))
+        context?.restoreGState()
+    }
+
+    private static func drawLine(from: CGPoint, to: CGPoint, width: CGFloat) {
+        let path = UIBezierPath()
+        path.move(to: from)
+        path.addLine(to: to)
+        path.lineWidth = width
+        UIColor.black.setStroke()
+        path.stroke()
+    }
+
+    private static func drawArrow(at point: CGPoint, toward target: CGPoint, size: CGFloat) {
+        let dx = target.x - point.x
+        let dy = target.y - point.y
+        let length = max(sqrt(dx * dx + dy * dy), 0.001)
+        let ux = dx / length
+        let uy = dy / length
+        let px = -uy
+        let py = ux
+        let path = UIBezierPath()
+        path.move(to: point)
+        path.addLine(to: CGPoint(x: point.x + ux * size + px * size * 0.4, y: point.y + uy * size + py * size * 0.4))
+        path.move(to: point)
+        path.addLine(to: CGPoint(x: point.x + ux * size - px * size * 0.4, y: point.y + uy * size - py * size * 0.4))
+        path.lineWidth = 0.6
+        path.stroke()
+    }
+
+    private static func drawFooter(pageNumber: Int) {
+        let lineY = pageRect.maxY - 42
+        UIColor(white: 0.86, alpha: 1).setFill()
+        UIBezierPath(rect: CGRect(x: margin, y: lineY, width: pageRect.width - margin * 2, height: 1)).fill()
+        drawText(
+            L10n.text("Generated by AssemView"),
+            in: CGRect(x: margin, y: lineY + 8, width: 240, height: 14),
+            font: .systemFont(ofSize: 9, weight: .regular),
+            color: secondaryColor
+        )
+        drawText(
+            L10n.format("Page %d", pageNumber),
+            in: CGRect(x: pageRect.maxX - margin - 80, y: lineY + 8, width: 80, height: 14),
+            font: .systemFont(ofSize: 9, weight: .regular),
+            color: secondaryColor,
+            alignment: .right
+        )
+    }
+
+    private static func drawText(
+        _ text: String,
+        in rect: CGRect,
+        font: UIFont,
+        color: UIColor,
+        alignment: NSTextAlignment = .left
+    ) {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = alignment
+        paragraph.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: color,
+            .paragraphStyle: paragraph
+        ]
+        (text as NSString).draw(in: rect, withAttributes: attributes)
+    }
+}

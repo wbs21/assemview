@@ -16,6 +16,11 @@ struct SectionHistoryPanel: View {
                 } else {
                     List {
                         Section {
+                            if let pdf = model.exportSectionHistoryPDF() {
+                                ShareLink(item: pdf) {
+                                    Label("Export PDF", systemImage: "doc.richtext")
+                                }
+                            }
                             if let zip = model.exportSectionHistoryZIP() {
                                 ShareLink(item: zip) {
                                     Label("Export All (ZIP)", systemImage: "archivebox")

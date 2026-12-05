@@ -164,3 +164,10 @@
 "Export All (ZIP)" = "Export All (ZIP)";
 
 "Section plane restored" = "Section plane restored";
+
+"AssemView Section Report" = "AssemView Section Report";
+"Sections" = "Sections";
+"Total Area" = "Total Area";
+"Total Perimeter" = "Total Perimeter";
+"Largest Section" = "Largest Section";
+"Section %d" = "Section %d";

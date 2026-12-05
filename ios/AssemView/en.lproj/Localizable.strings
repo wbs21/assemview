@@ -201,3 +201,15 @@
 
 "Preset saved" = "Preset saved";
 "Preset applied" = "Preset applied";
+
+"Manage Presets" = "Manage Presets";
+"Reference Presets" = "Reference Presets";
+"No reference presets" = "No reference presets";
+"Pick a reference in Angle mode, then Save Reference." = "Pick a reference in Angle mode, then Save Reference.";
+"Rename Preset" = "Rename Preset";
+"Choose a name for this reference direction." = "Choose a name for this reference direction.";
+"Import" = "Import";
+"Export" = "Export";
+"Preset renamed" = "Preset renamed";
+"Import failed" = "Import failed";
+"Imported %d presets" = "Imported %d presets";

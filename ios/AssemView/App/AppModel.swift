@@ -353,6 +353,10 @@ final class AppModel {
     var referencePresets: [ReferencePreset] = []
     var newReferencePresetName = ""
     var isReferencePresetPromptPresented = false
+    var isReferencePresetManagerPresented = false
+    var renamePresetID: String?
+    var renamePresetName = ""
+    var isRenamePresetPromptPresented = false
     @ObservationIgnored private var lastAngleRequest: AngleRequest?
 
     init() {
@@ -651,6 +655,75 @@ final class AppModel {
                 }
             }
         }
+    }
+
+    func deleteReferencePreset(_ preset: ReferencePreset) {
+        referencePresets.removeAll { $0.id == preset.id }
+        persistReferencePresets()
+    }
+
+    func beginRenamingReferencePreset(_ preset: ReferencePreset) {
+        renamePresetID = preset.id
+        renamePresetName = preset.name
+        isRenamePresetPromptPresented = true
+    }
+
+    func renameReferencePreset() {
+        guard let id = renamePresetID else { return }
+        let name = renamePresetName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            status = L10n.text("Preset name required")
+            return
+        }
+        guard let index = referencePresets.firstIndex(where: { $0.id == id }) else { return }
+        referencePresets[index].name = name
+        persistReferencePresets()
+        renamePresetID = nil
+        renamePresetName = ""
+        isRenamePresetPromptPresented = false
+        status = L10n.text("Preset renamed")
+    }
+
+    func exportReferencePresetsJSON() -> URL? {
+        guard !referencePresets.isEmpty else { return nil }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let data = try? encoder.encode(referencePresets) else { return nil }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("assemview-reference-presets.json")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    @discardableResult
+    func importReferencePresets(from url: URL) -> Bool {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        guard let data = try? Data(contentsOf: url),
+              let imported = try? JSONDecoder().decode([ReferencePreset].self, from: data) else {
+            status = L10n.text("Import failed")
+            return false
+        }
+        let valid = imported.filter {
+            $0.direction.count == 3 && $0.direction.allSatisfy { $0.isFinite }
+        }
+        guard !valid.isEmpty else {
+            status = L10n.text("Import failed")
+            return false
+        }
+        let newPresets = valid.map {
+            ReferencePreset(id: UUID().uuidString, name: $0.name, direction: $0.direction)
+        }
+        referencePresets.insert(contentsOf: newPresets, at: 0)
+        persistReferencePresets()
+        status = L10n.format("Imported %d presets", newPresets.count)
+        return true
     }
 
     private func persistReferencePresets() {

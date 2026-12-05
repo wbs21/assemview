@@ -49,6 +49,11 @@ struct ViewportView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $model.isReferencePresetManagerPresented) {
+            ReferencePresetPanel(model: model)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .alert("Save Reference", isPresented: $model.isReferencePresetPromptPresented) {
             TextField("Name", text: $model.newReferencePresetName)
             Button("Save") {
@@ -187,6 +192,18 @@ struct ViewportView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 16) {
                     if let preset = model.referencePresets.first {
                         model.applyReferencePreset(preset)
+                    }
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestReferencePresetManager") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 18) {
+                    model.isReferencePresetManagerPresented = true
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-ExportReferencePresets") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                    if let url = model.exportReferencePresetsJSON() {
+                        NSLog("[AssemView] reference presets JSON: %@", url.path)
                     }
                 }
             }
@@ -515,6 +532,12 @@ struct ViewportView: View {
                                                 model.applyReferencePreset(preset)
                                             }
                                         }
+                                    }
+                                    Divider()
+                                    Button {
+                                        model.isReferencePresetManagerPresented = true
+                                    } label: {
+                                        Label("Manage Presets", systemImage: "slider.horizontal.3")
                                     }
                                 } label: {
                                     Label("Presets", systemImage: "bookmark.fill")

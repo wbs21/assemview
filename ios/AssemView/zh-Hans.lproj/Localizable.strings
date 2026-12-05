@@ -201,3 +201,15 @@
 
 "Preset saved" = "预设已保存";
 "Preset applied" = "已应用预设";
+
+"Manage Presets" = "管理预设";
+"Reference Presets" = "参考预设";
+"No reference presets" = "暂无参考预设";
+"Pick a reference in Angle mode, then Save Reference." = "在角度模式选择参考后保存为预设。";
+"Rename Preset" = "重命名预设";
+"Choose a name for this reference direction." = "为这个参考方向设置名称。";
+"Import" = "导入";
+"Export" = "导出";
+"Preset renamed" = "预设已重命名";
+"Import failed" = "导入失败";
+"Imported %d presets" = "已导入 %d 个预设";

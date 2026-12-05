@@ -49,11 +49,15 @@
 #include <gp_Pnt.hxx>
 #include <gp_Trsf.hxx>
 #include <gp_Dir.hxx>
+#include <gp_Elips.hxx>
+#include <Geom_BSplineCurve.hxx>
+#include <NCollection_Array1.hxx>
 #include <cmath>
 #include <IFSelect_ReturnStatus.hxx>
 
 #include <algorithm>
 #include <exception>
+#include <stdexcept>
 #include <utility>
 #include <atomic>
 #include <cstdio>
@@ -826,6 +830,15 @@ char* av_document_section_json(av_document* document,
             double radius = 0.0;
             double start = 0.0;
             double end = 0.0;
+            std::array<double, 2> major{1.0, 0.0};
+            double majorRadius = 0.0;
+            double ratio = 1.0;
+            int degree = 0;
+            bool rational = false;
+            bool periodic = false;
+            bool closed = false;
+            std::vector<double> knots;
+            std::vector<double> weights;
             std::vector<std::array<double, 2>> points;
         };
         std::vector<std::vector<std::array<double, 2>>> profiles;
@@ -891,7 +904,10 @@ char* av_document_section_json(av_document* document,
                     const double first = curve.FirstParameter();
                     const double last = curve.LastParameter();
 
-                    if (curve.GetType() == GeomAbs_Line) {
+                    bool exactPrimitive = false;
+                    const GeomAbs_CurveType curveType = curve.GetType();
+
+                    if (curveType == GeomAbs_Line) {
                         gp_Pnt start = curve.Value(first);
                         gp_Pnt end = curve.Value(last);
                         if (reversed) std::swap(start, end);
@@ -905,8 +921,9 @@ char* av_document_section_json(av_document* document,
                             primitive.a = uvStart;
                             primitive.b = uvEnd;
                             loopPrimitives.push_back(std::move(primitive));
+                            exactPrimitive = true;
                         }
-                    } else if (curve.GetType() == GeomAbs_Circle) {
+                    } else if (curveType == GeomAbs_Circle) {
                         const gp_Circ circle = curve.Circle();
                         const gp_Pnt centerPoint = circle.Location();
                         const auto center = toPlaneUV(centerPoint);
@@ -919,6 +936,7 @@ char* av_document_section_json(av_document* document,
                             primitive.center = center;
                             primitive.radius = circle.Radius();
                             loopPrimitives.push_back(std::move(primitive));
+                            exactPrimitive = true;
                         } else {
                             const double middle = first + (last - first) * 0.5;
                             gp_Pnt start = curve.Value(first);
@@ -952,9 +970,125 @@ char* av_document_section_json(av_document* document,
                             primitive.start = startAngle * radiansToDegrees;
                             primitive.end = endAngle * radiansToDegrees;
                             loopPrimitives.push_back(std::move(primitive));
+                            exactPrimitive = true;
+                        }
+                    } else if (curveType == GeomAbs_Ellipse) {
+                        try {
+                            const gp_Elips ellipse = curve.Ellipse();
+                            const auto center = toPlaneUV(ellipse.Location());
+                            const gp_Dir majorDirection = ellipse.XAxis().Direction();
+                            double majorU = majorDirection.Dot(planeX);
+                            double majorV = majorDirection.Dot(planeY);
+                            const double directionLength = std::sqrt(majorU * majorU + majorV * majorV);
+                            const double majorRadius = ellipse.MajorRadius();
+                            const double minorRadius = ellipse.MinorRadius();
+                            if (directionLength > 1e-9 && majorRadius > 1e-9) {
+                                majorU /= directionLength;
+                                majorV /= directionLength;
+                                const bool closed = curve.IsClosed() ||
+                                    std::abs((last - first) - 2.0 * 3.14159265358979323846) < 1e-6;
+                                const double twoPi = 2.0 * 3.14159265358979323846;
+                                double startParameter = 0.0;
+                                double endParameter = twoPi;
+
+                                if (!closed) {
+                                    const double middle = first + (last - first) * 0.5;
+                                    gp_Pnt startPoint = curve.Value(first);
+                                    gp_Pnt midPoint = curve.Value(middle);
+                                    gp_Pnt endPoint = curve.Value(last);
+                                    if (reversed) std::swap(startPoint, endPoint);
+                                    const auto uvStart = toPlaneUV(startPoint);
+                                    const auto uvMid = toPlaneUV(midPoint);
+                                    const auto uvEnd = toPlaneUV(endPoint);
+                                    startParameter = std::atan2(
+                                        uvStart[1] - center[1], uvStart[0] - center[0]
+                                    );
+                                    endParameter = std::atan2(
+                                        uvEnd[1] - center[1], uvEnd[0] - center[0]
+                                    );
+                                    const double cross =
+                                        (uvStart[0] - center[0]) * (uvMid[1] - center[1]) -
+                                        (uvStart[1] - center[1]) * (uvMid[0] - center[0]);
+                                    if (cross < 0.0) {
+                                        std::swap(startParameter, endParameter);
+                                    }
+                                    while (endParameter < startParameter) endParameter += twoPi;
+                                }
+
+                                SectionPrimitive primitive;
+                                primitive.type = "ellipse";
+                                primitive.center = center;
+                                primitive.major = {majorU, majorV};
+                                primitive.majorRadius = majorRadius;
+                                primitive.ratio = minorRadius / majorRadius;
+                                primitive.start = startParameter;
+                                primitive.end = endParameter;
+                                primitive.closed = closed;
+                                loopPrimitives.push_back(std::move(primitive));
+                                exactPrimitive = true;
+                            }
+                        } catch (...) {
+                            exactPrimitive = false;
+                        }
+                    } else if (curveType == GeomAbs_BSplineCurve) {
+                        try {
+                            Handle(Geom_BSplineCurve) bspline = curve.BSpline();
+                            if (!bspline.IsNull()) {
+                                Handle(Geom_BSplineCurve) exact = bspline;
+                                const double firstParameter = bspline->FirstParameter();
+                                const double lastParameter = bspline->LastParameter();
+                                const bool full =
+                                    std::abs(first - firstParameter) < 1e-7 &&
+                                    std::abs(last - lastParameter) < 1e-7;
+                                if (!full) {
+                                    if (bspline->IsPeriodic()) {
+                                        throw std::runtime_error("trimmed periodic spline");
+                                    }
+                                    exact = Handle(Geom_BSplineCurve)::DownCast(bspline->Copy());
+                                    exact->Segment(first, last);
+                                }
+
+                                const int poleCount = exact->NbPoles();
+                                const int knotCount = exact->NbKnots();
+                                if (poleCount > 1 && poleCount <= 512 && knotCount <= 1024 &&
+                                    exact->Degree() >= 1) {
+                                    NCollection_Array1<gp_Pnt> poles(1, poleCount);
+                                    exact->Poles(poles);
+                                    NCollection_Array1<double> knotValues(1, knotCount);
+                                    exact->Knots(knotValues);
+                                    NCollection_Array1<int> multiplicities(1, knotCount);
+                                    exact->Multiplicities(multiplicities);
+
+                                    SectionPrimitive primitive;
+                                    primitive.type = "spline";
+                                    primitive.degree = exact->Degree();
+                                    primitive.rational = exact->IsRational();
+                                    primitive.periodic = exact->IsPeriodic();
+                                    primitive.closed = exact->IsClosed();
+                                    for (int i = 1; i <= knotCount; ++i) {
+                                        for (int repeat = 0; repeat < multiplicities(i); ++repeat) {
+                                            primitive.knots.push_back(knotValues(i));
+                                        }
+                                    }
+                                    for (int i = 1; i <= poleCount; ++i) {
+                                        const auto uv = toPlaneUV(poles(i));
+                                        primitive.points.push_back(uv);
+                                    }
+                                    if (primitive.rational) {
+                                        NCollection_Array1<double> weights(1, poleCount);
+                                        exact->Weights(weights);
+                                        for (int i = 1; i <= poleCount; ++i) {
+                                            primitive.weights.push_back(weights(i));
+                                        }
+                                    }
+                                    loopPrimitives.push_back(std::move(primitive));
+                                    exactPrimitive = true;
+                                }
+                            }
+                        } catch (...) {
+                            exactPrimitive = false;
                         }
                     }
-
                     std::vector<std::array<double, 2>> edgePoints;
                     GCPnts_QuasiUniformDeflection sampler(curve, 0.25);
                     if (sampler.IsDone()) {
@@ -972,8 +1106,7 @@ char* av_document_section_json(av_document* document,
                         }
                     }
 
-                    if (curve.GetType() != GeomAbs_Line && curve.GetType() != GeomAbs_Circle &&
-                        edgePoints.size() >= 2) {
+                    if (!exactPrimitive && edgePoints.size() >= 2) {
                         SectionPrimitive primitive;
                         primitive.type = "polyline";
                         primitive.points = edgePoints;
@@ -1064,6 +1197,38 @@ char* av_document_section_json(av_document* document,
                         json << ",\"start\":" << primitive.start
                              << ",\"end\":" << primitive.end;
                     }
+                } else if (primitive.type == "ellipse") {
+                    json << ",\"center\":[" << primitive.center[0] << ","
+                         << primitive.center[1] << "]";
+                    json << ",\"major\":[" << primitive.major[0] << ","
+                         << primitive.major[1] << "]";
+                    json << ",\"majorRadius\":" << primitive.majorRadius;
+                    json << ",\"ratio\":" << primitive.ratio;
+                    json << ",\"start\":" << primitive.start
+                         << ",\"end\":" << primitive.end;
+                    json << ",\"closed\":" << (primitive.closed ? "true" : "false");
+                } else if (primitive.type == "spline") {
+                    json << ",\"degree\":" << primitive.degree;
+                    json << ",\"rational\":" << (primitive.rational ? "true" : "false");
+                    json << ",\"periodic\":" << (primitive.periodic ? "true" : "false");
+                    json << ",\"closed\":" << (primitive.closed ? "true" : "false");
+                    json << ",\"knots\":[";
+                    for (size_t k = 0; k < primitive.knots.size(); ++k) {
+                        if (k > 0) json << ",";
+                        json << primitive.knots[k];
+                    }
+                    json << "],\"weights\":[";
+                    for (size_t k = 0; k < primitive.weights.size(); ++k) {
+                        if (k > 0) json << ",";
+                        json << primitive.weights[k];
+                    }
+                    json << "],\"poles\":[";
+                    for (size_t k = 0; k < primitive.points.size(); ++k) {
+                        if (k > 0) json << ",";
+                        json << "[" << primitive.points[k][0] << ","
+                             << primitive.points[k][1] << "]";
+                    }
+                    json << "]";
                 } else if (primitive.type == "polyline") {
                     json << ",\"points\":[";
                     for (size_t k = 0; k < primitive.points.size(); ++k) {

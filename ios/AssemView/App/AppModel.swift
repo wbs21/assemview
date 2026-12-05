@@ -217,6 +217,8 @@ enum SectionPrimitive: Equatable {
     case line(a: [Double], b: [Double])
     case arc(center: [Double], radius: Double, start: Double, end: Double)
     case circle(center: [Double], radius: Double)
+    case ellipse(center: [Double], major: [Double], majorRadius: Double, ratio: Double, start: Double, end: Double)
+    case spline(degree: Int, rational: Bool, periodic: Bool, closed: Bool, knots: [Double], weights: [Double], poles: [[Double]])
     case polyline(points: [[Double]])
 }
 
@@ -669,6 +671,7 @@ final class AppModel {
         sectionDXFURL = nil
     }
 
+
     private func writeSectionSVG(_ profile: SectionProfile) -> URL? {
         let points = profile.profiles.flatMap { $0 }
         guard let first = points.first, first.count == 2 else { return nil }
@@ -690,7 +693,23 @@ final class AppModel {
         var circles: [String] = []
 
         if !profile.primitives.isEmpty {
-            for loop in profile.primitives {
+            for (loopIndex, loop) in profile.primitives.enumerated() {
+                let needsPolylineFallback = loop.contains { primitive in
+                    switch primitive {
+                    case .ellipse, .spline: return true
+                    default: return false
+                    }
+                }
+                if needsPolylineFallback, loopIndex < profile.profiles.count {
+                    let points = profile.profiles[loopIndex]
+                    let commands = points.enumerated().map { index, point -> String in
+                        let x = sx(point[0])
+                        let y = sy(point[1])
+                        return "\(index == 0 ? "M" : "L") \(number(x)) \(number(y))"
+                    }.joined(separator: " ")
+                    if !commands.isEmpty { pathParts.append(commands) }
+                    continue
+                }
                 for primitive in loop {
                     switch primitive {
                     case let .line(a, b):
@@ -726,6 +745,9 @@ final class AppModel {
                             return "\(index == 0 ? "M" : "L") \(number(x)) \(number(y))"
                         }.joined(separator: " ")
                         pathParts.append(commands)
+                    case .ellipse, .spline:
+                        // SVG falls back to the sampled profile for these loops.
+                        continue
                     }
                 }
             }
@@ -826,6 +848,30 @@ final class AppModel {
                         if normalizedStart < 0 { normalizedStart += 360 }
                         let normalizedEnd = normalizedStart + sweep
                         output += "0\nARC\n8\nSECTION\n10\n\(center[0])\n20\n\(center[1])\n30\n0\n40\n\(radius)\n50\n\(normalizedStart)\n51\n\(normalizedEnd)\n"
+                    case let .ellipse(center, major, majorRadius, ratio, start, end):
+                        guard center.count == 2, major.count == 2, majorRadius > 0 else { continue }
+                        let majorX = major[0] * majorRadius
+                        let majorY = major[1] * majorRadius
+                        output += "0\nELLIPSE\n8\nSECTION\n10\n\(center[0])\n20\n\(center[1])\n30\n0\n"
+                        output += "11\n\(majorX)\n21\n\(majorY)\n31\n0\n40\n\(ratio)\n41\n\(start)\n42\n\(end)\n"
+                    case let .spline(degree, rational, periodic, closed, knots, weights, poles):
+                        guard degree >= 1, !knots.isEmpty, !poles.isEmpty else { continue }
+                        var flags = 8
+                        if closed { flags |= 1 }
+                        if periodic { flags |= 2 }
+                        if rational { flags |= 4 }
+                        output += "0\nSPLINE\n8\nSECTION\n70\n\(flags)\n71\n\(degree)\n72\n\(knots.count)\n73\n\(poles.count)\n74\n0\n"
+                        for knot in knots {
+                            output += "40\n\(knot)\n"
+                        }
+                        if rational {
+                            for weight in weights {
+                                output += "41\n\(weight)\n"
+                            }
+                        }
+                        for pole in poles where pole.count == 2 {
+                            output += "10\n\(pole[0])\n20\n\(pole[1])\n30\n0\n"
+                        }
                     case let .polyline(points):
                         guard points.count >= 2 else { continue }
                         output += "0\nPOLYLINE\n8\nSECTION\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
@@ -962,6 +1008,31 @@ final class AppModel {
                                       let radius = (primitive["radius"] as? NSNumber)?.doubleValue,
                                       center.count == 2 else { return nil }
                                 return .circle(center: center, radius: radius)
+                            case "ellipse":
+                                guard let center = (primitive["center"] as? [NSNumber])?.map(\.doubleValue),
+                                      let major = (primitive["major"] as? [NSNumber])?.map(\.doubleValue),
+                                      let majorRadius = (primitive["majorRadius"] as? NSNumber)?.doubleValue,
+                                      let ratio = (primitive["ratio"] as? NSNumber)?.doubleValue,
+                                      let start = (primitive["start"] as? NSNumber)?.doubleValue,
+                                      let end = (primitive["end"] as? NSNumber)?.doubleValue,
+                                      center.count == 2, major.count == 2 else { return nil }
+                                return .ellipse(center: center, major: major, majorRadius: majorRadius, ratio: ratio, start: start, end: end)
+                            case "spline":
+                                guard let degree = (primitive["degree"] as? NSNumber)?.intValue,
+                                      let knots = (primitive["knots"] as? [NSNumber])?.map(\.doubleValue),
+                                      let weights = (primitive["weights"] as? [NSNumber])?.map(\.doubleValue),
+                                      let poles = (primitive["poles"] as? [[NSNumber]])?.map({ $0.map(\.doubleValue) }) else {
+                                    return nil
+                                }
+                                return .spline(
+                                    degree: degree,
+                                    rational: primitive["rational"] as? Bool ?? false,
+                                    periodic: primitive["periodic"] as? Bool ?? false,
+                                    closed: primitive["closed"] as? Bool ?? false,
+                                    knots: knots,
+                                    weights: weights,
+                                    poles: poles
+                                )
                             case "polyline":
                                 guard let points = (primitive["points"] as? [[NSNumber]])?.map({ $0.map(\.doubleValue) }) else {
                                     return nil

@@ -48,6 +48,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Screen-space label de-overlap with dashed leader lines back to the measured geometry
 - Smart mode previews both B-Rep vertices and edges: vertex priority with an on-canvas Vertex/Edge type chip, edge preview when no vertex is within tolerance
 - Tapping a history record focuses the camera on its annotation with a short eased move
+- One-tap viewport screenshot via the camera button; captures the current model, section plane, explode state and CSS annotation labels, then opens the system share sheet
 - PDF measurement report: paginated table with document name, totals, exact/approx counts, per-row angle/accuracy/time, plus a full-page current-viewport snapshot
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
@@ -74,6 +75,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-TestEdge` — open the sample and show an exact edge length
 - `-TestVertex` — open the sample and measure between two B-Rep vertices
 - `-MeasureModes` — open the sample and show the measurement mode picker
+- `-TestScreenshot` — capture the viewport and open the share sheet
 - `-SlowLoad` — add a delay between parts to inspect the loading UI
 - `-CancelLoad` — cancel a slow load after 1.5 s
 - `-DemoSection` — open the sample with a section plane
@@ -98,6 +100,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Annotation labels use a simple vertical stacking pass; dense clusters can still push labels far from their geometry or off-screen.
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
+- The screenshot button captures the WKWebView viewport and CSS labels, not the SwiftUI measurement card/toolbars; output resolution follows the device.
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
 - DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Overall W/H dimensions are true R12 `DIMENSION` entities with anonymous blocks and a `STANDARD` DIMSTYLE; feature leaders remain LINE/TEXT.

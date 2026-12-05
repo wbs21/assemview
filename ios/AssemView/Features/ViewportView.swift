@@ -54,6 +54,13 @@ struct ViewportView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $model.isScreenshotPresented, onDismiss: {
+            model.screenshotImage = nil
+        }) {
+            if let image = model.screenshotImage {
+                ShareSheet(items: [image])
+            }
+        }
         .alert("Save Reference", isPresented: $model.isReferencePresetPromptPresented) {
             TextField("Name", text: $model.newReferencePresetName)
             Button("Save") {
@@ -112,6 +119,11 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-OpenHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
                     model.isHistoryPresented = true
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestScreenshot") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.captureScreenshot()
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("-MeasureModes") {
@@ -325,6 +337,9 @@ struct ViewportView: View {
             }
             displayMenu
             measureButton
+            iconButton("camera", label: "Screenshot") {
+                model.captureScreenshot()
+            }
             iconButton("scissors", label: "Section") {
                 model.isSectionPanelPresented = true
             }

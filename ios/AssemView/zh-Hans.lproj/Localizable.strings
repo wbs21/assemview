@@ -211,3 +211,11 @@
 "iCloud Sync" = "iCloud 同步";
 "Presets sync through your private iCloud." = "预设通过你的私有 iCloud 同步。";
 "Sign in to iCloud to sync presets." = "登录 iCloud 后可同步预设。";
+
+"Screenshot" = "截图";
+"Screenshot failed" = "截图失败";
+"Viewport screenshot ready" = "视口截图已生成";
+
+"Screenshot ready" = "截图已生成";
+
+"Wait for the model to finish loading" = "请等待模型加载完成";

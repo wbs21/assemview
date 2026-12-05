@@ -340,6 +340,8 @@ final class AppModel {
     var edgeInfo: EdgeInfo?
     var sectionSVGURL: URL?
     var sectionDXFURL: URL?
+    var screenshotImage: UIImage?
+    var isScreenshotPresented = false
     var isMeasuringSection = false
     var status = L10n.text("Loading 3D viewport…")
     var explode: Double = 0
@@ -1995,6 +1997,36 @@ final class AppModel {
 
     func frameAll() {
         bridge.frameAll()
+    }
+
+    func captureScreenshot() {
+        guard !isLoading else {
+            status = L10n.text("Wait for the model to finish loading")
+            return
+        }
+        let bridge = self.bridge
+        Task {
+            let image: UIImage? = await withCheckedContinuation { continuation in
+                bridge.takeSnapshot { image in
+                    continuation.resume(returning: image)
+                }
+            }
+            guard let image else {
+                status = L10n.text("Screenshot failed")
+                return
+            }
+            screenshotImage = image
+            isScreenshotPresented = true
+            status = L10n.text("Screenshot ready")
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            #if DEBUG
+            if let data = image.pngData() {
+                let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-screenshot.png")
+                try? data.write(to: url, options: .atomic)
+                NSLog("[AssemView] screenshot: %@", url.path)
+            }
+            #endif
+        }
     }
 
     func resetView() {

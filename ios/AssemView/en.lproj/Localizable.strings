@@ -211,3 +211,11 @@
 "iCloud Sync" = "iCloud Sync";
 "Presets sync through your private iCloud." = "Presets sync through your private iCloud.";
 "Sign in to iCloud to sync presets." = "Sign in to iCloud to sync presets.";
+
+"Screenshot" = "Screenshot";
+"Screenshot failed" = "Screenshot failed";
+"Viewport screenshot ready" = "Viewport screenshot ready";
+
+"Screenshot ready" = "Screenshot ready";
+
+"Wait for the model to finish loading" = "Wait for the model to finish loading";

@@ -218,3 +218,7 @@
 "Preset name already exists" = "预设名称已存在";
 
 "Index" = "索引";
+
+"Open an angle measurement to apply this reference" = "请先打开一个角度测量再应用该参考";
+
+"Angle %d" = "角度 %d";

@@ -195,6 +195,13 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-ApplyFirstPreset") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    if let preset = model.referencePresets.first {
+                        model.applyReferencePreset(preset)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestReferencePresetManager") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 18) {
                     model.isReferencePresetManagerPresented = true

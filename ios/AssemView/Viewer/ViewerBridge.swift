@@ -87,6 +87,10 @@ final class ViewerBridge {
         run("window.assemview?.clearMeasurement();")
     }
 
+    func createMeasurementAnnotation(id: String, json: String, mode: String) {
+        run("window.assemview?.createMeasurementAnnotation(\(quote(id)), \(quote(json)), \(quote(mode)));")
+    }
+
     func showMeasurement(_ json: String, id: String? = nil) {
         if let id {
             run("window.assemview?.showMeasurement(\(quote(json)), \(quote(id)));")

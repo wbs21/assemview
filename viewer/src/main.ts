@@ -1429,6 +1429,38 @@ function debugMeasure(): void {
   });
 }
 
+function createMeasurementAnnotation(id: string, json: string, mode: string): void {
+  try {
+    const result = JSON.parse(json) as { points?: number[][] };
+    const points = (result.points ?? [])
+      .filter((point) => point.length === 3)
+      .map((point) => new THREE.Vector3(point[0]!, point[1]!, point[2]!));
+    if (points.length < 2) return;
+    const [a, b] = points as [THREE.Vector3, THREE.Vector3];
+    const dotA = makeDot(a);
+    const dotB = makeDot(b);
+    const line = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([a, b]),
+      new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }),
+    );
+    line.renderOrder = 9;
+    measureGroup.add(line);
+    const midpoint = a.clone().add(b).multiplyScalar(0.5);
+    const label = makeLabel(midpoint, '—');
+    annotations.set(id, {
+      id,
+      kind: mode === 'angle' ? 'angle' : 'distance',
+      objects: [dotA, dotB, line, label],
+      label,
+      line,
+    });
+    lastMeasureLine = line;
+    lastMeasureLabel = label;
+  } catch (error) {
+    post('error', { message: error instanceof Error ? error.message : String(error) });
+  }
+}
+
 function showMeasurement(json: string, annotationId?: string): void {
   try {
     const result = JSON.parse(json) as {
@@ -2206,6 +2238,7 @@ const api = {
   addModelPart,
   endModel,
   showMeasurement,
+  createMeasurementAnnotation,
   showEdgeMeasurement,
   removeAnnotation,
   focusAnnotation,

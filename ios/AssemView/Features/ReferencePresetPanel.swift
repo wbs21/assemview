@@ -83,6 +83,14 @@ struct ReferencePresetPanel: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(preset.name)
                 .font(.system(size: 15, weight: .semibold))
+            if preset.isFullMeasurement,
+               let mode = preset.mode,
+               let a = preset.a,
+               let b = preset.b {
+                Text("\(mode.capitalized) · \(entityName(a)) / \(entityName(b))")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
             Text(directionText(preset.direction))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
@@ -90,6 +98,11 @@ struct ReferencePresetPanel: View {
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
+    }
+
+    private func entityName(_ entity: PresetEntityRef) -> String {
+        let kind = entity.kind == 2 ? "edge" : "face"
+        return "\(kind) \(entity.index)"
     }
 
     private func directionText(_ direction: [Double]) -> String {

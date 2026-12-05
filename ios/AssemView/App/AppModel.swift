@@ -282,10 +282,23 @@ struct SectionRecord: Identifiable, Equatable {
     let point: [Double]?
 }
 
+struct PresetEntityRef: Codable, Equatable {
+    let nodeID: String
+    let kind: Int32
+    let index: Int32
+}
+
 struct ReferencePreset: Codable, Identifiable, Equatable {
     let id: String
     var name: String
     let direction: [Double]
+    var a: PresetEntityRef? = nil
+    var b: PresetEntityRef? = nil
+    var mode: String? = nil
+
+    var isFullMeasurement: Bool {
+        a != nil && b != nil && mode != nil
+    }
 }
 
 private struct AngleRequest {
@@ -610,7 +623,11 @@ final class AppModel {
 
     func beginSavingReferencePreset() {
         guard measurement?.referenceDirection != nil else { return }
-        newReferencePresetName = L10n.format("Reference %d", referencePresets.count + 1)
+        if lastAngleRequest != nil {
+            newReferencePresetName = L10n.format("Angle %d", referencePresets.count + 1)
+        } else {
+            newReferencePresetName = L10n.format("Reference %d", referencePresets.count + 1)
+        }
         isReferencePresetPromptPresented = true
     }
 
@@ -625,29 +642,46 @@ final class AppModel {
             return
         }
 
+        let first = lastAngleRequest.map {
+            PresetEntityRef(nodeID: $0.a.nodeID, kind: $0.a.kind, index: $0.a.index)
+        }
+        let second = lastAngleRequest.map {
+            PresetEntityRef(nodeID: $0.b.nodeID, kind: $0.b.kind, index: $0.b.index)
+        }
+        let mode = lastAngleRequest?.mode.rawValue
+
+        func makePreset(id: String, name: String, direction: [Double]) -> ReferencePreset {
+            ReferencePreset(
+                id: id,
+                name: name,
+                direction: direction,
+                a: first,
+                b: second,
+                mode: mode
+            )
+        }
+
         let updated: Bool
         if let index = referencePresets.firstIndex(where: {
             $0.name.caseInsensitiveCompare(name) == .orderedSame
         }) {
-            referencePresets[index] = ReferencePreset(
+            referencePresets[index] = makePreset(
                 id: referencePresets[index].id,
                 name: name,
                 direction: direction
             )
             updated = true
         } else if let index = referencePresets.firstIndex(where: {
-            sameDirection($0.direction, direction)
+            sameConfiguration($0, direction: direction, a: first, b: second, mode: mode)
         }) {
-            referencePresets[index] = ReferencePreset(
+            referencePresets[index] = makePreset(
                 id: referencePresets[index].id,
                 name: name,
                 direction: direction
             )
             updated = true
         } else {
-            referencePresets.append(
-                ReferencePreset(id: UUID().uuidString, name: name, direction: direction)
-            )
+            referencePresets.append(makePreset(id: UUID().uuidString, name: name, direction: direction))
             updated = false
         }
 
@@ -663,6 +697,19 @@ final class AppModel {
         return zip(a, b).allSatisfy { abs($0 - $1) < 1e-6 }
     }
 
+    private func sameConfiguration(
+        _ preset: ReferencePreset,
+        direction: [Double],
+        a: PresetEntityRef?,
+        b: PresetEntityRef?,
+        mode: String?
+    ) -> Bool {
+        preset.a == a &&
+            preset.b == b &&
+            preset.mode == mode &&
+            sameDirection(preset.direction, direction)
+    }
+
     private func sortReferencePresets() {
         referencePresets.sort {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
@@ -670,7 +717,14 @@ final class AppModel {
     }
 
     func applyReferencePreset(_ preset: ReferencePreset) {
-        guard let request = lastAngleRequest else { return }
+        if let a = preset.a, let b = preset.b, preset.mode == MeasurementMode.angle.rawValue {
+            applyFullAnglePreset(preset, a: a, b: b)
+            return
+        }
+        guard let request = lastAngleRequest else {
+            status = L10n.text("Open an angle measurement to apply this reference")
+            return
+        }
         let kernel = self.kernel
         Task { [weak self] in
             do {
@@ -686,6 +740,50 @@ final class AppModel {
                         referenceDirection: preset.direction
                     )
                     self?.status = L10n.text("Preset applied")
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func applyFullAnglePreset(_ preset: ReferencePreset, a: PresetEntityRef, b: PresetEntityRef) {
+        let kernel = self.kernel
+        let first = MeasureEntity(nodeID: a.nodeID, kind: a.kind, index: a.index)
+        let second = MeasureEntity(nodeID: b.nodeID, kind: b.kind, index: b.index)
+        let existingAnnotation = lastAngleRequest?.annotationID
+        let annotationID = existingAnnotation ?? "preset-\(UUID().uuidString)"
+
+        Task { [weak self] in
+            do {
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.measureEntities(a: first, b: second, reference: preset.direction)
+                }.value
+                await MainActor.run {
+                    guard let self else { return }
+                    if existingAnnotation == nil {
+                        self.bridge.createMeasurementAnnotation(
+                            id: annotationID,
+                            json: json,
+                            mode: MeasurementMode.angle.rawValue
+                        )
+                    }
+                    self.lastAngleRequest = AngleRequest(
+                        a: first,
+                        b: second,
+                        annotationID: annotationID,
+                        mode: .angle
+                    )
+                    self.applyEntityMeasurement(
+                        json: json,
+                        annotationID: annotationID,
+                        mode: .angle,
+                        directedSource: "reference",
+                        referenceDirection: preset.direction
+                    )
+                    self.status = L10n.text("Preset applied")
                 }
             } catch {
                 await MainActor.run {
@@ -770,11 +868,14 @@ final class AppModel {
                 referencePresets[index] = ReferencePreset(
                     id: referencePresets[index].id,
                     name: preset.name,
-                    direction: preset.direction
+                    direction: preset.direction,
+                    a: preset.a,
+                    b: preset.b,
+                    mode: preset.mode
                 )
                 importedCount += 1
             } else if referencePresets.contains(where: {
-                sameDirection($0.direction, preset.direction)
+                sameConfiguration($0, direction: preset.direction, a: preset.a, b: preset.b, mode: preset.mode)
             }) {
                 continue
             } else {
@@ -782,7 +883,10 @@ final class AppModel {
                     ReferencePreset(
                         id: UUID().uuidString,
                         name: preset.name,
-                        direction: preset.direction
+                        direction: preset.direction,
+                        a: preset.a,
+                        b: preset.b,
+                        mode: preset.mode
                     )
                 )
                 importedCount += 1
@@ -2291,7 +2395,8 @@ final class AppModel {
                         json: json,
                         annotationID: annotationID,
                         mode: mode,
-                        directedSource: "view"
+                        directedSource: "view",
+                        referenceDirection: reference
                     )
                 }
             } catch {

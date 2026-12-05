@@ -68,6 +68,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-TestReferencePreset` — save and re-apply a named reference preset
 - `-TestReferencePresetManager` — open the reference preset manager after saving
 - `-ExportReferencePresets` — write the reference-preset JSON to the app temp directory
+- `-ApplyFirstPreset` — apply the first saved full angle preset after loading the sample
 - `-TestInspect` — open the sample and show face type/area/radius
 - `-TestEdge` — open the sample and show an exact edge length
 - `-TestVertex` — open the sample and measure between two B-Rep vertices
@@ -94,7 +95,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 - Product assemblies expand through nested XCAF references; assemblies represented only by unnamed SOLID/COMPOUND subshapes are kept as one part.
 - Exact distance/angle, face info (type, area, radius), edge length and vertex snapping are wired through the C ABI; touch picking still needs device QA.
-- Angle mode reports the acute angle (0–90°): face-face uses analytic axes, edge-edge uses edge tangents, edge-face uses the line/plane angle. Face-face and edge-edge also report the supplement (0–180°) and a directed angle (-180°…180°). The directed reference defaults to the camera view; **Pick Reference** lets the user choose an edge/face axis instead. Reference directions can be saved as named presets and re-applied from the **Presets** menu; presets persist in `UserDefaults`. The preset manager supports rename (tap), delete (swipe), and JSON import/export. Saves and imports update an existing name, skip duplicate directions, and keep the list sorted by name.
+- Angle mode reports the acute angle (0–90°): face-face uses analytic axes, edge-edge uses edge tangents, edge-face uses the line/plane angle. Face-face and edge-edge also report the supplement (0–180°) and a directed angle (-180°…180°). The directed reference defaults to the camera view; **Pick Reference** lets the user choose an edge/face axis instead. Reference directions can be saved as named presets and re-applied from the **Presets** menu; presets persist in `UserDefaults`. Angle presets also store both entity references and the measurement mode, so a full angle measurement can be recreated after relaunching the same STEP file. The preset manager supports rename (tap), delete (swipe), and JSON import/export. Saves and imports update an existing name, skip duplicate configurations, and keep the list sorted by name.
 - Curved edges use the tangent at the edge midpoint and are marked approximate; edge-face angles are only reported for planar faces.
 - Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
@@ -127,6 +128,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 ## Next
 
 1. Per-feature DXF DIMENSION entities and a clickable front Contents page.
-2. Presets that recreate a full measurement (entities + reference).
+2. Full measurement presets for distance/edge/face modes and model-hash validation.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

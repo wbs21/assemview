@@ -20,7 +20,7 @@ The first iOS milestone is in `ios/`:
 - SwiftUI app, Swift 6 strict concurrency, iOS 17+
 - iPhone bottom toolbar + iPad three-column layout
 - WKWebView 3D viewport with Three.js, per-part selection, display modes, tree, explode, section with caps, face/3-point section, exact section area/perimeter + SVG/DXF export (mm, layer, POLYLINE)
-- Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping with hover preview, unified measurement modes, adaptive edge picking, persistent annotations and history, CSV/PDF export with viewport snapshot, label de-overlap and leader lines, smart vertex/edge preview, history focus, edge-edge/edge-face angles, exact B-Rep section face normals)
+- Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping with hover preview, unified measurement modes, adaptive edge picking, persistent annotations and history, CSV/PDF export with viewport snapshot, label de-overlap and leader lines, smart vertex/edge preview, history focus, edge-edge/edge-face angles, exact B-Rep local surface normals for sections)
 - English base language, Simplified Chinese localization
 - Custom `assemview://` scheme for bundled assets and native mesh files
 - File picker + STEP/STP document types; bundled sample for debug

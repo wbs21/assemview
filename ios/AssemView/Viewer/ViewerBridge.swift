@@ -156,6 +156,10 @@ final class ViewerBridge {
         run("window.assemview?.debugSectionBRepFace();")
     }
 
+    func debugSectionBRepCurvedFace() {
+        run("window.assemview?.debugSectionBRepCurvedFace();")
+    }
+
     func loadMeshFromURL(_ url: String, name: String) {
         run("window.assemview?.loadMeshFromURL(\(quote(url)), \(quote(name)));")
     }

@@ -1338,6 +1338,16 @@ function debugSectionBRepFace(): void {
   setSectionPickMode(false);
 }
 
+function debugSectionBRepCurvedFace(): void {
+  post('sectionFacePick', {
+    nodeId: 'root/0/0',
+    faceIndex: 3,
+    point: [0, 0, 0],
+    normal: [0, 0, 1],
+  });
+  setSectionPickMode(false);
+}
+
 function measureSection(): void {
   if (!sectionState.enabled) {
     post('error', { message: text('Section is off', '剖切未开启') });
@@ -2168,6 +2178,7 @@ const api = {
   setSectionPickMode,
   setSectionFromFaceExact,
   debugSectionBRepFace,
+  debugSectionBRepCurvedFace,
 };
 
 declare global {

@@ -748,25 +748,29 @@ final class AppModel {
         let kernel = self.kernel
 
         Task { [weak self] in
-            let infoJSON = try? await Task.detached(priority: .userInitiated) {
-                try kernel.faceInfo(nodeID: nodeID, faceIndex: faceIndex)
+            let normalJSON = try? await Task.detached(priority: .userInitiated) {
+                try kernel.faceNormal(
+                    nodeID: nodeID,
+                    faceIndex: faceIndex,
+                    x: point[0],
+                    y: point[1],
+                    z: point[2]
+                )
             }.value
 
             var resolvedPoint = point
             var resolvedNormal = normal
             var exact = false
 
-            if let infoJSON,
-               let data = infoJSON.data(using: .utf8),
+            if let normalJSON,
+               let data = normalJSON.data(using: .utf8),
                let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let type = object["type"] as? String,
-               type == "plane",
-               let axis = (object["axis"] as? [NSNumber])?.map(\.doubleValue),
-               axis.count == 3,
-               let centroid = (object["centroid"] as? [NSNumber])?.map(\.doubleValue),
-               centroid.count == 3 {
-                resolvedPoint = centroid
-                resolvedNormal = axis
+               let surfacePoint = (object["point"] as? [NSNumber])?.map(\.doubleValue),
+               surfacePoint.count == 3,
+               let surfaceNormal = (object["normal"] as? [NSNumber])?.map(\.doubleValue),
+               surfaceNormal.count == 3 {
+                resolvedPoint = surfacePoint
+                resolvedNormal = surfaceNormal
                 exact = true
             }
 

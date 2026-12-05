@@ -27,6 +27,9 @@
 #include <BRepGProp.hxx>
 #include <GProp_GProps.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepLProp_SLProps.hxx>
+#include <BRepTools.hxx>
+#include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <GCPnts_QuasiUniformDeflection.hxx>
@@ -996,6 +999,101 @@ char* av_document_face_info_json(av_document* document,
         char* result = static_cast<char*>(std::malloc(value.size() + 1));
         if (!result) {
             set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate face info JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
+char* av_document_face_normal_json(av_document* document,
+                                   const char* node_id,
+                                   int face_index,
+                                   double x, double y, double z,
+                                   av_error* error)
+{
+    if (!document || !node_id || face_index < 0) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid face normal query");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto shapeIt = document->shapes.find(node_id);
+        if (shapeIt == document->shapes.end()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "face normal node not found");
+            return nullptr;
+        }
+        const TopoDS_Face face = face_for_index(shapeIt->second, face_index);
+        if (face.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "face normal index out of range");
+            return nullptr;
+        }
+
+        BRepAdaptor_Surface surface(face);
+        double u1 = 0.0, u2 = 0.0, v1 = 0.0, v2 = 0.0;
+        BRepTools::UVBounds(face, u1, u2, v1, v2);
+
+        TopLoc_Location location;
+        const Handle(Geom_Surface) geomSurface = BRep_Tool::Surface(face, location);
+        if (geomSurface.IsNull()) {
+            set_error(error, AV_ERR_MEASURE_FAILED, "face has no geometry surface");
+            return nullptr;
+        }
+        gp_Pnt localPoint(x, y, z);
+        if (!location.IsIdentity()) {
+            localPoint = localPoint.Transformed(location.Transformation().Inverted());
+        }
+
+        GeomAPI_ProjectPointOnSurf projector(
+            localPoint, geomSurface, u1, u2, v1, v2, 1e-6
+        );
+        if (projector.NbPoints() == 0) {
+            set_error(error, AV_ERR_MEASURE_FAILED, "cannot project point onto face");
+            return nullptr;
+        }
+
+        double u = 0.0, v = 0.0;
+        projector.LowerDistanceParameters(u, v);
+        gp_Pnt point;
+        gp_Vec du;
+        gp_Vec dv;
+        surface.D1(u, v, point, du, dv);
+        gp_Vec normal = du.Crossed(dv);
+        if (normal.Magnitude() < 1e-9) {
+            BRepLProp_SLProps props(surface, u, v, 1, 1e-9);
+            if (props.IsNormalDefined()) {
+                normal = props.Normal();
+            }
+        }
+        if (normal.Magnitude() < 1e-9) {
+            set_error(error, AV_ERR_MEASURE_FAILED, "surface normal is undefined at this point");
+            return nullptr;
+        }
+        normal.Normalize();
+        if (face.Orientation() == TopAbs_REVERSED) {
+            normal.Reverse();
+        }
+
+        const FaceAnalytic info = analyse_face(face);
+        std::ostringstream json;
+        json << std::setprecision(12);
+        json << "{\"type\":\"" << info.type << "\",\"planar\":"
+             << (surface.GetType() == GeomAbs_Plane ? "true" : "false");
+        json << ",\"point\":[" << point.X() << "," << point.Y() << "," << point.Z() << "]";
+        json << ",\"normal\":[" << normal.X() << "," << normal.Y() << "," << normal.Z() << "]}";
+
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate face normal JSON");
             return nullptr;
         }
         std::memcpy(result, value.c_str(), value.size() + 1);

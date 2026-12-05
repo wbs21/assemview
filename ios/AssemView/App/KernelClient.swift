@@ -245,6 +245,23 @@ final class KernelClient: @unchecked Sendable {
         return String(cString: result)
     }
 
+    func faceNormal(nodeID: String, faceIndex: Int32, x: Double, y: Double, z: Double) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
+        }
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard let result = av_document_face_normal_json(
+            document, nodeID, faceIndex, x, y, z, error
+        ) else {
+            throw KernelError(message: errorMessage(error, fallback: "Face normal failed"))
+        }
+        defer { av_string_free(result) }
+        return String(cString: result)
+    }
+
     func measureEntities(a: MeasureEntity, b: MeasureEntity) throws -> String {
         lock.lock()
         defer { lock.unlock() }

@@ -19,6 +19,7 @@
 		35D9BA9D1C796AC191F37291 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 650E1DDCFD71772BF8079278 /* Assets.xcassets */; };
 		38CF77668204179B653694D6 /* FileTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C62F168E6716CFBA96E72BF /* FileTypes.swift */; };
 		3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCB2231D59B7C608F83AFC8 /* ContentView.swift */; };
+		4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */ = {isa = PBXBuildFile; fileRef = 01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */; };
 		4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */; };
 		63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87544145D76BB18525CE8559 /* SectionPanel.swift */; };
 		64A1FAC44C38E309BF136640 /* ZipWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13F3B46C8B11B6165CDEE315 /* ZipWriter.swift */; };
@@ -36,6 +37,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		00F066DA12F962FB912B1F37 /* PDFDestinationHelper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PDFDestinationHelper.h; sourceTree = "<group>"; };
+		01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PDFDestinationHelper.c; sourceTree = "<group>"; };
 		0903160E2E1E31250A6800B0 /* as1-oc-214.stp */ = {isa = PBXFileReference; path = "as1-oc-214.stp"; sourceTree = "<group>"; };
 		1052F2E0116F30C5054FAED0 /* TreePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreePanel.swift; sourceTree = "<group>"; };
 		1131ECF5C63DF60EEB04671B /* AssemView-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "AssemView-Bridging-Header.h"; sourceTree = "<group>"; };
@@ -107,6 +110,8 @@
 				6C62F168E6716CFBA96E72BF /* FileTypes.swift */,
 				E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */,
 				1C47F52EE40A94042BA1077C /* Localization.swift */,
+				01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */,
+				00F066DA12F962FB912B1F37 /* PDFDestinationHelper.h */,
 				13F3B46C8B11B6165CDEE315 /* ZipWriter.swift */,
 			);
 			path = App;
@@ -273,6 +278,7 @@
 				9817ED1C6E3EC2CDF44E7D76 /* Localization.swift in Sources */,
 				26705E97CD83B15C8DAD6C50 /* MeasurementHistoryPanel.swift in Sources */,
 				F4DCD37B895379F70FFEF597 /* MeasurementReport.swift in Sources */,
+				4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */,
 				09FB59335A6A59A7DA08FB32 /* ReferencePresetPanel.swift in Sources */,
 				0C70AB837A53A5B026D1FAD1 /* SectionHistoryPanel.swift in Sources */,
 				63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */,

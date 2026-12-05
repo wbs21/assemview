@@ -22,6 +22,7 @@ enum SectionReport {
         let rowsPerContentsPage = 16
         let contentsPageCount = max(1, Int(ceil(Double(records.count) / Double(rowsPerContentsPage))))
         let firstSectionPage = 2 + contentsPageCount
+        let indexPageCount = contentsPageCount
 
         return renderer.pdfData { context in
             var pageNumber = 1
@@ -40,7 +41,8 @@ enum SectionReport {
                     pageCount: contentsPageCount,
                     rowsPerPage: rowsPerContentsPage,
                     firstSectionPage: firstSectionPage,
-                    documentName: documentName
+                    documentName: documentName,
+                    title: L10n.text("Contents")
                 )
                 drawFooter(pageNumber: pageNumber, title: title)
             }
@@ -50,6 +52,40 @@ enum SectionReport {
                 pageNumber += 1
                 fillPage(context.cgContext)
                 drawSection(record, index: index, documentName: documentName)
+                AVPDFAddNamedDestination(
+                    context.cgContext,
+                    "section-\(index + 1)" as CFString,
+                    CGPoint(x: 0, y: pageRect.height)
+                )
+                drawFooter(pageNumber: pageNumber, title: title)
+            }
+
+            for indexPage in 0..<indexPageCount {
+                context.beginPage()
+                pageNumber += 1
+                fillPage(context.cgContext)
+                drawContents(
+                    records: records,
+                    pageIndex: indexPage,
+                    pageCount: indexPageCount,
+                    rowsPerPage: rowsPerContentsPage,
+                    firstSectionPage: firstSectionPage,
+                    documentName: documentName,
+                    title: L10n.text("Index"),
+                    linkHandler: { rect, sectionIndex in
+                        let pdfRect = CGRect(
+                            x: rect.minX,
+                            y: pageRect.height - rect.maxY,
+                            width: rect.width,
+                            height: rect.height
+                        )
+                        AVPDFSetDestinationRect(
+                            context.cgContext,
+                            "section-\(sectionIndex + 1)" as CFString,
+                            pdfRect
+                        )
+                    }
+                )
                 drawFooter(pageNumber: pageNumber, title: title)
             }
         }
@@ -123,14 +159,16 @@ enum SectionReport {
         pageCount: Int,
         rowsPerPage: Int,
         firstSectionPage: Int,
-        documentName: String?
+        documentName: String?,
+        title: String,
+        linkHandler: ((CGRect, Int) -> Void)? = nil
     ) {
         var y = margin
-        let title = pageCount > 1
-            ? "\(L10n.text("Contents")) (\(pageIndex + 1)/\(pageCount))"
-            : L10n.text("Contents")
+        let heading = pageCount > 1
+            ? "\(title) (\(pageIndex + 1)/\(pageCount))"
+            : title
         drawText(
-            title,
+            heading,
             in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 28),
             font: .systemFont(ofSize: 20, weight: .bold),
             color: titleColor
@@ -195,6 +233,7 @@ enum SectionReport {
             )
             UIColor(white: 0.93, alpha: 1).setFill()
             UIBezierPath(rect: CGRect(x: margin, y: rowY + 39, width: pageRect.width - margin * 2, height: 0.5)).fill()
+            linkHandler?(CGRect(x: margin, y: rowY, width: pageRect.width - margin * 2, height: 39), index)
         }
     }
 

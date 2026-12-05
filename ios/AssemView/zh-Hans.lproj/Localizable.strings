@@ -479,3 +479,8 @@
 "Datum A is the least-squares local plane from the selected face mesh. B and C are the in-plane and normal directions of that local frame." = "基准 A 是由所选面网格拟合的局部平面；B/C 是该局部坐标系的平面内与法向方向。";
 
 "Form values are best-fit-plane residuals; true flatness is only meaningful for planar faces." = "形状值是基于最佳拟合平面的残差；真正的平面度仅对平面面有意义。";
+
+"Ghost" = "半透明";
+"Restore" = "恢复不透明";
+"Ghosted: %@" = "已设为半透明：%@";
+"Restored: %@" = "已恢复不透明：%@";

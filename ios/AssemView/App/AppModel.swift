@@ -210,6 +210,7 @@ final class AppModel {
     var explode: Double = 0
     var isTreePresented = false
     var hidden: Set<String> = []
+    var ghosted: Set<String> = []
     var displayMode: DisplayMode = .shadedEdges
     var isMeasuring = false
     var measurementMode: MeasurementMode = .distance
@@ -354,6 +355,41 @@ final class AppModel {
     func select(_ node: AssemblyNode) {
         selectedNode = node
         bridge.select(node.id)
+    }
+
+    private func collectPartIDs(_ node: AssemblyNode) -> [String] {
+        var result: [String] = []
+        func walk(_ node: AssemblyNode) {
+            if node.isPart {
+                result.append(node.id)
+            } else {
+                node.children?.forEach(walk)
+            }
+        }
+        walk(node)
+        return result
+    }
+
+    func isGhosted(_ node: AssemblyNode) -> Bool {
+        let parts = collectPartIDs(node)
+        return !parts.isEmpty && parts.allSatisfy { ghosted.contains($0) }
+    }
+
+    func toggleGhost(_ node: AssemblyNode) {
+        let parts = collectPartIDs(node)
+        guard !parts.isEmpty else { return }
+        let shouldGhost = !parts.allSatisfy { ghosted.contains($0) }
+        for id in parts {
+            if shouldGhost {
+                ghosted.insert(id)
+            } else {
+                ghosted.remove(id)
+            }
+            bridge.setPartGhost(id, enabled: shouldGhost)
+        }
+        status = shouldGhost
+            ? L10n.format("Ghosted: %@", node.name)
+            : L10n.format("Restored: %@", node.name)
     }
 
     func showAll() {
@@ -1009,6 +1045,7 @@ final class AppModel {
         measurementHistory.removeAll()
         explode = 0
         hidden.removeAll()
+        ghosted.removeAll()
         isSectionEnabled = false
         sectionAxis = .x
         sectionOffset = 0.5

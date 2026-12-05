@@ -181,6 +181,13 @@ struct ViewportView: View {
                     model.bridge.debugInspect()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestGhost") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    if let part = model.firstPart() {
+                        model.toggleGhost(part)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-HidePart") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     if let part = model.firstPart() {

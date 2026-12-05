@@ -382,6 +382,7 @@ computeExplodeVectors();
 // --- Visibility ---------------------------------------------------------
 
 const hiddenParts = new Set<string>();
+const ghostedParts = new Set<string>();
 
 function applyVisibility(): void {
   for (const part of allParts) {
@@ -660,6 +661,34 @@ function animateExplode(target: number): void {
 
 type DisplayMode = 'shadedEdges' | 'wireframe';
 
+function applyPartGhost(part: PartRecord): void {
+  const ghosted = ghostedParts.has(part.id);
+  for (const mesh of part.meshes) {
+    for (const material of materialsOf(mesh)) {
+      material.transparent = ghosted;
+      material.opacity = ghosted ? 0.26 : 1;
+      material.depthWrite = !ghosted;
+      material.needsUpdate = true;
+    }
+  }
+  for (const edge of part.edges) {
+    const material = edge.material as THREE.LineBasicMaterial;
+    material.transparent = true;
+    material.opacity = ghosted ? 0.28 : 0.6;
+    material.needsUpdate = true;
+  }
+}
+
+function setPartGhost(partId: string, enabled: boolean): void {
+  if (enabled) {
+    ghostedParts.add(partId);
+  } else {
+    ghostedParts.delete(partId);
+  }
+  const part = partMap.get(partId);
+  if (part) applyPartGhost(part);
+}
+
 function setDisplayMode(mode: DisplayMode): void {
   for (const part of allParts) {
     for (const mesh of part.meshes) {
@@ -673,6 +702,7 @@ function setDisplayMode(mode: DisplayMode): void {
     }
     const showEdges = mode === 'shadedEdges';
     for (const edge of part.edges) edge.visible = showEdges;
+    applyPartGhost(part);
   }
   showToast(mode === 'shadedEdges' ? T.modeShadedEdges : T.modeWireframe);
 }
@@ -1734,6 +1764,7 @@ function clearModel(): void {
   allParts.length = 0;
   partMap.clear();
   hiddenParts.clear();
+  ghostedParts.clear();
   nodeIndex.clear();
   selectedId = null;
   measurePoints.length = 0;
@@ -2169,6 +2200,7 @@ const api = {
   setSection,
   setSectionPickMode,
   setSectionFromFaceExact,
+  setPartGhost,
   debugSectionBRepFace,
   debugSectionBRepCurvedFace,
 };

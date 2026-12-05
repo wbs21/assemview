@@ -107,6 +107,10 @@ final class ViewerBridge {
         run("window.assemview?.debugEdgeAnglePick();")
     }
 
+    func setPartGhost(_ id: String, enabled: Bool) {
+        run("window.assemview?.setPartGhost(\(quote(id)), \(enabled ? "true" : "false"));")
+    }
+
     func setSection(enabled: Bool, axis: String, offset: Double, flipped: Bool) {
         run("window.assemview?.setSection(\(enabled ? "true" : "false"), \(quote(axis)), \(offset), \(flipped ? "true" : "false"));")
     }

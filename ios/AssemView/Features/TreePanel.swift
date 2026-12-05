@@ -78,6 +78,7 @@ private struct TreeRow: View {
     let node: AssemblyNode
 
     private var hidden: Bool { model.isHidden(node) }
+    private var ghosted: Bool { model.isGhosted(node) }
     private var selected: Bool { model.selectedNode?.id == node.id }
 
     var body: some View {
@@ -94,6 +95,12 @@ private struct TreeRow: View {
                 .opacity(hidden ? 0.55 : 1)
 
             Spacer(minLength: 8)
+
+            if ghosted {
+                Image(systemName: "circle.lefthalf.filled")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
 
             Button {
                 model.toggleVisibility(node)
@@ -128,6 +135,14 @@ private struct TreeRow: View {
                 model.toggleVisibility(node)
             } label: {
                 Label(L10n.text(hidden ? "Show" : "Hide"), systemImage: hidden ? "eye" : "eye.slash")
+            }
+            Button {
+                model.toggleGhost(node)
+            } label: {
+                Label(
+                    L10n.text(ghosted ? "Restore" : "Ghost"),
+                    systemImage: ghosted ? "circle" : "circle.lefthalf.filled"
+                )
             }
         }
         .listRowBackground(selected ? Color.accentColor.opacity(0.14) : Color.clear)

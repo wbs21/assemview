@@ -479,3 +479,8 @@
 "Datum A is the least-squares local plane from the selected face mesh. B and C are the in-plane and normal directions of that local frame." = "Datum A is the least-squares local plane from the selected face mesh. B and C are the in-plane and normal directions of that local frame.";
 
 "Form values are best-fit-plane residuals; true flatness is only meaningful for planar faces." = "Form values are best-fit-plane residuals; true flatness is only meaningful for planar faces.";
+
+"Ghost" = "Ghost";
+"Restore" = "Restore";
+"Ghosted: %@" = "Ghosted: %@";
+"Restored: %@" = "Restored: %@";

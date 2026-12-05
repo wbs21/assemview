@@ -9,65 +9,62 @@ struct MeasurementHistoryPanel: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if model.measurementHistory.isEmpty {
-                    ContentUnavailableView(
-                        "No measurements yet",
-                        systemImage: "ruler",
-                        description: Text("Measurements you take in the viewport appear here.")
-                    )
-                } else {
-                    List {
-                        Section("Report Contents") {
-                            Toggle("Model Information", isOn: $model.reportIncludesModelInfo)
-                            Toggle("Bill of Materials", isOn: $model.reportIncludesBOM)
+            List {
+                Section("Report Contents") {
+                    Toggle("Model Information", isOn: $model.reportIncludesModelInfo)
+                    Toggle("Bill of Materials", isOn: $model.reportIncludesBOM)
+                    Toggle("Viewport Snapshot", isOn: $model.reportIncludesSnapshot)
+                }
+                Section {
+                    if !model.measurementHistory.isEmpty,
+                       let exportURL = model.exportHistoryCSV() {
+                        ShareLink(item: exportURL) {
+                            Label("Export CSV", systemImage: "square.and.arrow.up")
                         }
-                        Section {
-                            if let exportURL = model.exportHistoryCSV() {
-                                ShareLink(item: exportURL) {
-                                    Label("Export CSV", systemImage: "square.and.arrow.up")
-                                }
+                    }
+                    Button {
+                        Task {
+                            isExportingPDF = true
+                            pdfExportURL = await model.exportHistoryPDF()
+                            isExportingPDF = false
+                            isPDFSharePresented = pdfExportURL != nil
+                        }
+                    } label: {
+                        HStack {
+                            Label("Export PDF", systemImage: "doc.richtext")
+                            Spacer()
+                            if isExportingPDF {
+                                ProgressView()
                             }
+                        }
+                    }
+                    .disabled(isExportingPDF || !hasReportContent)
+                }
+                Section("Measurements") {
+                    if model.measurementHistory.isEmpty {
+                        Text("No measurements yet")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.measurementHistory) { record in
                             Button {
-                                Task {
-                                    isExportingPDF = true
-                                    pdfExportURL = await model.exportHistoryPDF()
-                                    isExportingPDF = false
-                                    isPDFSharePresented = pdfExportURL != nil
-                                }
+                                model.selectHistoryRecord(record)
                             } label: {
-                                HStack {
-                                    Label("Export PDF", systemImage: "doc.richtext")
-                                    Spacer()
-                                    if isExportingPDF {
-                                        ProgressView()
-                                    }
-                                }
+                                row(record)
                             }
-                            .disabled(isExportingPDF)
-                        }
-                        Section {
-                            ForEach(model.measurementHistory) { record in
-                                Button {
-                                    model.selectHistoryRecord(record)
+                            .buttonStyle(.plain)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    model.removeHistoryRecord(record)
                                 } label: {
-                                    row(record)
-                                }
-                                .buttonStyle(.plain)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        model.removeHistoryRecord(record)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
+                                    Label("Delete", systemImage: "trash")
                                 }
                             }
                         }
                     }
-                    .listStyle(.insetGrouped)
                 }
             }
-            .navigationTitle("Measurements")
+            .listStyle(.insetGrouped)
+            .navigationTitle("Inspection Report")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $isPDFSharePresented) {
                 if let pdfExportURL {
@@ -88,6 +85,13 @@ struct MeasurementHistoryPanel: View {
                 }
             }
         }
+    }
+
+    private var hasReportContent: Bool {
+        !model.measurementHistory.isEmpty
+            || model.reportIncludesModelInfo
+            || model.reportIncludesBOM
+            || model.reportIncludesSnapshot
     }
 
     private func row(_ record: MeasurementRecord) -> some View {

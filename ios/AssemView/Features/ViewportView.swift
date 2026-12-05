@@ -330,10 +330,8 @@ struct ViewportView: View {
                 }
             }
 
-            if !model.measurementHistory.isEmpty {
-                iconButton("list.bullet.rectangle", label: "Measurements") {
-                    model.isHistoryPresented = true
-                }
+            iconButton("list.bullet.rectangle", label: "Inspection Report") {
+                model.isHistoryPresented = true
             }
             displayMenu
             measureButton

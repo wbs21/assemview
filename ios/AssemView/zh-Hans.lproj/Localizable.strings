@@ -238,3 +238,13 @@
 "Directed" = "有向";
 "Acc." = "精度";
 "No." = "序号";
+
+"Bounds" = "包围盒";
+"Material" = "材质";
+"Volume cm³" = "体积 cm³";
+"Weight g" = "重量 g";
+"Path" = "路径";
+"Mixed" = "混合";
+
+"Inspection Report" = "检验报告";
+"Viewport Snapshot" = "视口截图";

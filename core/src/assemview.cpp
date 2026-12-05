@@ -6,6 +6,10 @@
 #include <XCAFDoc_ShapeTool.hxx>
 #include <XCAFDoc_ColorTool.hxx>
 #include <XCAFDoc_ColorType.hxx>
+#include <XCAFDoc.hxx>
+#include <XCAFDoc_Material.hxx>
+#include <XCAFDoc_MaterialTool.hxx>
+#include <TDataStd_TreeNode.hxx>
 #include <Quantity_Color.hxx>
 #include <TDF_Label.hxx>
 #include <TDataStd_Name.hxx>
@@ -165,6 +169,23 @@ bool add_bounds(const TopoDS_Shape& shape, double out[6])
     return true;
 }
 
+std::string label_material_name(const TDF_Label& label)
+{
+    Handle(TDataStd_TreeNode) node;
+    if (!label.FindAttribute(XCAFDoc::MaterialRefGUID(), node) || !node->HasFather()) {
+        return {};
+    }
+    const TDF_Label materialLabel = node->Father()->Label();
+    Handle(XCAFDoc_Material) material;
+    if (!materialLabel.FindAttribute(XCAFDoc_Material::GetID(), material)) {
+        return {};
+    }
+    if (material->GetName().IsNull()) {
+        return {};
+    }
+    return material->GetName()->ToCString();
+}
+
 std::string build_node_json(av_document* document,
                             const TDF_Label& displayLabel,
                             const TopoDS_Shape& nodeShape,
@@ -231,6 +252,23 @@ std::string build_node_json(av_document* document,
 
     if (!hasChildren) {
         ++partCount;
+        const double densityGPerMM3 = XCAFDoc_MaterialTool::GetDensityForShape(displayLabel);
+        const std::string material = label_material_name(displayLabel);
+        GProp_GProps volumeProperties;
+        BRepGProp::VolumeProperties(nodeShape, volumeProperties);
+        const double volume = std::abs(volumeProperties.Mass());
+        if (!material.empty()) {
+            json << ",\"material\":\"" << json_escape(material) << "\"";
+        }
+        if (densityGPerMM3 > 0.0) {
+            json << ",\"density\":" << densityGPerMM3 * 1000.0;
+        }
+        if (volume > 0.0) {
+            json << ",\"volume\":" << volume;
+            if (densityGPerMM3 > 0.0) {
+                json << ",\"mass\":" << volume * densityGPerMM3;
+            }
+        }
         json << "}";
         return json.str();
     }

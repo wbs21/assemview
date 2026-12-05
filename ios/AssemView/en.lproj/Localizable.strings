@@ -238,3 +238,13 @@
 "Directed" = "Directed";
 "Acc." = "Acc.";
 "No." = "No.";
+
+"Bounds" = "Bounds";
+"Material" = "Material";
+"Volume cm³" = "Volume cm³";
+"Weight g" = "Weight g";
+"Path" = "Path";
+"Mixed" = "Mixed";
+
+"Inspection Report" = "Inspection Report";
+"Viewport Snapshot" = "Viewport Snapshot";

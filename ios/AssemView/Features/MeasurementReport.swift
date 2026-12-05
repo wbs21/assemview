@@ -9,12 +9,18 @@ struct ModelReportInfo {
     let explodePercent: Int
     let units: String
     let appVersion: String
+    let modelBounds: String?
+    let fileHash: String?
 }
 
 struct BOMRow {
     let name: String
     let quantity: Int
     let nodeIDs: [String]
+    let path: String
+    let material: String?
+    let volumeCM3: Double?
+    let massGrams: Double?
 }
 
 @MainActor
@@ -158,7 +164,8 @@ enum MeasurementReport {
             (L10n.text("Section"), info.section),
             (L10n.text("Explode"), "\(info.explodePercent)%"),
             (L10n.text("Units"), info.units),
-            (L10n.text("App Version"), info.appVersion)
+            (L10n.text("App Version"), info.appVersion),
+            (L10n.text("Bounds"), info.modelBounds ?? "—")
         ]
         let columns = 2
         let rows = (items.count + columns - 1) / columns
@@ -191,7 +198,17 @@ enum MeasurementReport {
             )
         }
 
-        return y + CGFloat(rows) * (cellHeight + gap) + 8
+        var nextY = y + CGFloat(rows) * (cellHeight + gap) + 8
+        if let hash = info.fileHash, !hash.isEmpty {
+            drawText(
+                "SHA-256: \(hash)",
+                in: CGRect(x: margin, y: nextY, width: pageRect.width - margin * 2, height: 12),
+                font: .monospacedSystemFont(ofSize: 7.5, weight: .regular),
+                color: secondaryColor
+            )
+            nextY += 16
+        }
+        return nextY
     }
 
     private static func drawSummary(records: [MeasurementRecord], y: CGFloat) -> CGFloat {
@@ -318,20 +335,23 @@ enum MeasurementReport {
             UIColor(white: 0.975, alpha: 1).setFill()
             UIBezierPath(rect: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: bomRowHeight)).fill()
         }
-        let nodes = row.nodeIDs.prefix(2).joined(separator: ", ")
-        let nodeText = row.nodeIDs.count > 2 ? "\(nodes) +\(row.nodeIDs.count - 2)" : nodes
+        let volume = row.volumeCM3.map { String(format: "%.1f", $0) } ?? "—"
+        let weight = row.massGrams.map { String(format: "%.1f", $0) } ?? "—"
         let values: [String] = [
             "\(index + 1)",
             row.name,
             "\(row.quantity)",
-            nodeText
+            row.material ?? "—",
+            volume,
+            weight,
+            row.path
         ]
         for (columnIndex, column) in columns.enumerated() {
             drawText(
                 values[columnIndex],
                 in: CGRect(x: column.x, y: y + 4, width: column.width, height: 14),
-                font: .systemFont(ofSize: columnIndex == 1 ? 8.5 : 8, weight: columnIndex == 1 ? .medium : .regular),
-                color: columnIndex == 3 ? secondaryColor : titleColor
+                font: .systemFont(ofSize: columnIndex == 1 ? 8.5 : 7.5, weight: columnIndex == 1 ? .medium : .regular),
+                color: columnIndex == 6 ? secondaryColor : titleColor
             )
         }
         return y + bomRowHeight
@@ -423,10 +443,13 @@ enum MeasurementReport {
 
     private static func bomColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
         [
-            ("No.", margin, 28),
-            ("Part", margin + 32, 250),
-            ("Qty", margin + 288, 55),
-            ("Node", margin + 348, pageRect.width - margin * 2 - 348)
+            ("No.", margin, 24),
+            ("Part", margin + 28, 126),
+            ("Qty", margin + 158, 32),
+            ("Material", margin + 194, 78),
+            ("Volume cm³", margin + 276, 62),
+            ("Weight g", margin + 342, 62),
+            ("Path", margin + 408, pageRect.width - margin * 2 - 408)
         ]
     }
 

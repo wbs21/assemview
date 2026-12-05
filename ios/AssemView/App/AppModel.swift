@@ -62,12 +62,22 @@ enum SectionAxis: String, CaseIterable, Identifiable {
     var title: String { L10n.text(rawValue.uppercased()) }
 }
 
+struct NodeBounds: Hashable, Decodable, Sendable {
+    let min: [Double]
+    let max: [Double]
+}
+
 struct AssemblyNode: Identifiable, Hashable, Decodable, Sendable {
     let id: String
     let name: String
     let kind: String
     let children: [AssemblyNode]?
     let color: [Double]?
+    let bounds: NodeBounds?
+    let material: String?
+    let density: Double?
+    let volume: Double?
+    let mass: Double?
 
     var isPart: Bool { kind == "part" }
 }
@@ -384,8 +394,16 @@ final class AppModel {
     }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
-    var reportIncludesModelInfo = true
-    var reportIncludesBOM = true
+    var reportIncludesModelInfo: Bool = UserDefaults.standard.object(forKey: "reportIncludesModelInfo") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(reportIncludesModelInfo, forKey: "reportIncludesModelInfo") }
+    }
+    var reportIncludesBOM: Bool = UserDefaults.standard.object(forKey: "reportIncludesBOM") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(reportIncludesBOM, forKey: "reportIncludesBOM") }
+    }
+    var reportIncludesSnapshot: Bool = UserDefaults.standard.object(forKey: "reportIncludesSnapshot") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(reportIncludesSnapshot, forKey: "reportIncludesSnapshot") }
+    }
+    var lastFileHash: String?
     var isDemo = true
     var lastFileName: String?
     var isSectionEnabled = false
@@ -1043,11 +1061,13 @@ final class AppModel {
     }
 
     func exportHistoryPDF() async -> URL? {
-        let snapshot: UIImage? = await withCheckedContinuation { continuation in
-            bridge.takeSnapshot { image in
-                continuation.resume(returning: image)
+        let snapshot: UIImage? = reportIncludesSnapshot
+            ? await withCheckedContinuation { continuation in
+                bridge.takeSnapshot { image in
+                    continuation.resume(returning: image)
+                }
             }
-        }
+            : nil
         guard let data = MeasurementReport.makePDF(
             records: measurementHistory,
             documentName: lastFileName,
@@ -1080,6 +1100,26 @@ final class AppModel {
         }
         roots.forEach(walk)
 
+        var modelBounds: String?
+        var minX = Double.infinity, minY = Double.infinity, minZ = Double.infinity
+        var maxX = -Double.infinity, maxY = -Double.infinity, maxZ = -Double.infinity
+        func accumulate(_ node: AssemblyNode) {
+            if let bounds = node.bounds, bounds.min.count == 3, bounds.max.count == 3 {
+                minX = min(minX, bounds.min[0]); minY = min(minY, bounds.min[1]); minZ = min(minZ, bounds.min[2])
+                maxX = max(maxX, bounds.max[0]); maxY = max(maxY, bounds.max[1]); maxZ = max(maxZ, bounds.max[2])
+            }
+            node.children?.forEach(accumulate)
+        }
+        roots.forEach(accumulate)
+        if minX.isFinite, maxX.isFinite {
+            modelBounds = String(
+                format: "%.1f × %.1f × %.1f mm",
+                maxX - minX,
+                maxY - minY,
+                maxZ - minZ
+            )
+        }
+
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         let section: String
@@ -1099,27 +1139,77 @@ final class AppModel {
             section: section,
             explodePercent: Int((explode * 100).rounded()),
             units: "mm",
-            appVersion: "\(version) (\(build))"
+            appVersion: "\(version) (\(build))",
+            modelBounds: modelBounds,
+            fileHash: lastFileHash
         )
     }
 
     private func buildBOM() -> [BOMRow] {
-        var grouped: [String: (quantity: Int, nodes: [String])] = [:]
-        func walk(_ node: AssemblyNode) {
+        struct Group {
+            var quantity = 0
+            var nodes: [String] = []
+            var material: String?
+            var mixedMaterial = false
+            var volume: Double? = 0
+            var mass: Double? = 0
+            var volumeKnown = true
+            var massKnown = true
+            var path = ""
+        }
+        var grouped: [String: Group] = [:]
+
+        func walk(_ node: AssemblyNode, path: [String]) {
             if node.isPart {
                 let name = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 let key = name.isEmpty ? node.id : name
-                var entry = grouped[key] ?? (0, [])
-                entry.quantity += 1
-                entry.nodes.append(node.id)
-                grouped[key] = entry
+                var group = grouped[key] ?? Group()
+                if group.quantity == 0 {
+                    group.path = (path + [name]).joined(separator: " / ")
+                }
+                group.quantity += 1
+                group.nodes.append(node.id)
+                if let material = node.material, !material.isEmpty {
+                    if group.material == nil {
+                        group.material = material
+                    } else if group.material != material {
+                        group.mixedMaterial = true
+                    }
+                }
+                if group.volumeKnown {
+                    if let volume = node.volume {
+                        group.volume = (group.volume ?? 0) + volume / 1000.0
+                    } else {
+                        group.volumeKnown = false
+                        group.volume = nil
+                    }
+                }
+                if group.massKnown {
+                    if let mass = node.mass {
+                        group.mass = (group.mass ?? 0) + mass
+                    } else {
+                        group.massKnown = false
+                        group.mass = nil
+                    }
+                }
+                grouped[key] = group
             } else {
-                node.children?.forEach(walk)
+                let nextPath = path + [node.name]
+                node.children?.forEach { walk($0, path: nextPath) }
             }
         }
-        roots.forEach(walk)
+        roots.forEach { walk($0, path: []) }
+
         return grouped.map { key, value in
-            BOMRow(name: key, quantity: value.quantity, nodeIDs: value.nodes)
+            BOMRow(
+                name: key,
+                quantity: value.quantity,
+                nodeIDs: value.nodes,
+                path: value.path,
+                material: value.mixedMaterial ? L10n.text("Mixed") : value.material,
+                volumeCM3: value.volume,
+                massGrams: value.mass
+            )
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -2152,6 +2242,7 @@ final class AppModel {
                     NSLog("[AssemView] cache hit: %@", hash)
                     await MainActor.run {
                         guard let self, self.loadToken == token else { return }
+                        self.lastFileHash = hash
                         self.applyTree(treeJSON)
                         self.isDemo = false
                         self.bridge.beginModel(treeJSON)
@@ -2193,6 +2284,7 @@ final class AppModel {
 
                 await MainActor.run {
                     guard let self, self.loadToken == token else { return }
+                    self.lastFileHash = hash
                     self.applyTree(treeJSON)
                     self.isDemo = false
                     self.bridge.beginModel(treeJSON)

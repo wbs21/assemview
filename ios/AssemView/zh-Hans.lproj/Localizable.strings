@@ -108,3 +108,12 @@
 
 "Edge Length" = "边长";
 "Edge length measured" = "已测量边长";
+
+"Measure" = "测量";
+"Smart" = "智能";
+"Distance" = "距离";
+"Edge" = "边";
+"Face" = "面";
+"Tap an entity to measure" = "点选实体进行测量";
+"Tap an edge to measure its length" = "点选一条边测量长度";
+"Tap a face to inspect" = "点选一个面查看信息";

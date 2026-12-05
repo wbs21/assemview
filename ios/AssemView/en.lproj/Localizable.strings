@@ -108,3 +108,12 @@
 
 "Edge Length" = "Edge Length";
 "Edge length measured" = "Edge length measured";
+
+"Measure" = "Measure";
+"Smart" = "Smart";
+"Distance" = "Distance";
+"Edge" = "Edge";
+"Face" = "Face";
+"Tap an entity to measure" = "Tap an entity to measure";
+"Tap an edge to measure its length" = "Tap an edge to measure its length";
+"Tap a face to inspect" = "Tap a face to inspect";

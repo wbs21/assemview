@@ -60,8 +60,8 @@ final class ViewerBridge {
         run("window.assemview?.setDisplayMode(\(quote(mode)));")
     }
 
-    func setMeasureMode(_ enabled: Bool) {
-        run("window.assemview?.setMeasureMode(\(enabled ? "true" : "false"));")
+    func setMeasureMode(_ enabled: Bool, mode: String = "smart") {
+        run("window.assemview?.setMeasureMode(\(enabled ? "true" : "false"), \(quote(mode)));")
     }
 
     func clearMeasurement() {

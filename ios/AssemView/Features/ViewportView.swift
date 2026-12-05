@@ -69,6 +69,13 @@ struct ViewportView: View {
                     model.setExplode(1)
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-MeasureModes") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    if !model.isMeasuring {
+                        model.toggleMeasure()
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestMeasure") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugMeasure()
@@ -255,6 +262,10 @@ struct ViewportView: View {
 
     private var bottomArea: some View {
         VStack(spacing: 10) {
+            if model.isMeasuring {
+                measureModePicker
+            }
+
             if let measurement = model.measurement {
                 measurementCard(measurement)
             } else if let edgeInfo = model.edgeInfo {
@@ -277,6 +288,20 @@ struct ViewportView: View {
         }
     }
 
+    private var measureModePicker: some View {
+        Picker("Measure", selection: Binding(
+            get: { model.measurementMode },
+            set: { model.setMeasurementMode($0) }
+        )) {
+            ForEach(MeasurementMode.allCases) { mode in
+                Text(mode.title).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .padding(4)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     private var sectionPickHint: some View {
         Label(
             model.sectionPickMode == .three
@@ -291,11 +316,20 @@ struct ViewportView: View {
     }
 
     private var hintPill: some View {
-        Label("Choose two points to measure", systemImage: "hand.tap")
+        Label(hintText, systemImage: "hand.tap")
             .font(.system(size: 11, weight: .medium))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private var hintText: LocalizedStringKey {
+        switch model.measurementMode {
+        case .smart: "Tap an entity to measure"
+        case .distance: "Choose two points to measure"
+        case .edge: "Tap an edge to measure its length"
+        case .face: "Tap a face to inspect"
+        }
     }
 
     private func measurementCard(_ measurement: Measurement) -> some View {

@@ -28,6 +28,23 @@ enum DisplayMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum MeasurementMode: String, CaseIterable, Identifiable {
+    case smart
+    case distance
+    case edge
+    case face
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .smart: L10n.text("Smart")
+        case .distance: L10n.text("Distance")
+        case .edge: L10n.text("Edge")
+        case .face: L10n.text("Face")
+        }
+    }
+}
+
 enum SectionPickMode: String {
     case face
     case three
@@ -153,6 +170,7 @@ final class AppModel {
     var hidden: Set<String> = []
     var displayMode: DisplayMode = .shadedEdges
     var isMeasuring = false
+    var measurementMode: MeasurementMode = .smart
     var isDemo = true
     var lastFileName: String?
     var isSectionEnabled = false
@@ -326,10 +344,17 @@ final class AppModel {
 
     func toggleMeasure() {
         isMeasuring.toggle()
-        bridge.setMeasureMode(isMeasuring)
+        bridge.setMeasureMode(isMeasuring, mode: measurementMode.rawValue)
         if !isMeasuring {
             bridge.clearMeasurement()
             measurement = nil
+        }
+    }
+
+    func setMeasurementMode(_ mode: MeasurementMode) {
+        measurementMode = mode
+        if isMeasuring {
+            bridge.setMeasureMode(true, mode: mode.rawValue)
         }
     }
 

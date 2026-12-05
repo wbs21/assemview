@@ -22,7 +22,10 @@ const T = {
   bracketRight: text('Right Bracket', '右支架'),
   post: (index: number) => text(`Post ${index}`, `立柱 ${index}`),
   hint: text('Drag to orbit · Pinch to zoom', '单指旋转 · 双指缩放/平移'),
+  smartHint: text('Tap an entity to measure', '点选实体进行测量'),
   measureHint: text('Tap two points to measure', '点选两个点测量距离'),
+  edgeHint: text('Tap an edge to measure its length', '点选一条边测量长度'),
+  faceHint: text('Tap a face to inspect', '点选一个面查看信息'),
   sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
   sectionThreeHint: text('Tap three points to set the section plane', '点选三个点设置剖切平面'),
   startPoint: text('Start', '起点'),
@@ -747,6 +750,8 @@ snapMarker.renderOrder = 11;
 scene.add(snapMarker);
 let edgeHighlight: THREE.Line | null = null;
 let measureMode = false;
+type MeasureKind = 'smart' | 'distance' | 'edge' | 'face';
+let measureKind: MeasureKind = 'smart';
 const measurePoints: THREE.Vector3[] = [];
 const measureRefs: Array<{ nodeId: string; faceIndex: number }> = [];
 const measureKinds: Array<'vertex' | 'face'> = [];
@@ -855,7 +860,7 @@ function findSnapPoint(clientX: number, clientY: number): { point: THREE.Vector3
 }
 
 function updateSnapMarker(clientX: number, clientY: number): void {
-  if (!measureMode) {
+  if (!measureMode || measureKind !== 'smart') {
     snapMarker.visible = false;
     return;
   }
@@ -1134,6 +1139,30 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     return;
   }
   if (measureMode) {
+    if (measureKind === 'edge') {
+      if (hit.edgeIndex !== null) {
+        highlightEdge(hit.partId, hit.edgeIndex);
+        post('edgeMeasureRequest', {
+          a: { nodeId: hit.partId, edgeIndex: hit.edgeIndex },
+        });
+      }
+      return;
+    }
+
+    if (measureKind === 'face') {
+      if (hit.faceIndex >= 0) {
+        post('inspectRequest', {
+          a: { nodeId: hit.partId, faceIndex: hit.faceIndex },
+        });
+      }
+      return;
+    }
+
+    if (measureKind === 'distance') {
+      addMeasurePoint(hit.point, hit.partId, hit.faceIndex, hit.partId);
+      return;
+    }
+
     const snap = findSnapPoint(event.clientX, event.clientY);
     if (snap) {
       addMeasureVertex(snap.point, snap.partId);
@@ -1572,10 +1601,21 @@ function showToast(message: string): void {
   window.setTimeout(() => toastEl.classList.remove('on'), 1200);
 }
 
-function setMeasureMode(enabled: boolean): void {
+function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
   measureMode = enabled;
+  measureKind = mode === 'distance' || mode === 'edge' || mode === 'face' ? mode : 'smart';
   crosshairEl.classList.toggle('on', enabled);
-  hintEl.textContent = enabled ? T.measureHint : T.hint;
+  if (enabled) {
+    hintEl.textContent = measureKind === 'distance'
+      ? T.measureHint
+      : measureKind === 'edge'
+        ? T.edgeHint
+        : measureKind === 'face'
+          ? T.faceHint
+          : T.smartHint;
+  } else {
+    hintEl.textContent = T.hint;
+  }
   hintEl.classList.toggle('hidden', enabled);
   if (!enabled) {
     measurePoints.length = 0;

@@ -49,6 +49,17 @@ struct ViewportView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .alert("Save Reference", isPresented: $model.isReferencePresetPromptPresented) {
+            TextField("Name", text: $model.newReferencePresetName)
+            Button("Save") {
+                model.saveCurrentReferencePreset()
+            }
+            Button("Cancel", role: .cancel) {
+                model.newReferencePresetName = ""
+            }
+        } message: {
+            Text("Save the current directed-angle reference for reuse.")
+        }
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [.stepModel],
@@ -167,6 +178,16 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-TestAngleReference") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
                     model.debugAngleReferencePick()
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestReferencePreset") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+                    model.debugSaveReferencePreset()
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 16) {
+                    if let preset = model.referencePresets.first {
+                        model.applyReferencePreset(preset)
+                    }
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("-TestInspect") {
@@ -469,14 +490,40 @@ struct ViewportView: View {
                     if measurement.mode == .angle,
                        measurement.angle != nil,
                        model.canPickAngleReference {
-                        Button {
-                            model.beginAngleReferencePick()
-                        } label: {
-                            Label("Pick Reference", systemImage: "scope")
-                                .font(.system(size: 10, weight: .semibold))
+                        HStack(spacing: 16) {
+                            Button {
+                                model.beginAngleReferencePick()
+                            } label: {
+                                Label("Pick Reference", systemImage: "scope")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Color.accentColor)
+
+                            if measurement.referenceDirection != nil || !model.referencePresets.isEmpty {
+                                Menu {
+                                    if measurement.referenceDirection != nil {
+                                        Button {
+                                            model.beginSavingReferencePreset()
+                                        } label: {
+                                            Label("Save Reference", systemImage: "bookmark")
+                                        }
+                                    }
+                                    if !model.referencePresets.isEmpty {
+                                        Divider()
+                                        ForEach(model.referencePresets) { preset in
+                                            Button(preset.name) {
+                                                model.applyReferencePreset(preset)
+                                            }
+                                        }
+                                    }
+                                } label: {
+                                    Label("Presets", systemImage: "bookmark.fill")
+                                }
+                                .foregroundStyle(Color.accentColor)
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(Color.accentColor)
+                        .font(.system(size: 10, weight: .semibold))
+                        .lineLimit(1)
                     }
                 } else {
                     Text("Distance")

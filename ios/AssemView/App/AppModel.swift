@@ -82,6 +82,7 @@ struct Measurement: Identifiable, Equatable {
     let supplementAngle: Double?
     let directedAngle: Double?
     let directedSource: String?
+    let referenceDirection: [Double]?
     let mode: MeasurementMode
 
     init(
@@ -93,6 +94,7 @@ struct Measurement: Identifiable, Equatable {
         supplementAngle: Double? = nil,
         directedAngle: Double? = nil,
         directedSource: String? = nil,
+        referenceDirection: [Double]? = nil,
         mode: MeasurementMode = .distance
     ) {
         self.value = value
@@ -103,6 +105,7 @@ struct Measurement: Identifiable, Equatable {
         self.supplementAngle = supplementAngle
         self.directedAngle = directedAngle
         self.directedSource = directedSource
+        self.referenceDirection = referenceDirection
         self.mode = mode
     }
 
@@ -279,6 +282,12 @@ struct SectionRecord: Identifiable, Equatable {
     let point: [Double]?
 }
 
+struct ReferencePreset: Codable, Identifiable, Equatable {
+    let id: String
+    var name: String
+    let direction: [Double]
+}
+
 private struct AngleRequest {
     let a: MeasureEntity
     let b: MeasureEntity
@@ -341,7 +350,17 @@ final class AppModel {
     var isMeasuring = false
     var measurementMode: MeasurementMode = .smart
     var isPickingAngleReference = false
+    var referencePresets: [ReferencePreset] = []
+    var newReferencePresetName = ""
+    var isReferencePresetPromptPresented = false
     @ObservationIgnored private var lastAngleRequest: AngleRequest?
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: "referencePresets"),
+           let decoded = try? JSONDecoder().decode([ReferencePreset].self, from: data) {
+            referencePresets = decoded
+        }
+    }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
     var isDemo = true
@@ -570,6 +589,11 @@ final class AppModel {
             "index": NSNumber(value: 0)
         ])
     }
+
+    func debugSaveReferencePreset() {
+        newReferencePresetName = "Face Normal"
+        saveCurrentReferencePreset()
+    }
     #endif
 
     func beginAngleReferencePick() {
@@ -577,6 +601,62 @@ final class AppModel {
         isPickingAngleReference = true
         bridge.setAngleReferencePickMode(true)
         status = L10n.text("Pick a reference edge or face")
+    }
+
+    func beginSavingReferencePreset() {
+        guard measurement?.referenceDirection != nil else { return }
+        newReferencePresetName = L10n.format("Reference %d", referencePresets.count + 1)
+        isReferencePresetPromptPresented = true
+    }
+
+    func saveCurrentReferencePreset() {
+        let name = newReferencePresetName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            status = L10n.text("Preset name required")
+            return
+        }
+        guard let direction = measurement?.referenceDirection, direction.count == 3 else {
+            status = L10n.text("Reference direction unavailable")
+            return
+        }
+        let preset = ReferencePreset(id: UUID().uuidString, name: name, direction: direction)
+        referencePresets.insert(preset, at: 0)
+        persistReferencePresets()
+        newReferencePresetName = ""
+        isReferencePresetPromptPresented = false
+        status = L10n.text("Preset saved")
+    }
+
+    func applyReferencePreset(_ preset: ReferencePreset) {
+        guard let request = lastAngleRequest else { return }
+        let kernel = self.kernel
+        Task { [weak self] in
+            do {
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.measureEntities(a: request.a, b: request.b, reference: preset.direction)
+                }.value
+                await MainActor.run {
+                    self?.applyEntityMeasurement(
+                        json: json,
+                        annotationID: request.annotationID,
+                        mode: request.mode,
+                        directedSource: "reference",
+                        referenceDirection: preset.direction
+                    )
+                    self?.status = L10n.text("Preset applied")
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func persistReferencePresets() {
+        if let data = try? JSONEncoder().encode(referencePresets) {
+            UserDefaults.standard.set(data, forKey: "referencePresets")
+        }
     }
 
     func dismissMeasurement() {
@@ -1907,7 +1987,8 @@ final class AppModel {
                         json: json,
                         annotationID: request.annotationID,
                         mode: request.mode,
-                        directedSource: "reference"
+                        directedSource: "reference",
+                        referenceDirection: direction
                     )
                     self?.status = L10n.text("Reference updated")
                 }
@@ -1923,7 +2004,8 @@ final class AppModel {
         json: String,
         annotationID: String?,
         mode: MeasurementMode,
-        directedSource: String?
+        directedSource: String?,
+        referenceDirection: [Double]? = nil
     ) {
         guard let data = json.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -1937,6 +2019,7 @@ final class AppModel {
             supplementAngle: object["supplement"] as? Double,
             directedAngle: object["directedAngle"] as? Double,
             directedSource: directedSource,
+            referenceDirection: referenceDirection,
             mode: mode
         )
         measurement = result

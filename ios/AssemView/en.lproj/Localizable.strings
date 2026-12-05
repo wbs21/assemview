@@ -186,3 +186,18 @@
 "Contents" = "Contents";
 
 "Report Title" = "Report Title";
+
+"Save" = "Save";
+"Name" = "Name";
+"Save Reference" = "Save Reference";
+"Reference Presets" = "Reference Presets";
+"Reference %d" = "Reference %d";
+"Reference preset saved" = "Reference preset saved";
+"Reference preset applied" = "Reference preset applied";
+"Preset name required" = "Preset name required";
+"Save the current directed-angle reference for reuse." = "Save the current directed-angle reference for reuse.";
+
+"Presets" = "Presets";
+
+"Preset saved" = "Preset saved";
+"Preset applied" = "Preset applied";

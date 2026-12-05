@@ -186,3 +186,18 @@
 "Contents" = "目录";
 
 "Report Title" = "报告标题";
+
+"Save" = "保存";
+"Name" = "名称";
+"Save Reference" = "保存参考";
+"Reference Presets" = "参考预设";
+"Reference %d" = "参考 %d";
+"Reference preset saved" = "参考预设已保存";
+"Reference preset applied" = "已应用参考预设";
+"Preset name required" = "请输入预设名称";
+"Save the current directed-angle reference for reuse." = "保存当前有向角参考，方便以后复用。";
+
+"Presets" = "预设";
+
+"Preset saved" = "预设已保存";
+"Preset applied" = "已应用预设";

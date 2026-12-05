@@ -262,3 +262,18 @@
 "Qty 1" = "数量 1";
 
 "AssemView Inspection Report" = "AssemView 检验报告";
+
+"Materials" = "材质";
+"Material Name" = "材质名称";
+"Density" = "密度";
+"Add Material" = "添加材质";
+"Use STEP Material" = "使用 STEP 材质";
+"Material %d" = "材质 %d";
+
+"Header Template" = "页眉模板";
+"Classic" = "经典";
+"Centered" = "居中";
+"Minimal" = "简洁";
+"Choose Logo" = "选择 Logo";
+"Replace Logo" = "更换 Logo";
+"Remove Logo" = "移除 Logo";

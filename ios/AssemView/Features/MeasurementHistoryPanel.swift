@@ -1,4 +1,6 @@
 import SwiftUI
+import PhotosUI
+import UIKit
 
 struct MeasurementHistoryPanel: View {
     @Bindable var model: AppModel
@@ -6,6 +8,7 @@ struct MeasurementHistoryPanel: View {
     @State private var pdfExportURL: URL?
     @State private var isExportingPDF = false
     @State private var isPDFSharePresented = false
+    @State private var logoItem: PhotosPickerItem?
 
     var body: some View {
         NavigationStack {
@@ -19,6 +22,32 @@ struct MeasurementHistoryPanel: View {
                 Section("Report Settings") {
                     TextField("Report Title", text: $model.reportTitle)
                     TextField("Company", text: $model.reportCompany)
+                    Picker("Header Template", selection: $model.reportHeaderTemplate) {
+                        ForEach(ReportHeaderTemplate.allCases) { template in
+                            Text(template.title).tag(template)
+                        }
+                    }
+                    PhotosPicker(selection: $logoItem, matching: .images) {
+                        Label(
+                            model.reportLogoImage == nil ? "Choose Logo" : "Replace Logo",
+                            systemImage: "photo"
+                        )
+                    }
+                    if let logo = model.reportLogoImage {
+                        HStack {
+                            Spacer()
+                            Image(uiImage: logo)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxHeight: 48)
+                            Spacer()
+                        }
+                        .listRowBackground(Color.clear)
+                        Button("Remove Logo", role: .destructive) {
+                            model.setReportLogo(nil)
+                            logoItem = nil
+                        }
+                    }
                     HStack {
                         Text("Default Density")
                         Spacer()
@@ -90,6 +119,15 @@ struct MeasurementHistoryPanel: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .onChange(of: logoItem) { _, newItem in
+                guard let newItem else { return }
+                Task { @MainActor in
+                    if let data = try? await newItem.loadTransferable(type: Data.self),
+                       let image = UIImage(data: data) {
+                        model.setReportLogo(image)
+                    }
+                }
+            }
             .navigationTitle("Inspection Report")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $isPDFSharePresented) {

@@ -29,6 +29,22 @@ enum DisplayMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum ReportHeaderTemplate: String, CaseIterable, Identifiable {
+    case classic
+    case centered
+    case minimal
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .classic: L10n.text("Classic")
+        case .centered: L10n.text("Centered")
+        case .minimal: L10n.text("Minimal")
+        }
+    }
+}
+
 enum MeasurementMode: String, CaseIterable, Identifiable {
     case smart
     case distance
@@ -277,6 +293,12 @@ struct SectionProfile: Equatable {
     }
 }
 
+struct MaterialEntry: Codable, Identifiable, Equatable {
+    let id: String
+    var name: String
+    var density: Double
+}
+
 struct PresetEntityRef: Codable, Equatable {
     let nodeID: String
     let kind: Int32
@@ -391,6 +413,22 @@ final class AppModel {
         if isICloudSyncEnabled {
             mergeCloudPresetsIntoLocal()
         }
+        if let data = UserDefaults.standard.data(forKey: "materialEntries"),
+           let decoded = try? JSONDecoder().decode([MaterialEntry].self, from: data) {
+            materialEntries = decoded
+        } else {
+            materialEntries = [
+                MaterialEntry(id: UUID().uuidString, name: "Steel", density: 7.85),
+                MaterialEntry(id: UUID().uuidString, name: "Aluminum", density: 2.70),
+                MaterialEntry(id: UUID().uuidString, name: "Brass", density: 8.50),
+                MaterialEntry(id: UUID().uuidString, name: "Copper", density: 8.96),
+                MaterialEntry(id: UUID().uuidString, name: "ABS", density: 1.04)
+            ]
+        }
+        if let data = UserDefaults.standard.data(forKey: "materialOverrides"),
+           let decoded = try? JSONDecoder().decode([String: String].self, from: data) {
+            materialOverrides = decoded
+        }
     }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
@@ -415,6 +453,20 @@ final class AppModel {
     var modelDefaultDensity: Double = UserDefaults.standard.object(forKey: "modelDefaultDensity") as? Double ?? 0 {
         didSet { UserDefaults.standard.set(modelDefaultDensity, forKey: "modelDefaultDensity") }
     }
+    var reportHeaderTemplate: ReportHeaderTemplate = ReportHeaderTemplate(
+        rawValue: UserDefaults.standard.string(forKey: "reportHeaderTemplate") ?? ""
+    ) ?? .classic {
+        didSet { UserDefaults.standard.set(reportHeaderTemplate.rawValue, forKey: "reportHeaderTemplate") }
+    }
+    var reportLogoPNG: Data? = UserDefaults.standard.data(forKey: "reportLogoPNG") {
+        didSet { UserDefaults.standard.set(reportLogoPNG, forKey: "reportLogoPNG") }
+    }
+    var reportLogoImage: UIImage? {
+        guard let reportLogoPNG else { return nil }
+        return UIImage(data: reportLogoPNG)
+    }
+    var materialEntries: [MaterialEntry] = []
+    var materialOverrides: [String: String] = [:]
     var lastFileHash: String?
     var isDemo = true
     var lastFileName: String?
@@ -1087,7 +1139,9 @@ final class AppModel {
             bom: reportIncludesBOM ? buildBOM() : [],
             snapshot: snapshot,
             title: reportTitle,
-            company: reportCompany
+            company: reportCompany,
+            logo: reportLogoImage,
+            headerTemplate: reportHeaderTemplate
         ) else {
             return nil
         }
@@ -1161,6 +1215,12 @@ final class AppModel {
     }
 
     private func effectiveMass(_ node: AssemblyNode) -> Double? {
+        if let overrideID = materialOverrideID(for: node),
+           let entry = materialEntries.first(where: { $0.id == overrideID }),
+           entry.density > 0,
+           let volume = node.volume {
+            return volume / 1000.0 * entry.density
+        }
         if let mass = node.mass { return mass }
         guard let volume = node.volume, modelDefaultDensity > 0 else { return nil }
         return volume / 1000.0 * modelDefaultDensity
@@ -1174,9 +1234,91 @@ final class AppModel {
         effectiveMaterial(node)
     }
 
+    func bomVolumeCM3(for node: AssemblyNode) -> Double? {
+        node.volume.map { $0 / 1000.0 }
+    }
+
+    private func overrideKey(nodeID: String) -> String {
+        "\(lastFileHash ?? "demo"):\(nodeID)"
+    }
+
+    func materialOverrideID(for node: AssemblyNode) -> String? {
+        materialOverrides[overrideKey(nodeID: node.id)]
+    }
+
+    func setMaterialOverride(nodeID: String, materialID: String?) {
+        let key = overrideKey(nodeID: nodeID)
+        if let materialID {
+            materialOverrides[key] = materialID
+        } else {
+            materialOverrides.removeValue(forKey: key)
+        }
+        if let data = try? JSONEncoder().encode(materialOverrides) {
+            UserDefaults.standard.set(data, forKey: "materialOverrides")
+        }
+    }
+
+    func saveMaterialEntries() {
+        if let data = try? JSONEncoder().encode(materialEntries) {
+            UserDefaults.standard.set(data, forKey: "materialEntries")
+        }
+    }
+
+    func setReportLogo(_ image: UIImage?) {
+        guard let image else {
+            reportLogoPNG = nil
+            return
+        }
+        let maxDimension: CGFloat = 512
+        let longest = max(image.size.width, image.size.height)
+        let scale = longest > maxDimension ? maxDimension / longest : 1
+        let target = CGSize(
+            width: max(1, image.size.width * scale),
+            height: max(1, image.size.height * scale)
+        )
+        let resized = UIGraphicsImageRenderer(size: target).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: target))
+        }
+        reportLogoPNG = resized.pngData()
+    }
+
     private func effectiveMaterial(_ node: AssemblyNode) -> String? {
+        if let overrideID = materialOverrideID(for: node),
+           let entry = materialEntries.first(where: { $0.id == overrideID }) {
+            return entry.name
+        }
         if let material = node.material, !material.isEmpty { return material }
         return modelDefaultDensity > 0 ? L10n.text("Manual") : nil
+    }
+
+    func bomAggregate(for node: AssemblyNode) -> (quantity: Int, volumeCM3: Double?, massGrams: Double?) {
+        if node.isPart {
+            return (1, node.volume.map { $0 / 1000.0 }, effectiveMass(node))
+        }
+        var quantity = 0
+        var volume = 0.0
+        var mass = 0.0
+        var volumeKnown = true
+        var massKnown = true
+        for child in node.children ?? [] {
+            let aggregate = bomAggregate(for: child)
+            quantity += aggregate.quantity
+            if volumeKnown {
+                if let childVolume = aggregate.volumeCM3 {
+                    volume += childVolume
+                } else {
+                    volumeKnown = false
+                }
+            }
+            if massKnown {
+                if let childMass = aggregate.massGrams {
+                    mass += childMass
+                } else {
+                    massKnown = false
+                }
+            }
+        }
+        return (quantity, volumeKnown ? volume : nil, massKnown ? mass : nil)
     }
 
     private func buildBOM() -> [BOMRow] {
@@ -1199,15 +1341,16 @@ final class AppModel {
                         )
                     )
                 } else {
+                    let aggregate = bomAggregate(for: node)
                     rows.append(
                         BOMRow(
                             name: node.name,
-                            quantity: 1,
+                            quantity: aggregate.quantity,
                             nodeIDs: [node.id],
                             path: path.joined(separator: " / "),
                             material: nil,
-                            volumeCM3: nil,
-                            massGrams: nil,
+                            volumeCM3: aggregate.volumeCM3,
+                            massGrams: aggregate.massGrams,
                             level: level,
                             isAssembly: true
                         )

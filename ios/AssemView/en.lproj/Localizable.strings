@@ -262,3 +262,18 @@
 "Qty 1" = "Qty 1";
 
 "AssemView Inspection Report" = "AssemView Inspection Report";
+
+"Materials" = "Materials";
+"Material Name" = "Material Name";
+"Density" = "Density";
+"Add Material" = "Add Material";
+"Use STEP Material" = "Use STEP Material";
+"Material %d" = "Material %d";
+
+"Header Template" = "Header Template";
+"Classic" = "Classic";
+"Centered" = "Centered";
+"Minimal" = "Minimal";
+"Choose Logo" = "Choose Logo";
+"Replace Logo" = "Replace Logo";
+"Remove Logo" = "Remove Logo";

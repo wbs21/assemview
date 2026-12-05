@@ -46,7 +46,9 @@ enum MeasurementReport {
         bom: [BOMRow] = [],
         snapshot: UIImage? = nil,
         title: String = "AssemView Inspection Report",
-        company: String = ""
+        company: String = "",
+        logo: UIImage? = nil,
+        headerTemplate: ReportHeaderTemplate = .classic
     ) -> Data? {
         guard !records.isEmpty || modelInfo != nil || !bom.isEmpty else { return nil }
 
@@ -64,7 +66,14 @@ enum MeasurementReport {
             fillPage(context.cgContext)
 
             var y = margin
-            y = drawHeader(documentName: documentName, title: title, company: company, y: y)
+            y = drawHeader(
+                documentName: documentName,
+                title: title,
+                company: company,
+                logo: logo,
+                template: headerTemplate,
+                y: y
+            )
             if let modelInfo {
                 y = drawModelInfo(modelInfo, y: y)
             }
@@ -133,40 +142,138 @@ enum MeasurementReport {
         context.fill(pageRect)
     }
 
-    private static func drawHeader(documentName: String?, title: String, company: String, y: CGFloat) -> CGFloat {
-        drawText(
-            title.isEmpty ? L10n.text("AssemView Inspection Report") : title,
-            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 30),
-            font: .systemFont(ofSize: 22, weight: .bold),
-            color: titleColor
-        )
-        var cursor = y + 36
-        if !company.isEmpty {
+    private static func drawHeader(
+        documentName: String?,
+        title: String,
+        company: String,
+        logo: UIImage?,
+        template: ReportHeaderTemplate,
+        y: CGFloat
+    ) -> CGFloat {
+        let displayTitle = title.isEmpty ? L10n.text("AssemView Inspection Report") : title
+        let fullWidth = pageRect.width - margin * 2
+        var cursor = y
+
+        switch template {
+        case .classic:
+            let logoWidth: CGFloat = logo == nil ? 0 : 96
+            let logoHeight: CGFloat = 54
+            let textWidth = fullWidth - logoWidth - (logo == nil ? 0 : 14)
+            if let logo {
+                drawLogo(
+                    logo,
+                    in: CGRect(x: pageRect.maxX - margin - logoWidth, y: y, width: logoWidth, height: logoHeight)
+                )
+            }
             drawText(
-                company,
-                in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 16),
-                font: .systemFont(ofSize: 10, weight: .medium),
-                color: secondaryColor
+                displayTitle,
+                in: CGRect(x: margin, y: y, width: textWidth, height: 30),
+                font: .systemFont(ofSize: 22, weight: .bold),
+                color: titleColor
             )
-            cursor += 16
+            cursor = y + 36
+            if !company.isEmpty {
+                drawText(
+                    company,
+                    in: CGRect(x: margin, y: cursor, width: textWidth, height: 16),
+                    font: .systemFont(ofSize: 10, weight: .medium),
+                    color: secondaryColor
+                )
+                cursor += 16
+            }
+            if logo != nil {
+                cursor = max(cursor, y + logoHeight + 6)
+            }
+
+        case .centered:
+            if let logo {
+                let logoHeight: CGFloat = 40
+                let ratio = logo.size.width / max(logo.size.height, 1)
+                let logoWidth = min(fullWidth, logoHeight * ratio)
+                drawLogo(
+                    logo,
+                    in: CGRect(x: pageRect.midX - logoWidth / 2, y: y, width: logoWidth, height: logoHeight)
+                )
+                cursor = y + logoHeight + 8
+            }
+            drawText(
+                displayTitle,
+                in: CGRect(x: margin, y: cursor, width: fullWidth, height: 30),
+                font: .systemFont(ofSize: 22, weight: .bold),
+                color: titleColor,
+                alignment: .center
+            )
+            cursor += 34
+            if !company.isEmpty {
+                drawText(
+                    company,
+                    in: CGRect(x: margin, y: cursor, width: fullWidth, height: 16),
+                    font: .systemFont(ofSize: 10, weight: .medium),
+                    color: secondaryColor,
+                    alignment: .center
+                )
+                cursor += 16
+            }
+
+        case .minimal:
+            var textX = margin
+            if let logo {
+                let logoSize: CGFloat = 40
+                drawLogo(logo, in: CGRect(x: margin, y: y, width: logoSize, height: logoSize))
+                textX = margin + logoSize + 10
+            }
+            drawText(
+                displayTitle,
+                in: CGRect(x: textX, y: y + 2, width: pageRect.maxX - margin - textX, height: 26),
+                font: .systemFont(ofSize: 18, weight: .bold),
+                color: titleColor
+            )
+            cursor = y + 30
+            if !company.isEmpty {
+                drawText(
+                    company,
+                    in: CGRect(x: textX, y: cursor, width: pageRect.maxX - margin - textX, height: 14),
+                    font: .systemFont(ofSize: 10, weight: .medium),
+                    color: secondaryColor
+                )
+                cursor += 14
+            }
+            if logo != nil {
+                cursor = max(cursor, y + 40 + 6)
+            }
         }
+
         drawText(
             "\(L10n.text("Document")): \(documentName ?? "AssemView")",
-            in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 18),
+            in: CGRect(x: margin, y: cursor, width: fullWidth, height: 18),
             font: .systemFont(ofSize: 11, weight: .medium),
-            color: secondaryColor
+            color: secondaryColor,
+            alignment: template == .centered ? .center : .left
         )
         cursor += 17
         drawText(
             "\(L10n.text("Generated")): \(Date.now.formatted(date: .abbreviated, time: .shortened))",
-            in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 18),
+            in: CGRect(x: margin, y: cursor, width: fullWidth, height: 18),
             font: .systemFont(ofSize: 10, weight: .regular),
-            color: secondaryColor
+            color: secondaryColor,
+            alignment: template == .centered ? .center : .left
         )
         cursor += 26
         accentColor.setFill()
-        UIBezierPath(rect: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 2)).fill()
+        UIBezierPath(rect: CGRect(x: margin, y: cursor, width: fullWidth, height: template == .minimal ? 1 : 2)).fill()
         return cursor + 14
+    }
+
+    private static func drawLogo(_ image: UIImage, in rect: CGRect) {
+        let scale = min(rect.width / max(image.size.width, 1), rect.height / max(image.size.height, 1))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let drawRect = CGRect(
+            x: rect.midX - size.width / 2,
+            y: rect.midY - size.height / 2,
+            width: size.width,
+            height: size.height
+        )
+        image.draw(in: drawRect)
     }
 
     private static func drawModelInfo(_ info: ModelReportInfo, y: CGFloat) -> CGFloat {
@@ -357,7 +464,7 @@ enum MeasurementReport {
         let values: [String] = [
             row.isAssembly ? "" : "\(index + 1)",
             indent + row.name,
-            row.isAssembly ? "—" : "\(row.quantity)",
+            "\(row.quantity)",
             row.material ?? "—",
             volume,
             weight,

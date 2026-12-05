@@ -10,6 +10,30 @@ struct ViewportView: View {
         UIDevice.current.userInterfaceIdiom == .phone
     }
 
+    private func demoLogo() -> UIImage {
+        let size = CGSize(width: 320, height: 96)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor(red: 0.10, green: 0.11, blue: 0.13, alpha: 1).setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 20).fill()
+            UIColor(red: 1.00, green: 0.54, blue: 0.24, alpha: 1).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 18, y: 18, width: 60, height: 60)).fill()
+            ("ACME" as NSString).draw(
+                at: CGPoint(x: 94, y: 16),
+                withAttributes: [
+                    .font: UIFont.systemFont(ofSize: 34, weight: .heavy),
+                    .foregroundColor: UIColor.white
+                ]
+            )
+            ("ENGINEERING" as NSString).draw(
+                at: CGPoint(x: 96, y: 58),
+                withAttributes: [
+                    .font: UIFont.systemFont(ofSize: 13, weight: .semibold),
+                    .foregroundColor: UIColor(white: 0.75, alpha: 1)
+                ]
+            )
+        }
+    }
+
     var body: some View {
         ZStack {
             ViewerWebView(bridge: model.bridge) { message in
@@ -92,6 +116,16 @@ struct ViewportView: View {
                let colored = Bundle.main.url(forResource: "as1-oc-214", withExtension: "stp") {
                 model.handlePickedFile(.success([colored]))
             }
+            if ProcessInfo.processInfo.arguments.contains("-DemoDiameterSection"),
+               let diameter = Bundle.main.url(forResource: "diameter_sample", withExtension: "stp") {
+                model.handlePickedFile(.success([diameter]))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.setSectionAxis(.z)
+                    model.setSectionOffset(0.5)
+                    model.setSectionEnabled(true)
+                    model.measureSection()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-DemoExplode") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
                     model.setExplode(1)
@@ -121,6 +155,14 @@ struct ViewportView: View {
                 model.reportCompany = "Acme Engineering"
                 model.modelDefaultDensity = 7.85
                 model.bomHierarchical = true
+            }
+            if ProcessInfo.processInfo.arguments.contains("-ReportLogo") {
+                model.reportTitle = "Acme Inspection Report"
+                model.reportCompany = "Acme Engineering"
+                model.modelDefaultDensity = 7.85
+                model.bomHierarchical = true
+                model.reportHeaderTemplate = .centered
+                model.setReportLogo(demoLogo())
             }
             if ProcessInfo.processInfo.arguments.contains("-OpenHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 11) {

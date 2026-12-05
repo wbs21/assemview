@@ -38,6 +38,8 @@ targets:
         buildPhase: resources
       - path: AssemView/Resources/Samples/as1-oc-214.stp
         buildPhase: resources
+      - path: AssemView/Resources/Samples/diameter_sample.stp
+        buildPhase: resources
     dependencies:
       - framework: ../core/AssemViewOCCT.xcframework
         embed: false

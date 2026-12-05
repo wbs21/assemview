@@ -49,7 +49,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Smart mode previews both B-Rep vertices and edges: vertex priority with an on-canvas Vertex/Edge type chip, edge preview when no vertex is within tolerance
 - Tapping a history record focuses the camera on its annotation with a short eased move
 - One-tap viewport screenshot via the camera button; captures the current model, section plane, explode state and CSS annotation labels, then opens the system share sheet
-- PDF inspection report: model information cards (parts, assemblies, display, section, explode, units, app version, bounds, SHA-256, default density), structured measurement table (#, type, value, angle, supplement, directed, accuracy, time), optional grouped or hierarchical BOM (quantity, material, volume, weight, hierarchy path), editable report title/company, and a full-page current-viewport snapshot
+- PDF inspection report: model information cards (parts, assemblies, display, section, explode, units, app version, bounds, SHA-256, default density), structured measurement table (#, type, value, angle, supplement, directed, accuracy, time), optional grouped or hierarchical BOM (quantity, material, volume, weight, hierarchy path), editable report title/company, logo and classic/centered/minimal header templates, and a full-page current-viewport snapshot
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
@@ -72,6 +72,8 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-ApplyFirstPreset` — apply the first saved full angle preset after loading the sample
 - `-TestPresetMerge` — merge a simulated cloud preset and open the manager
 - `-ReportBranding` — set a custom report title/company, default density and hierarchical BOM before exporting
+- `-ReportLogo` — apply a generated demo logo with the centered header template
+- `-DemoDiameterSection` — open a cylinder sample and create a Z-section for diameter DIMENSION regression
 - `-TestInspect` — open the sample and show face type/area/radius
 - `-TestEdge` — open the sample and show an exact edge length
 - `-TestVertex` — open the sample and measure between two B-Rep vertices
@@ -98,8 +100,9 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Curved edges use the tangent at the edge midpoint and are marked approximate; edge-face angles are only reported for planar faces.
 - Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
-- The PDF BOM can be grouped or hierarchical; grouped rows show the first hierarchy path. Material/weight come from XCAF material data, or from the manual default density when material density is absent. Volume is converted from mm³ to cm³. The BOM Hierarchy screen uses an expandable assembly outline.
-- Report settings (title, company, default density, grouped/hierarchical BOM, model info/BOM/snapshot toggles) persist in `UserDefaults`; the report can be exported with zero measurements.
+- The PDF BOM can be grouped or hierarchical; grouped rows show the first hierarchy path. Assembly rows aggregate quantity, volume and weight across their descendants. Material/weight come from XCAF material data, a per-part material override, or the manual default density when density is absent. Volume is converted from mm³ to cm³. The BOM Hierarchy screen uses an expandable assembly outline and lets a part choose a material from the density table.
+- Report settings (title, company, logo, header template, default density, grouped/hierarchical BOM, model info/BOM/snapshot toggles) persist in `UserDefaults`; the report can be exported with zero measurements.
+- Circle features export as DXF diameter `DIMENSION` entities (type 35) and arcs as radius `DIMENSION` entities (type 36); the bundled `diameter_sample.stp` covers the diameter path.
 - Annotation labels use a simple vertical stacking pass; dense clusters can still push labels far from their geometry or off-screen.
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
@@ -124,6 +127,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 ## Next
 
 1. Full measurement presets for distance/edge/face modes and model-hash validation.
-2. BOM assembly quantity rollups and material overrides.
-3. Section profile import into other tools and DXF arc entities.
+2. Section profile import into other tools and DXF arc entities.
+3. Editable BOM quantities and material assignment export.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

@@ -3,6 +3,7 @@ import SwiftUI
 struct BOMPanel: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @State private var showMaterials = false
 
     var body: some View {
         NavigationStack {
@@ -24,9 +25,19 @@ struct BOMPanel: View {
             .navigationTitle("BOM Hierarchy")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Materials") {
+                        showMaterials = true
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $showMaterials) {
+                MaterialPanel(model: model)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
         }
     }
@@ -47,7 +58,30 @@ private struct BOMNodeRow: View {
                     .font(.system(size: 14, weight: node.isPart ? .regular : .semibold))
                 if node.isPart {
                     HStack(spacing: 8) {
-                        Text(model.bomMaterial(for: node) ?? "—")
+                        Menu {
+                            Button("Use STEP Material") {
+                                model.setMaterialOverride(nodeID: node.id, materialID: nil)
+                            }
+                            Divider()
+                            ForEach(model.materialEntries) { entry in
+                                Button {
+                                    model.setMaterialOverride(nodeID: node.id, materialID: entry.id)
+                                } label: {
+                                    if model.materialOverrideID(for: node) == entry.id {
+                                        Label("\(entry.name) · \(String(format: "%.2f", entry.density)) g/cm³", systemImage: "checkmark")
+                                    } else {
+                                        Text("\(entry.name) · \(String(format: "%.2f", entry.density)) g/cm³")
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 2) {
+                                Text(model.bomMaterial(for: node) ?? "—")
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 7, weight: .bold))
+                            }
+                        }
+                        .buttonStyle(.plain)
                         if let volume = node.volume {
                             Text(String(format: "%.1f cm³", volume / 1000.0))
                         }
@@ -59,9 +93,19 @@ private struct BOMNodeRow: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                 } else {
-                    Text(L10n.format("%d items", node.children?.count ?? 0))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
+                    let aggregate = model.bomAggregate(for: node)
+                    HStack(spacing: 8) {
+                        Text(L10n.format("%d items", aggregate.quantity))
+                        if let volume = aggregate.volumeCM3 {
+                            Text(String(format: "%.1f cm³", volume))
+                        }
+                        if let mass = aggregate.massGrams {
+                            Text(String(format: "%.1f g", mass))
+                        }
+                    }
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
                 }
             }
             Spacer(minLength: 4)

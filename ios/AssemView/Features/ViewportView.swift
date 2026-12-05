@@ -18,6 +18,10 @@ struct ViewportView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .ignoresSafeArea()
 
+            if model.isTreePresented {
+                treeDrawer
+            }
+
             VStack(spacing: 0) {
                 topBar
                 Spacer(minLength: 0)
@@ -34,11 +38,6 @@ struct ViewportView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
-        .sheet(isPresented: $model.isTreePresented) {
-            TreePanel(model: model)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
         .sheet(isPresented: $model.isSectionPanelPresented) {
             SectionPanel(model: model)
                 .presentationDetents([.medium, .large])
@@ -67,6 +66,51 @@ struct ViewportView: View {
             #if DEBUG
             DebugAutomation.run(model: model)
             #endif
+        }
+    }
+
+    private func toggleTree() {
+        withAnimation(.easeOut(duration: 0.24)) {
+            model.isTreePresented.toggle()
+        }
+    }
+
+    private var treeDrawer: some View {
+        GeometryReader { proxy in
+            let width = min(proxy.size.width * (isPhone ? 0.86 : 0.36), 380)
+
+            ZStack(alignment: .leading) {
+                Color.black.opacity(0.22)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        toggleTree()
+                    }
+                    .transition(.opacity)
+
+                TreePanel(model: model)
+                    .frame(width: width)
+                    .background(.ultraThinMaterial)
+                    .clipShape(
+                        UnevenRoundedRectangle(
+                            topLeadingRadius: 0,
+                            bottomLeadingRadius: 0,
+                            bottomTrailingRadius: 22,
+                            topTrailingRadius: 22,
+                            style: .continuous
+                        )
+                    )
+                    .overlay(alignment: .trailing) {
+                        Rectangle()
+                            .fill(.white.opacity(0.08))
+                            .frame(width: 0.5)
+                            .allowsHitTesting(false)
+                    }
+                    .shadow(color: .black.opacity(0.42), radius: 28, x: 10)
+                    .padding(.top, 54)
+                    .padding(.bottom, isPhone ? 126 : 74)
+                    .transition(.move(edge: .leading))
+            }
         }
     }
 
@@ -123,6 +167,9 @@ struct ViewportView: View {
             Spacer(minLength: 4)
 
             if !isPhone {
+                iconButton("square.3.layers.3d", label: "Tree") {
+                    toggleTree()
+                }
                 iconButton("viewfinder", label: "Fit") {
                     model.frameAll()
                 }
@@ -500,7 +547,7 @@ struct ViewportView: View {
                 showImporter = true
             }
             toolbarButton("square.3.layers.3d", title: "Tree") {
-                model.isTreePresented = true
+                toggleTree()
             }
             toolbarButton("ruler", title: "Measure") {
                 model.toggleMeasure()

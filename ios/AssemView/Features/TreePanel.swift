@@ -4,7 +4,46 @@ struct TreePanel: View {
     @Bindable var model: AppModel
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Button {
+                    model.showAll()
+                } label: {
+                    Image(systemName: "eye")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 34, height: 34)
+                        .background(.white.opacity(0.08), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.roots.isEmpty)
+                .accessibilityLabel(Text("Show All"))
+
+                Spacer(minLength: 4)
+
+                Text("Tree")
+                    .font(.system(size: 16, weight: .semibold))
+
+                Spacer(minLength: 4)
+
+                Button {
+                    model.isolateSelection()
+                } label: {
+                    Image(systemName: "scope")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 34, height: 34)
+                        .background(.white.opacity(0.08), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.selectedNode == nil)
+                .accessibilityLabel(Text("Isolate"))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(Color.clear)
+
+            Divider()
+                .overlay(.white.opacity(0.08))
+
             Group {
                 if model.roots.isEmpty {
                     ContentUnavailableView(
@@ -13,35 +52,21 @@ struct TreePanel: View {
                         description: Text("3D viewport will sync when ready")
                     )
                 } else {
-                    List {
-                        ForEach(model.roots) { root in
-                            TreeBranch(model: model, node: root, depth: 0)
+                    ScrollView {
+                        LazyVStack(spacing: 2) {
+                            ForEach(model.roots) { root in
+                                TreeBranch(model: model, node: root, depth: 0)
+                            }
                         }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 10)
                     }
-                    .listStyle(.sidebar)
+                    .scrollIndicators(.hidden)
                 }
             }
-            .navigationTitle("Tree")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        model.showAll()
-                    } label: {
-                        Label("Show All", systemImage: "eye")
-                    }
-                    .disabled(model.roots.isEmpty)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        model.isolateSelection()
-                    } label: {
-                        Label("Isolate", systemImage: "scope")
-                    }
-                    .disabled(model.selectedNode == nil)
-                }
-            }
+            .background(Color.clear)
         }
+        .background(Color.clear)
     }
 }
 
@@ -157,6 +182,11 @@ private struct TreeRow: View {
                 )
             }
         }
-        .listRowBackground(selected ? Color.accentColor.opacity(0.14) : Color.clear)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            selected ? Color.accentColor.opacity(0.14) : Color.clear,
+            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+        )
     }
 }

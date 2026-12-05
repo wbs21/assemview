@@ -50,7 +50,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 ## Current status
 
 - Swift 6 strict concurrency, iOS 17+, iPhone + iPad.
-- SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail.
+- SwiftUI shell: iPhone bottom toolbar; the structure tree is hidden by default and slides in as a translucent left-edge drawer on iPhone and iPad.
 - WKWebView + Three.js viewport, part selection with hide/show/isolate/ghost actions, tree hide/show/isolate/ghost, Shaded + Edges / Wireframe display, explode slider, XYZ section plane with offset/flip.
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping, STEP part colors.
 - Unified measurement modes: Distance / Angle / Edge / Face.

@@ -207,6 +207,16 @@ struct ViewportView: View {
                     model.isReferencePresetManagerPresented = true
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestPresetMerge") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                    model.debugMergePresetsJSON("""
+                    [{"id":"cloud-1","name":"Cloud Preset","direction":[1,0,0],"mode":"angle","a":{"nodeID":"root/0/0","kind":2,"index":0},"b":{"nodeID":"root/0/0","kind":2,"index":1}}]
+                    """)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 17) {
+                    model.isReferencePresetManagerPresented = true
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-ExportReferencePresets") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
                     if let url = model.exportReferencePresetsJSON() {

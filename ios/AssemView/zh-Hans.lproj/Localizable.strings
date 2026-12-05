@@ -222,3 +222,7 @@
 "Open an angle measurement to apply this reference" = "请先打开一个角度测量再应用该参考";
 
 "Angle %d" = "角度 %d";
+
+"iCloud Sync" = "iCloud 同步";
+"Presets sync through your private iCloud." = "预设通过你的私有 iCloud 同步。";
+"Sign in to iCloud to sync presets." = "登录 iCloud 后可同步预设。";

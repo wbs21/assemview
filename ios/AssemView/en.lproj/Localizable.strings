@@ -222,3 +222,7 @@
 "Open an angle measurement to apply this reference" = "Open an angle measurement to apply this reference";
 
 "Angle %d" = "Angle %d";
+
+"iCloud Sync" = "iCloud Sync";
+"Presets sync through your private iCloud." = "Presets sync through your private iCloud.";
+"Sign in to iCloud to sync presets." = "Sign in to iCloud to sync presets.";

@@ -295,6 +295,7 @@ struct ReferencePreset: Codable, Identifiable, Equatable {
     var a: PresetEntityRef? = nil
     var b: PresetEntityRef? = nil
     var mode: String? = nil
+    var updatedAt: Date? = nil
 
     var isFullMeasurement: Bool {
         a != nil && b != nil && mode != nil
@@ -370,6 +371,8 @@ final class AppModel {
     var renamePresetID: String?
     var renamePresetName = ""
     var isRenamePresetPromptPresented = false
+    var isICloudSyncEnabled = UserDefaults.standard.object(forKey: "icloudSyncEnabled") as? Bool ?? true
+    @ObservationIgnored private var cloudObserver: NSObjectProtocol?
     @ObservationIgnored private var lastAngleRequest: AngleRequest?
 
     init() {
@@ -377,6 +380,19 @@ final class AppModel {
            let decoded = try? JSONDecoder().decode([ReferencePreset].self, from: data) {
             referencePresets = decoded
             sortReferencePresets()
+        }
+        cloudObserver = NotificationCenter.default.addObserver(
+            forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
+            object: NSUbiquitousKeyValueStore.default,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.mergeCloudPresetsIntoLocal()
+            }
+        }
+        NSUbiquitousKeyValueStore.default.synchronize()
+        if isICloudSyncEnabled {
+            mergeCloudPresetsIntoLocal()
         }
     }
     var measurementHistory: [MeasurementRecord] = []
@@ -657,7 +673,8 @@ final class AppModel {
                 direction: direction,
                 a: first,
                 b: second,
-                mode: mode
+                mode: mode,
+                updatedAt: .now
             )
         }
 
@@ -819,6 +836,7 @@ final class AppModel {
             return
         }
         referencePresets[index].name = name
+        referencePresets[index].updatedAt = .now
         sortReferencePresets()
         persistReferencePresets()
         renamePresetID = nil
@@ -871,7 +889,8 @@ final class AppModel {
                     direction: preset.direction,
                     a: preset.a,
                     b: preset.b,
-                    mode: preset.mode
+                    mode: preset.mode,
+                    updatedAt: .now
                 )
                 importedCount += 1
             } else if referencePresets.contains(where: {
@@ -886,7 +905,8 @@ final class AppModel {
                         direction: preset.direction,
                         a: preset.a,
                         b: preset.b,
-                        mode: preset.mode
+                        mode: preset.mode,
+                        updatedAt: .now
                     )
                 )
                 importedCount += 1
@@ -899,10 +919,89 @@ final class AppModel {
     }
 
     private func persistReferencePresets() {
-        if let data = try? JSONEncoder().encode(referencePresets) {
-            UserDefaults.standard.set(data, forKey: "referencePresets")
+        guard let data = try? JSONEncoder().encode(referencePresets) else { return }
+        UserDefaults.standard.set(data, forKey: "referencePresets")
+        guard isICloudSyncEnabled else { return }
+        let store = NSUbiquitousKeyValueStore.default
+        store.set(data, forKey: "referencePresets")
+        store.synchronize()
+    }
+
+    func setICloudSyncEnabled(_ enabled: Bool) {
+        isICloudSyncEnabled = enabled
+        UserDefaults.standard.set(enabled, forKey: "icloudSyncEnabled")
+        if enabled {
+            mergeCloudPresetsIntoLocal()
+            persistReferencePresets()
         }
     }
+
+    var isCloudSyncAvailable: Bool {
+        FileManager.default.ubiquityIdentityToken != nil
+    }
+
+    private func mergeCloudPresetsIntoLocal() {
+        guard isICloudSyncEnabled else { return }
+        let store = NSUbiquitousKeyValueStore.default
+        guard let data = store.data(forKey: "referencePresets"),
+              let cloud = try? JSONDecoder().decode([ReferencePreset].self, from: data) else {
+            // No cloud data yet: publish current local presets.
+            if !referencePresets.isEmpty {
+                persistReferencePresets()
+            }
+            return
+        }
+        let merged = mergePresets(local: referencePresets, cloud: cloud)
+        if merged != referencePresets {
+            referencePresets = merged
+            sortReferencePresets()
+            if let mergedData = try? JSONEncoder().encode(referencePresets) {
+                UserDefaults.standard.set(mergedData, forKey: "referencePresets")
+                store.set(mergedData, forKey: "referencePresets")
+                store.synchronize()
+            }
+        }
+    }
+
+    private func mergePresets(local: [ReferencePreset], cloud: [ReferencePreset]) -> [ReferencePreset] {
+        var result = local
+        for remote in cloud {
+            if let index = result.firstIndex(where: {
+                $0.name.caseInsensitiveCompare(remote.name) == .orderedSame
+            }) {
+                let localDate = result[index].updatedAt ?? .distantPast
+                let cloudDate = remote.updatedAt ?? .distantPast
+                if cloudDate > localDate {
+                    var updated = remote
+                    updated.updatedAt = cloudDate
+                    result[index] = updated
+                }
+                continue
+            }
+            if result.contains(where: {
+                sameConfiguration($0, direction: remote.direction, a: remote.a, b: remote.b, mode: remote.mode)
+            }) {
+                continue
+            }
+            result.append(remote)
+        }
+        result.sort {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+        return result
+    }
+
+    #if DEBUG
+    func debugMergePresetsJSON(_ json: String) {
+        guard let data = json.data(using: .utf8),
+              let remote = try? JSONDecoder().decode([ReferencePreset].self, from: data) else {
+            return
+        }
+        referencePresets = mergePresets(local: referencePresets, cloud: remote)
+        sortReferencePresets()
+        persistReferencePresets()
+    }
+    #endif
 
     func dismissMeasurement() {
         measurement = nil

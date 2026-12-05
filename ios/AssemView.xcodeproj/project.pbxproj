@@ -40,6 +40,7 @@
 		00F066DA12F962FB912B1F37 /* PDFDestinationHelper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PDFDestinationHelper.h; sourceTree = "<group>"; };
 		01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PDFDestinationHelper.c; sourceTree = "<group>"; };
 		0903160E2E1E31250A6800B0 /* as1-oc-214.stp */ = {isa = PBXFileReference; path = "as1-oc-214.stp"; sourceTree = "<group>"; };
+		0FBDA2A8A6914A5FCABF2109 /* AssemView.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AssemView.entitlements; sourceTree = "<group>"; };
 		1052F2E0116F30C5054FAED0 /* TreePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreePanel.swift; sourceTree = "<group>"; };
 		1131ECF5C63DF60EEB04671B /* AssemView-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "AssemView-Bridging-Header.h"; sourceTree = "<group>"; };
 		13F3B46C8B11B6165CDEE315 /* ZipWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipWriter.swift; sourceTree = "<group>"; };
@@ -179,6 +180,7 @@
 				5397589112C1D0784805528B /* Resources */,
 				0D53690D5F74C6B639E3D505 /* Viewer */,
 				1131ECF5C63DF60EEB04671B /* AssemView-Bridging-Header.h */,
+				0FBDA2A8A6914A5FCABF2109 /* AssemView.entitlements */,
 				D341BA6635B89C7A4B3C9A37 /* Info.plist */,
 			);
 			path = AssemView;
@@ -315,6 +317,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_CXX_LIBRARY = "libc++";
+				CODE_SIGN_ENTITLEMENTS = AssemView/AssemView.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -426,6 +429,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_CXX_LIBRARY = "libc++";
+				CODE_SIGN_ENTITLEMENTS = AssemView/AssemView.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
 				FRAMEWORK_SEARCH_PATHS = (

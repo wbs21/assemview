@@ -79,6 +79,7 @@ The policy source is `docs/PRIVACY.md` and `docs/privacy.html`.
 - No data collected.
 - No tracking.
 - No third-party analytics or advertising SDKs.
+- Saved measurement presets can sync through the user's private iCloud key-value store when the app is signed with the iCloud entitlement.
 - Models are read from the document picker or bundled samples and cached in
   the app container.
 - `PrivacyInfo.xcprivacy` declares no tracking, no collected data and no

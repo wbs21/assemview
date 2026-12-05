@@ -17,6 +17,23 @@ struct ReferencePresetPanel: View {
                     )
                 } else {
                     List {
+                        Section {
+                            Toggle(
+                                "iCloud Sync",
+                                isOn: Binding(
+                                    get: { model.isICloudSyncEnabled },
+                                    set: { model.setICloudSyncEnabled($0) }
+                                )
+                            )
+                            Label(
+                                model.isCloudSyncAvailable
+                                    ? "Presets sync through your private iCloud."
+                                    : "Sign in to iCloud to sync presets.",
+                                systemImage: model.isCloudSyncAvailable ? "icloud.fill" : "icloud.slash"
+                            )
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        }
                         ForEach(model.referencePresets) { preset in
                             Button {
                                 model.beginRenamingReferencePreset(preset)

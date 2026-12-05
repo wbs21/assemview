@@ -1,8 +1,10 @@
 import Foundation
+import UIKit
 
 @MainActor
 final class ViewerBridge {
     private var evaluate: ((String) -> Void)?
+    private var snapshotProvider: ((@escaping (UIImage?) -> Void) -> Void)?
     private var isReady = false
     private var pending: [String] = []
 
@@ -10,10 +12,23 @@ final class ViewerBridge {
         self.evaluate = evaluate
     }
 
+    func attachSnapshot(_ provider: ((@escaping (UIImage?) -> Void) -> Void)?) {
+        snapshotProvider = provider
+    }
+
     func detach() {
         evaluate = nil
+        snapshotProvider = nil
         isReady = false
         pending.removeAll()
+    }
+
+    func takeSnapshot(completion: @escaping (UIImage?) -> Void) {
+        guard let snapshotProvider else {
+            completion(nil)
+            return
+        }
+        snapshotProvider(completion)
     }
 
     func markReady() {

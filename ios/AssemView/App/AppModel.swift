@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 enum DisplayMode: String, CaseIterable, Identifiable {
     case shadedEdges
@@ -477,8 +478,17 @@ final class AppModel {
         }
     }
 
-    func exportHistoryPDF() -> URL? {
-        guard let data = MeasurementReport.makePDF(records: measurementHistory, documentName: lastFileName) else {
+    func exportHistoryPDF() async -> URL? {
+        let snapshot: UIImage? = await withCheckedContinuation { continuation in
+            bridge.takeSnapshot { image in
+                continuation.resume(returning: image)
+            }
+        }
+        guard let data = MeasurementReport.makePDF(
+            records: measurementHistory,
+            documentName: lastFileName,
+            snapshot: snapshot
+        ) else {
             return nil
         }
         let url = FileManager.default.temporaryDirectory

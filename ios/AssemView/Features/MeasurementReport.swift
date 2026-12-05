@@ -12,7 +12,11 @@ enum MeasurementReport {
     private static let exactColor = UIColor(red: 0.10, green: 0.52, blue: 0.28, alpha: 1)
     private static let approximateColor = UIColor(red: 0.78, green: 0.42, blue: 0.06, alpha: 1)
 
-    static func makePDF(records: [MeasurementRecord], documentName: String?) -> Data? {
+    static func makePDF(
+        records: [MeasurementRecord],
+        documentName: String?,
+        snapshot: UIImage? = nil
+    ) -> Data? {
         guard !records.isEmpty else { return nil }
 
         let format = UIGraphicsPDFRendererFormat()
@@ -45,7 +49,66 @@ enum MeasurementReport {
                 y = drawRow(record, index: index, y: y)
             }
 
+            if let snapshot {
+                drawFooter(pageNumber: pageNumber)
+                context.beginPage()
+                pageNumber += 1
+                fillPage(context.cgContext)
+                drawSnapshotPage(snapshot, documentName: documentName)
+            }
             drawFooter(pageNumber: pageNumber)
+        }
+    }
+
+    private static func drawSnapshotPage(_ image: UIImage, documentName: String?) {
+        var y = margin
+        drawText(
+            L10n.text("Viewport"),
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 26),
+            font: .systemFont(ofSize: 18, weight: .bold),
+            color: titleColor
+        )
+        y += 26
+        drawText(
+            documentName ?? "AssemView",
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 16),
+            font: .systemFont(ofSize: 10, weight: .medium),
+            color: secondaryColor
+        )
+        y += 28
+
+        let imageArea = CGRect(
+            x: margin,
+            y: y,
+            width: pageRect.width - margin * 2,
+            height: pageRect.maxY - y - 62
+        )
+        UIColor(white: 0.965, alpha: 1).setFill()
+        UIBezierPath(roundedRect: imageArea, cornerRadius: 8).fill()
+
+        let source = resizedImage(image, maxWidth: 1600)
+        let scale = min(imageArea.width / source.size.width, imageArea.height / source.size.height)
+        let drawSize = CGSize(width: source.size.width * scale, height: source.size.height * scale)
+        let drawRect = CGRect(
+            x: imageArea.midX - drawSize.width / 2,
+            y: imageArea.midY - drawSize.height / 2,
+            width: drawSize.width,
+            height: drawSize.height
+        )
+        source.draw(in: drawRect)
+
+        UIColor(white: 0.84, alpha: 1).setStroke()
+        let border = UIBezierPath(roundedRect: drawRect, cornerRadius: 6)
+        border.lineWidth = 1
+        border.stroke()
+    }
+
+    private static func resizedImage(_ image: UIImage, maxWidth: CGFloat) -> UIImage {
+        guard image.size.width > maxWidth else { return image }
+        let scale = maxWidth / image.size.width
+        let size = CGSize(width: maxWidth, height: image.size.height * scale)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: size))
         }
     }
 

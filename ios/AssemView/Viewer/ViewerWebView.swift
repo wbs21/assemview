@@ -67,6 +67,20 @@ struct ViewerWebView: UIViewRepresentable {
         bridge.attach { [weak webView] script in
             webView?.evaluateJavaScript(script, completionHandler: nil)
         }
+        bridge.attachSnapshot { [weak webView] completion in
+            guard let webView else {
+                completion(nil)
+                return
+            }
+            let configuration = WKSnapshotConfiguration()
+            configuration.rect = webView.bounds
+            webView.takeSnapshot(with: configuration) { image, error in
+                if let error {
+                    NSLog("[AssemView] snapshot failed: %@", error.localizedDescription)
+                }
+                completion(image)
+            }
+        }
 
         loadViewer(in: webView)
         return webView
@@ -76,6 +90,7 @@ struct ViewerWebView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "assemview")
+        coordinator.bridge.attachSnapshot(nil)
         coordinator.bridge.detach()
     }
 

@@ -47,7 +47,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Screen-space label de-overlap with dashed leader lines back to the measured geometry
 - Smart mode previews both B-Rep vertices and edges: vertex priority with an on-canvas Vertex/Edge type chip, edge preview when no vertex is within tolerance
 - Tapping a history record focuses the camera on its annotation with a short eased move
-- PDF measurement report: paginated table with document name, totals, exact/approx counts, per-row angle/accuracy/time
+- PDF measurement report: paginated table with document name, totals, exact/approx counts, per-row angle/accuracy/time, plus a full-page current-viewport snapshot
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
@@ -86,6 +86,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
 - Annotation labels use a simple vertical stacking pass; dense clusters can still push labels far from their geometry or off-screen.
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
+- The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
 - CSV/PDF exports use localized type names and timestamps. The PDF is text-only and does not include a viewport snapshot yet.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
@@ -95,7 +96,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. Add a viewport snapshot to the PDF report and annotation zoom presets.
+1. Add annotation zoom presets and a cropped/framed snapshot option.
 2. Per-face colors/materials (part-level colors are done).
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

@@ -86,8 +86,10 @@ struct ViewportView: View {
                     if let url = model.exportHistoryCSV() {
                         NSLog("[AssemView] history CSV: %@", url.path)
                     }
-                    if let url = model.exportHistoryPDF() {
-                        NSLog("[AssemView] history PDF: %@", url.path)
+                    Task {
+                        if let url = await model.exportHistoryPDF() {
+                            NSLog("[AssemView] history PDF: %@", url.path)
+                        }
                     }
                 }
             }

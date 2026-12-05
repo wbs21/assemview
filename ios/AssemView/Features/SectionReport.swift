@@ -19,7 +19,7 @@ enum SectionReport {
         ]
         let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
 
-        let rowsPerContentsPage = 28
+        let rowsPerContentsPage = 16
         let contentsPageCount = max(1, Int(ceil(Double(records.count) / Double(rowsPerContentsPage))))
         let firstSectionPage = 2 + contentsPageCount
 
@@ -166,35 +166,70 @@ enum SectionReport {
         let end = min(records.count, start + rowsPerPage)
         for index in start..<end {
             let record = records[index]
-            let rowY = y + CGFloat(index - start) * 24
+            let rowY = y + CGFloat(index - start) * 40
+            drawThumbnail(record.profile, in: CGRect(x: margin + 30, y: rowY + 3, width: 34, height: 34))
             drawText(
                 "\(index + 1)",
-                in: CGRect(x: margin + 6, y: rowY + 5, width: 28, height: 15),
+                in: CGRect(x: margin + 6, y: rowY + 12, width: 24, height: 15),
                 font: .systemFont(ofSize: 10, weight: .semibold),
                 color: secondaryColor
             )
             drawText(
                 record.label,
-                in: CGRect(x: margin + 34, y: rowY + 5, width: 250, height: 15),
+                in: CGRect(x: margin + 72, y: rowY + 6, width: 220, height: 15),
                 font: .systemFont(ofSize: 10, weight: .medium),
                 color: titleColor
             )
             drawText(
                 record.profile.areaText,
-                in: CGRect(x: margin + 300, y: rowY + 5, width: 170, height: 15),
+                in: CGRect(x: margin + 300, y: rowY + 12, width: 170, height: 15),
                 font: .systemFont(ofSize: 10, weight: .regular),
                 color: titleColor
             )
             drawText(
                 "\(firstSectionPage + index)",
-                in: CGRect(x: pageRect.maxX - margin - 54, y: rowY + 5, width: 54, height: 15),
+                in: CGRect(x: pageRect.maxX - margin - 54, y: rowY + 12, width: 54, height: 15),
                 font: .systemFont(ofSize: 10, weight: .regular),
                 color: secondaryColor,
                 alignment: .right
             )
             UIColor(white: 0.93, alpha: 1).setFill()
-            UIBezierPath(rect: CGRect(x: margin, y: rowY + 23, width: pageRect.width - margin * 2, height: 0.5)).fill()
+            UIBezierPath(rect: CGRect(x: margin, y: rowY + 39, width: pageRect.width - margin * 2, height: 0.5)).fill()
         }
+    }
+
+    private static func drawThumbnail(_ profile: SectionProfile, in rect: CGRect) {
+        let background = UIBezierPath(roundedRect: rect, cornerRadius: 4)
+        UIColor(white: 0.96, alpha: 1).setFill()
+        background.fill()
+
+        let points = profile.profiles.flatMap { $0 }
+        guard let first = points.first, first.count == 2 else { return }
+        var minX = first[0], maxX = first[0], minY = first[1], maxY = first[1]
+        for point in points where point.count == 2 {
+            minX = min(minX, point[0]); maxX = max(maxX, point[0])
+            minY = min(minY, point[1]); maxY = max(maxY, point[1])
+        }
+        let extent = max(maxX - minX, maxY - minY, 1)
+        let scale = min(rect.width / extent, rect.height / extent) * 0.82
+        let centerX = rect.midX - (minX + maxX) / 2 * scale
+        let centerY = rect.midY + (minY + maxY) / 2 * scale
+
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.saveGState()
+        background.addClip()
+        UIColor.black.setStroke()
+        for loop in profile.profiles {
+            guard loop.count >= 2 else { continue }
+            let path = UIBezierPath()
+            for (index, point) in loop.enumerated() where point.count == 2 {
+                let mapped = CGPoint(x: centerX + point[0] * scale, y: centerY - point[1] * scale)
+                if index == 0 { path.move(to: mapped) } else { path.addLine(to: mapped) }
+            }
+            path.lineWidth = 0.7
+            path.stroke()
+        }
+        context.restoreGState()
     }
 
     private static func drawSection(_ record: SectionRecord, index: Int, documentName: String?) {
@@ -291,27 +326,43 @@ enum SectionReport {
                         guard center.count == 2, radius > 0 else { continue }
                         var sweep = end - start
                         if sweep < 0 { sweep += 360 }
-                        let steps = max(8, min(180, Int(sweep / 3)))
-                        var points: [CGPoint] = []
-                        for step in 0...steps {
-                            let angle = (start + sweep * Double(step) / Double(steps)) * .pi / 180
-                            let u = center[0] + radius * cos(angle)
-                            let v = center[1] + radius * sin(angle)
-                            points.append(map(u, v))
+                        let centerPoint = map(center[0], center[1])
+                        if sweep >= 359.9 {
+                            let path = UIBezierPath(ovalIn: CGRect(
+                                x: centerPoint.x - radius * scale,
+                                y: centerPoint.y - radius * scale,
+                                width: radius * scale * 2,
+                                height: radius * scale * 2
+                            ))
+                            path.lineWidth = lineWidth
+                            path.stroke()
+                        } else {
+                            let path = UIBezierPath()
+                            path.addArc(
+                                withCenter: centerPoint,
+                                radius: radius * scale,
+                                startAngle: -start * .pi / 180,
+                                endAngle: -end * .pi / 180,
+                                clockwise: true
+                            )
+                            path.lineWidth = lineWidth
+                            path.stroke()
                         }
-                        stroke(points)
                         let key = featureKey(center, radius)
                         if seenFeatures.insert(key).inserted {
                             featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
                         }
                     case let .circle(center, radius):
                         guard center.count == 2, radius > 0 else { continue }
-                        var points: [CGPoint] = []
-                        for step in 0...72 {
-                            let angle = Double(step) / 72 * 2 * .pi
-                            points.append(map(center[0] + radius * cos(angle), center[1] + radius * sin(angle)))
-                        }
-                        stroke(points)
+                        let centerPoint = map(center[0], center[1])
+                        let path = UIBezierPath(ovalIn: CGRect(
+                            x: centerPoint.x - radius * scale,
+                            y: centerPoint.y - radius * scale,
+                            width: radius * scale * 2,
+                            height: radius * scale * 2
+                        ))
+                        path.lineWidth = lineWidth
+                        path.stroke()
                         let key = featureKey(center, radius)
                         if seenFeatures.insert(key).inserted {
                             featureAnnotations.append((center, radius, String(format: "Ø %.2f", radius * 2)))

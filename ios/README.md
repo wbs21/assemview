@@ -100,7 +100,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
 - Section history is session-only (up to 50 records). ZIP export uses store-only entries (no compression) and is generated on demand.
 - Restoring an axis record re-applies axis/offset/flip; restoring a custom face record re-applies the exact saved normal/point.
-- Section PDF pages draw exact line/arc/circle primitives; ellipse/spline loops use sampled polylines. Contents lists up to 28 sections per page and page numbers match the section pages.
+- Section PDF pages draw native line/arc/circle paths; ellipse/spline loops use sampled polylines. Contents lists up to 16 sections per page with 34 pt thumbnails, and page numbers match the section pages.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
 - DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Dimensions are drawing lines + TEXT, not associative DIMENSION entities.
 - Circle/arc features get `R`/`%%c` leader labels and center marks; duplicate split arcs are deduplicated by center+radius.
@@ -113,7 +113,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Section DXF export emits exact LINE/ARC/CIRCLE/ELLIPSE/SPLINE entities with layers, overall W/H dimension lines, arrowheads and area/perimeter/loop annotations; unsupported curves fall back to POLYLINE.
 - Section history keeps up to 50 measured profiles with unique SVG/DXF files, re-select (restoring the plane), share and delete.
 - Batch ZIP export packages all saved section SVG/DXF files plus `sections.csv`.
-- Section history PDF report: cover summary, paginated Contents page with labels/areas/page numbers, then one page per section with profile drawing, W/H dimensions and radius/diameter leaders. Line/arc/circle primitives are drawn exactly; ellipse/spline loops fall back to sampled polylines.
+- Section history PDF report: cover summary, paginated Contents page with profile thumbnails/labels/areas/page numbers, then one page per section with profile drawing, W/H dimensions and radius/diameter leaders. Line/arc/circle primitives are drawn as native PDF arcs; ellipse/spline loops fall back to sampled polylines.
 - Section SVG uses exact `A` arc commands and `<circle>` elements for lines/arcs/circles; ellipse/spline loops use the sampled profile polyline.
 - Section SVG includes grouped profile/dimension/feature-dimension/annotation layers, overall W/H dimension lines with arrow markers, radius/diameter leaders with center marks, and area/perimeter/loop text.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
@@ -122,7 +122,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. True associative DXF DIMENSION entities and section report thumbnails.
+1. True associative DXF DIMENSION entities and configurable report headers.
 2. Named angle references and reusable measurement presets.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

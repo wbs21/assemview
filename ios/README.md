@@ -40,7 +40,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Swift 6 strict concurrency, iOS 17+, iPhone + iPad
 - SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail
 - WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane, face-picked/three-point section, exact section profile area/perimeter with SVG/DXF export
-- Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping, STEP part colors
+- Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping with hover preview, STEP part colors
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language

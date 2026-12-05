@@ -733,6 +733,18 @@ function setDisplayMode(mode: DisplayMode): void {
 
 const measureGroup = new THREE.Group();
 scene.add(measureGroup);
+const snapMarker = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 16, 16),
+  new THREE.MeshBasicMaterial({
+    color: 0x58a6ff,
+    transparent: true,
+    opacity: 0.95,
+    depthTest: false,
+  }),
+);
+snapMarker.visible = false;
+snapMarker.renderOrder = 11;
+scene.add(snapMarker);
 let edgeHighlight: THREE.Line | null = null;
 let measureMode = false;
 const measurePoints: THREE.Vector3[] = [];
@@ -842,8 +854,24 @@ function findSnapPoint(clientX: number, clientY: number): { point: THREE.Vector3
   return best ? { point: best.point, partId: best.partId } : null;
 }
 
+function updateSnapMarker(clientX: number, clientY: number): void {
+  if (!measureMode) {
+    snapMarker.visible = false;
+    return;
+  }
+  const snap = findSnapPoint(clientX, clientY);
+  if (!snap) {
+    snapMarker.visible = false;
+    return;
+  }
+  snapMarker.position.copy(snap.point);
+  snapMarker.scale.setScalar(Math.max(modelDiagonal * 0.004, 0.5));
+  snapMarker.visible = true;
+}
+
 function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
   clearEdgeHighlight();
+  snapMarker.visible = false;
   if (measurePoints.length === 0) {
     clearMeasurement();
     measurePoints.push(point.clone());
@@ -1070,6 +1098,16 @@ function pick(clientX: number, clientY: number): {
 
 renderer.domElement.addEventListener('pointerdown', (event) => {
   pointerDownAt = { x: event.clientX, y: event.clientY };
+  snapMarker.visible = false;
+});
+
+renderer.domElement.addEventListener('pointermove', (event) => {
+  if (pointerDownAt) return;
+  updateSnapMarker(event.clientX, event.clientY);
+});
+
+renderer.domElement.addEventListener('pointerleave', () => {
+  snapMarker.visible = false;
 });
 
 renderer.domElement.addEventListener('pointerup', (event) => {
@@ -1543,6 +1581,7 @@ function setMeasureMode(enabled: boolean): void {
     measurePoints.length = 0;
     pendingDot = null;
     clearEdgeHighlight();
+    snapMarker.visible = false;
   }
 }
 

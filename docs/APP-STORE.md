@@ -68,6 +68,14 @@ STEP, STP, CAD, viewer, assembly, B-Rep, measure, section, DXF, SVG, OCCT,
 
 ## Privacy
 
+Privacy policy URL (replace with your GitHub Pages URL before submitting):
+
+```text
+https://<your-org>.github.io/AssemView/privacy.html
+```
+
+The policy source is `docs/PRIVACY.md` and `docs/privacy.html`.
+
 - No data collected.
 - No tracking.
 - No third-party analytics or advertising SDKs.
@@ -99,13 +107,21 @@ networking/WebKit primitives and no custom cryptography.
 4. Verify the privacy manifest is present in the archive.
 5. Add internal testers and collect crash/performance feedback.
 
-## Screenshot plan
+## Screenshots
 
-- iPhone: loaded assembly with tree and measurement card.
-- iPhone: section with profile card and SVG/DXF share.
-- iPhone: angle measurement with supplement.
-- iPad: sidebar tree + viewport.
-- iPad: measurement history and PDF share.
+Capture the current set with:
+
+```bash
+./scripts/capture-screenshots.sh
+```
+
+Files are written to `docs/screenshots/` (iPhone 1320×2868, iPad 2064×2752):
+
+- `en-iphone-measure.png` — edge/angle measurement on iPhone.
+- `en-iphone-section.png` — section profile and export card.
+- `en-iphone-history.png` — measurement history sheet.
+- `en-ipad-tree.png` — iPad sidebar tree + viewport.
+- `zh-iphone-measure.png` — Simplified Chinese measurement UI.
 
 ## Known limitations before a 1.0
 

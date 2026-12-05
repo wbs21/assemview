@@ -27,6 +27,7 @@ const T = {
   edgeHint: text('Tap an edge to measure its length', '点选一条边测量长度'),
   faceHint: text('Tap a face to inspect', '点选一个面查看信息'),
   angleHint: text('Tap two faces or edges to measure the angle', '点选两个面或边测量夹角'),
+  exactLabel: text('exact', '精确'),
   vertexSnap: text('Vertex', '顶点'),
   edgeSnap: text('Edge', '边'),
   sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
@@ -1434,7 +1435,7 @@ function showMeasurement(json: string, annotationId?: string): void {
     const targetLine = annotationId ? annotation?.line ?? null : lastMeasureLine;
     const targetLabel = annotationId ? annotation?.label ?? null : lastMeasureLabel;
     const unit = result.unit ?? 'mm';
-    const suffix = result.exact === false ? '' : ' · exact';
+    const suffix = result.exact === false ? '' : ` · ${T.exactLabel}`;
     if (result.points && result.points.length === 2 && targetLine) {
       const points = result.points.map((p) => new THREE.Vector3(p[0]!, p[1]!, p[2]!));
       targetLine.geometry.dispose();
@@ -1479,7 +1480,7 @@ function showEdgeMeasurement(
     line.renderOrder = 9;
     measureGroup.add(line);
     const midpoint = points[0]!.clone().lerp(points[points.length - 1]!, 0.3);
-    const suffix = result.exact === false ? '' : ' · exact';
+    const suffix = result.exact === false ? '' : ` · ${T.exactLabel}`;
     const label = makeLabel(midpoint, `${result.length.toFixed(2)} mm${suffix}`);
     annotations.set(id, { id, kind: 'edge', objects: [line, label], label, line });
     clearEdgeHighlight();

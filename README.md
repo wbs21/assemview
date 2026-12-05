@@ -70,5 +70,7 @@ See [ios/README.md](ios/README.md) for details.
 - License: MIT for the app; see `LICENSE`.
 - Third-party notices: `THIRD-PARTY-NOTICES.md`.
 - App Store/TestFlight checklist: `docs/APP-STORE.md`.
+- Privacy policy: `docs/PRIVACY.md` / `docs/privacy.html`.
+- Screenshots: run `./scripts/capture-screenshots.sh` (output in `docs/screenshots/`).
 - Privacy manifest: `ios/AssemView/Resources/PrivacyInfo.xcprivacy`.
 - Archive build: `DEVELOPMENT_TEAM=... ./scripts/archive-ios.sh`.

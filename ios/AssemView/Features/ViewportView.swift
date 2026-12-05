@@ -92,6 +92,9 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-SectionReportTitle") {
+                model.sectionReportTitle = "Custom Section Report"
+            }
             if ProcessInfo.processInfo.arguments.contains("-ExportSectionPDF") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
                     if let url = model.exportSectionHistoryPDF() {

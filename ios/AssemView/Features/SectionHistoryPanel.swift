@@ -16,6 +16,10 @@ struct SectionHistoryPanel: View {
                 } else {
                     List {
                         Section {
+                            TextField("Report Title", text: $model.sectionReportTitle)
+                                .textInputAutocapitalization(.words)
+                        }
+                        Section {
                             if let pdf = model.exportSectionHistoryPDF() {
                                 ShareLink(item: pdf) {
                                     Label("Export PDF", systemImage: "doc.richtext")

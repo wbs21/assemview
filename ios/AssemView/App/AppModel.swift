@@ -355,6 +355,7 @@ final class AppModel {
     var sectionIsCustom = false
     var sectionHistory: [SectionRecord] = []
     var isSectionHistoryPresented = false
+    var sectionReportTitle = L10n.text("AssemView Section Report")
     @ObservationIgnored private var currentSectionRecordID: String?
     @ObservationIgnored private var measuredSectionPlane: (normal: [Double], point: [Double])?
     var isLoading = false
@@ -841,7 +842,11 @@ final class AppModel {
     }
 
     func exportSectionHistoryPDF() -> URL? {
-        guard let data = SectionReport.makePDF(records: sectionHistory, documentName: lastFileName) else {
+        guard let data = SectionReport.makePDF(
+            records: sectionHistory,
+            documentName: lastFileName,
+            title: sectionReportTitle
+        ) else {
             return nil
         }
         let url = FileManager.default.temporaryDirectory

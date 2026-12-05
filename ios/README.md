@@ -42,6 +42,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane, face-picked/three-point section, exact section profile area/perimeter with SVG/DXF export
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping with hover preview, STEP part colors
 - Unified measurement modes: Smart / Distance / Angle / Edge / Face, with mode-specific hints and picking
+- Adaptive edge picking: view-scale-derived tolerance, touch 26 px / mouse 12–16 px, blue hover preview in Edge mode
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
@@ -73,6 +74,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Product assemblies expand through nested XCAF references; assemblies represented only by unnamed SOLID/COMPOUND subshapes are kept as one part.
 - Exact distance/angle, face info (type, area, radius), edge length and vertex snapping are wired through the C ABI; touch picking still needs device QA.
 - Angle mode reports the acute angle between the two face axes (0–90°).
+- Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
@@ -81,7 +83,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. Touch-friendly edge picking and pick tolerance tuning.
+1. Measurement history and persistent viewport annotations.
 2. Per-face colors/materials (part-level colors are done).
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

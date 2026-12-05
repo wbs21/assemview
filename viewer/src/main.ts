@@ -750,6 +750,8 @@ snapMarker.visible = false;
 snapMarker.renderOrder = 11;
 scene.add(snapMarker);
 let edgeHighlight: THREE.Line | null = null;
+let edgePreview: THREE.Line | null = null;
+let lastEdgePreviewAt = 0;
 let measureMode = false;
 type MeasureKind = 'smart' | 'distance' | 'angle' | 'edge' | 'face';
 let measureKind: MeasureKind = 'smart';
@@ -804,6 +806,48 @@ function highlightEdge(partId: string, edgeIndex: number): void {
   edgeHighlight.renderOrder = 12;
   edgeHighlight.frustumCulled = false;
   scene.add(edgeHighlight);
+}
+
+function clearEdgePreview(): void {
+  if (!edgePreview) return;
+  scene.remove(edgePreview);
+  edgePreview.geometry.dispose();
+  (edgePreview.material as THREE.Material).dispose();
+  edgePreview = null;
+}
+
+function previewEdge(partId: string, edgeIndex: number): void {
+  clearEdgePreview();
+  const points = partMap.get(partId)?.edgePoints.get(edgeIndex);
+  if (!points || points.length < 2) return;
+  edgePreview = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({
+      color: 0x58a6ff,
+      depthTest: false,
+      transparent: true,
+      opacity: 0.85,
+    }),
+  );
+  edgePreview.renderOrder = 11;
+  edgePreview.frustumCulled = false;
+  scene.add(edgePreview);
+}
+
+function updateEdgePreview(clientX: number, clientY: number, radius: number): void {
+  if (!measureMode || measureKind !== 'edge') {
+    clearEdgePreview();
+    return;
+  }
+  const now = performance.now();
+  if (now - lastEdgePreviewAt < 50) return;
+  lastEdgePreviewAt = now;
+  const hit = pick(clientX, clientY, radius);
+  if (hit && hit.edgeIndex !== null) {
+    previewEdge(hit.partId, hit.edgeIndex);
+  } else {
+    clearEdgePreview();
+  }
 }
 
 function makeDot(point: THREE.Vector3): THREE.Mesh {
@@ -1059,7 +1103,7 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerDownAt: { x: number; y: number } | null = null;
 
-function pick(clientX: number, clientY: number): {
+function pick(clientX: number, clientY: number, edgeRadiusPx = 0): {
   point: THREE.Vector3;
   partId: string;
   faceIndex: number;
@@ -1069,6 +1113,10 @@ function pick(clientX: number, clientY: number): {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  const cameraDistance = camera.position.distanceTo(controls.target);
+  const worldPerPixel =
+    (2 * Math.tan((camera.fov * Math.PI) / 360) * cameraDistance) / Math.max(rect.height, 1);
+  raycaster.params.Line.threshold = edgeRadiusPx > 0 ? worldPerPixel * edgeRadiusPx : 0;
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(root.children, true);
   for (const hit of hits) {
@@ -1109,6 +1157,7 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
   pointerDownAt = { x: event.clientX, y: event.clientY };
   if (event.pointerType === 'touch') {
     updateSnapMarker(event.clientX, event.clientY, 26);
+    updateEdgePreview(event.clientX, event.clientY, 26);
   } else {
     snapMarker.visible = false;
   }
@@ -1116,20 +1165,27 @@ renderer.domElement.addEventListener('pointerdown', (event) => {
 
 renderer.domElement.addEventListener('pointermove', (event) => {
   if (pointerDownAt) return;
-  updateSnapMarker(event.clientX, event.clientY, event.pointerType === 'mouse' ? 16 : 26);
+  const radius = event.pointerType === 'mouse' ? 16 : 26;
+  updateSnapMarker(event.clientX, event.clientY, radius);
+  updateEdgePreview(event.clientX, event.clientY, radius);
 });
 
 renderer.domElement.addEventListener('pointerleave', () => {
   snapMarker.visible = false;
+  clearEdgePreview();
 });
 
 renderer.domElement.addEventListener('pointerup', (event) => {
   if (!pointerDownAt) return;
   const moved = Math.hypot(event.clientX - pointerDownAt.x, event.clientY - pointerDownAt.y);
   pointerDownAt = null;
+  clearEdgePreview();
   if (moved > 6) return;
 
-  const hit = pick(event.clientX, event.clientY);
+  const edgeRadius = measureMode && (measureKind === 'edge' || measureKind === 'smart')
+    ? (event.pointerType === 'mouse' ? 12 : 26)
+    : 0;
+  const hit = pick(event.clientX, event.clientY, edgeRadius);
   if (sectionPickMode) {
     if (sectionPickMode === 'three') {
       if (hit) addSectionPickPoint(hit.point);
@@ -1198,6 +1254,8 @@ renderer.domElement.addEventListener('pointerup', (event) => {
 
 renderer.domElement.addEventListener('pointercancel', () => {
   pointerDownAt = null;
+  snapMarker.visible = false;
+  clearEdgePreview();
 });
 
 // --- Camera -------------------------------------------------------------
@@ -1638,6 +1696,7 @@ function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
     measurePoints.length = 0;
     pendingDot = null;
     clearEdgeHighlight();
+    clearEdgePreview();
     snapMarker.visible = false;
   }
 }

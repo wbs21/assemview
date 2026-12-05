@@ -245,6 +245,12 @@ struct SectionRecord: Identifiable, Equatable {
     let svgURL: URL?
     let dxfURL: URL?
     let label: String
+    let axis: SectionAxis?
+    let offset: Double?
+    let flipped: Bool
+    let isCustom: Bool
+    let normal: [Double]?
+    let point: [Double]?
 }
 
 struct FaceInfo: Equatable {
@@ -315,6 +321,7 @@ final class AppModel {
     var sectionHistory: [SectionRecord] = []
     var isSectionHistoryPresented = false
     @ObservationIgnored private var currentSectionRecordID: String?
+    @ObservationIgnored private var measuredSectionPlane: (normal: [Double], point: [Double])?
     var isLoading = false
     var loadProgress: Double = 0
     var loadStatus = ""
@@ -683,13 +690,20 @@ final class AppModel {
         sectionDXFURL = currentDXF
         currentSectionRecordID = id
 
+        let plane = measuredSectionPlane
         let record = SectionRecord(
             id: id,
             date: .now,
             profile: profile,
             svgURL: historySVG,
             dxfURL: historyDXF,
-            label: sectionLabel
+            label: sectionLabel,
+            axis: sectionAxis,
+            offset: sectionOffset,
+            flipped: sectionFlipped,
+            isCustom: sectionIsCustom,
+            normal: plane?.normal,
+            point: plane?.point
         )
         sectionHistory.insert(record, at: 0)
         if sectionHistory.count > 50 {
@@ -726,6 +740,27 @@ final class AppModel {
         sectionSVGURL = record.svgURL
         sectionDXFURL = record.dxfURL
         currentSectionRecordID = record.id
+        sectionPickMode = nil
+        bridge.setSectionPickMode(false)
+        isSectionEnabled = true
+
+        if record.isCustom,
+           let normal = record.normal,
+           let point = record.point,
+           normal.count == 3,
+           point.count == 3 {
+            sectionIsCustom = true
+            sectionFlipped = false
+            bridge.setSectionFromFaceExact(point: point, normal: normal)
+            status = L10n.text("Section plane restored")
+        } else if let axis = record.axis, let offset = record.offset {
+            sectionAxis = axis
+            sectionOffset = offset
+            sectionFlipped = record.flipped
+            sectionIsCustom = false
+            bridge.setSection(enabled: true, axis: axis.rawValue, offset: offset, flipped: record.flipped)
+            status = L10n.text("Section plane restored")
+        }
     }
 
     func exportSectionHistoryZIP() -> URL? {
@@ -791,6 +826,7 @@ final class AppModel {
         sectionSVGURL = nil
         sectionDXFURL = nil
         currentSectionRecordID = nil
+        measuredSectionPlane = nil
     }
 
 
@@ -1281,6 +1317,7 @@ final class AppModel {
         guard let normal = message["normal"] as? [Double],
               let point = message["point"] as? [Double],
               normal.count == 3, point.count == 3 else { return }
+        measuredSectionPlane = (normal, point)
         let kernel = self.kernel
         Task { [weak self] in
             do {
@@ -1824,6 +1861,7 @@ final class AppModel {
         measurementHistory.removeAll()
         sectionHistory.removeAll()
         currentSectionRecordID = nil
+        measuredSectionPlane = nil
         sectionPickMode = nil
         clearSectionProfile()
         isMeasuringSection = false

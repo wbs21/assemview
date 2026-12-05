@@ -78,6 +78,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-DemoSectionProfile` — open the sample, section it, measure the profile, and write SVG/DXF exports
 - `-OpenSectionHistory` — open the section panel and its saved-profile history
 - `-ExportSectionHistory` — write the section-history ZIP to the app temp directory and log its path
+- `-RestoreSectionHistory` — measure a section, change the plane, then restore the saved record
 - `-OpenSectionPanel` — open the section controls
 - `-OpenHistory` — open the measurement history sheet
 - `-FocusHistory` — open the sample, measure, and focus the newest history annotation
@@ -96,6 +97,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
 - Section history is session-only (up to 50 records). ZIP export uses store-only entries (no compression) and is generated on demand.
+- Restoring an axis record re-applies axis/offset/flip; restoring a custom face record re-applies the exact saved normal/point.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
 - DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Dimensions are drawing lines + TEXT, not associative DIMENSION entities.
 - Circle/arc features get `R`/`%%c` leader labels and center marks; duplicate split arcs are deduplicated by center+radius.
@@ -106,7 +108,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Picking any face now uses the exact local B-Rep surface normal and projected point, including cylindrical/spherical faces; mesh normals remain as a fallback.
 - Section DXF export emits exact LINE/ARC/CIRCLE/ELLIPSE/SPLINE entities with layers, overall W/H dimension lines, arrowheads and area/perimeter/loop annotations; unsupported curves fall back to POLYLINE.
-- Section history keeps up to 50 measured profiles with unique SVG/DXF files, re-select, share and delete.
+- Section history keeps up to 50 measured profiles with unique SVG/DXF files, re-select (restoring the plane), share and delete.
 - Batch ZIP export packages all saved section SVG/DXF files plus `sections.csv`.
 - Section SVG uses exact `A` arc commands and `<circle>` elements for lines/arcs/circles; ellipse/spline loops use the sampled profile polyline.
 - Section SVG includes grouped profile/dimension/feature-dimension/annotation layers, overall W/H dimension lines with arrow markers, radius/diameter leaders with center marks, and area/perimeter/loop text.
@@ -117,6 +119,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 ## Next
 
 1. True associative DXF DIMENSION entities and directed angles with a user-picked reference direction.
-2. Restore the section plane when selecting a history record.
+2. Section PDF report collection and batch plane presets.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

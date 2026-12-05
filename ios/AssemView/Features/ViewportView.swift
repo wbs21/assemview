@@ -81,6 +81,17 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-RestoreSectionHistory") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.setSectionAxis(.y)
+                    model.setSectionOffset(0.2)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
+                    if let record = model.sectionHistory.first {
+                        model.selectSectionRecord(record)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-ExportSectionHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
                     if let url = model.exportSectionHistoryZIP() {

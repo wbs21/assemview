@@ -44,6 +44,11 @@ final class KernelClient: @unchecked Sendable {
         return caches.appendingPathComponent("Kernel/Meshes", isDirectory: true)
     }
 
+    var modelsDirectory: URL {
+        let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return caches.appendingPathComponent("Kernel/Models", isDirectory: true)
+    }
+
     var cacheRoot: URL {
         let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         return caches.appendingPathComponent("Kernel/Cache", isDirectory: true)
@@ -230,6 +235,16 @@ final class KernelClient: @unchecked Sendable {
         defer { lock.unlock() }
         if let document {
             av_document_cancel(document)
+        }
+    }
+
+    func cleanupModels(keeping current: URL) {
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: modelsDirectory,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for file in contents where file.lastPathComponent != current.lastPathComponent {
+            try? fileManager.removeItem(at: file)
         }
     }
 

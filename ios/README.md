@@ -70,11 +70,11 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
 - Reopening a file still parses STEP for exact B-Rep measurement, but reuses the cached tessellation.
-- Old cache entries are evicted after a successful load; model copies remain in the cache.
+- Old cache entries are evicted after a successful load; only the current model copy is kept.
 
 ## Next
 
 1. Add per-face colors/materials (part-level colors are done).
 2. Extend exact measurement to edges/vertices with snapping.
-3. Section profile caching and import into other tools.
+3. Section profile import into other tools and DXF arc entities.
 4. TestFlight, privacy manifest, App Store signing.

@@ -412,6 +412,7 @@ final class AppModel {
         let svg = """
         <?xml version="1.0" encoding="UTF-8"?>
         <svg xmlns="http://www.w3.org/2000/svg" width="\(width)mm" height="\(height)mm" viewBox="0 0 \(width) \(height)">
+          <metadata>area=\(profile.area) mm2; perimeter=\(profile.perimeter) mm; loops=\(profile.loops)</metadata>
           <path d="\(path)" fill="none" stroke="#000000" stroke-width="0.35"/>
         </svg>
         """
@@ -425,14 +426,63 @@ final class AppModel {
     }
 
     private func writeSectionDXF(_ profile: SectionProfile) -> URL? {
-        var output = "0\nSECTION\n2\nENTITIES\n"
+        var output = """
+        0
+        SECTION
+        2
+        HEADER
+        9
+        $ACADVER
+        1
+        AC1009
+        9
+        $INSUNITS
+        70
+        4
+        9
+        $MEASUREMENT
+        70
+        1
+        0
+        ENDSEC
+        0
+        SECTION
+        2
+        TABLES
+        0
+        TABLE
+        2
+        LAYER
+        70
+        1
+        0
+        LAYER
+        2
+        SECTION
+        70
+        0
+        62
+        7
+        6
+        CONTINUOUS
+        0
+        ENDTAB
+        0
+        ENDSEC
+        0
+        SECTION
+        2
+        ENTITIES
+
+        """
         for loop in profile.profiles {
-            for index in 0..<(loop.count - 1) {
-                let a = loop[index]
-                let b = loop[index + 1]
-                guard a.count == 2, b.count == 2 else { continue }
-                output += "0\nLINE\n8\nSECTION\n10\n\(a[0])\n20\n\(a[1])\n30\n0\n11\n\(b[0])\n21\n\(b[1])\n31\n0\n"
+            guard loop.count >= 2 else { continue }
+            output += "0\nPOLYLINE\n8\nSECTION\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
+            let vertices = loop.last == loop.first ? Array(loop.dropLast()) : loop
+            for point in vertices where point.count == 2 {
+                output += "0\nVERTEX\n8\nSECTION\n10\n\(point[0])\n20\n\(point[1])\n30\n0\n"
             }
+            output += "0\nSEQEND\n8\nSECTION\n"
         }
         output += "0\nENDSEC\n0\nEOF\n"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.dxf")
@@ -826,6 +876,7 @@ final class AppModel {
         try fileManager.createDirectory(at: models, withIntermediateDirectories: true)
         let destination = models.appendingPathComponent("\(UUID().uuidString)-\(url.lastPathComponent)")
         try fileManager.copyItem(at: url, to: destination)
+        kernel.cleanupModels(keeping: destination)
         return destination
     }
 

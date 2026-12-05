@@ -680,14 +680,20 @@ final class AppModel {
             minX = min(minX, point[0]); maxX = max(maxX, point[0])
             minY = min(minY, point[1]); maxY = max(maxY, point[1])
         }
-        let padding = max((maxX - minX) * 0.03, 1.0)
-        let width = max(maxX - minX + padding * 2, 1)
-        let height = max(maxY - minY + padding * 2, 1)
-        let sx: (Double) -> Double = { $0 - minX + padding }
-        let sy: (Double) -> Double = { maxY - $0 + padding }
+
+        let extent = max(maxX - minX, maxY - minY, 1)
+        let margin = max(extent * 0.12, 4)
+        let canvasMinX = minX - margin
+        let canvasMaxY = maxY + margin
+        let width = maxX - minX + margin * 2
+        let height = maxY - minY + margin * 2
+        let sx: (Double) -> Double = { $0 - canvasMinX }
+        let sy: (Double) -> Double = { canvasMaxY - $0 }
         let number: (Double) -> String = { value in
             String(format: "%.4f", value)
         }
+        let strokeWidth = max(extent * 0.0001, 0.2)
+        let textHeight = max(extent * 0.022, 2.5)
 
         var pathParts: [String] = []
         var circles: [String] = []
@@ -762,14 +768,54 @@ final class AppModel {
             }
         }
 
+        let dimensionY = minY - margin * 0.45
+        let dimensionX = minX - margin * 0.45
+        let dimensionYCanvas = sy(dimensionY)
+        let dimensionXCanvas = sx(dimensionX)
+        let midpointX = (sx(minX) + sx(maxX)) / 2
+        let midpointY = (sy(minY) + sy(maxY)) / 2
+        var dimensions = ""
+        dimensions += "<line x1=\"\(number(sx(minX)))\" y1=\"\(number(sy(minY)))\" x2=\"\(number(sx(minX)))\" y2=\"\(number(dimensionYCanvas))\"/>"
+        dimensions += "<line x1=\"\(number(sx(maxX)))\" y1=\"\(number(sy(minY)))\" x2=\"\(number(sx(maxX)))\" y2=\"\(number(dimensionYCanvas))\"/>"
+        dimensions += "<line x1=\"\(number(sx(minX)))\" y1=\"\(number(dimensionYCanvas))\" x2=\"\(number(sx(maxX)))\" y2=\"\(number(dimensionYCanvas))\" marker-start=\"url(#arrow)\" marker-end=\"url(#arrow)\"/>"
+        dimensions += "<line x1=\"\(number(sx(minX)))\" y1=\"\(number(sy(minY)))\" x2=\"\(number(dimensionXCanvas))\" y2=\"\(number(sy(minY)))\"/>"
+        dimensions += "<line x1=\"\(number(sx(minX)))\" y1=\"\(number(sy(maxY)))\" x2=\"\(number(dimensionXCanvas))\" y2=\"\(number(sy(maxY)))\"/>"
+        dimensions += "<line x1=\"\(number(dimensionXCanvas))\" y1=\"\(number(sy(minY)))\" x2=\"\(number(dimensionXCanvas))\" y2=\"\(number(sy(maxY)))\" marker-start=\"url(#arrow)\" marker-end=\"url(#arrow)\"/>"
+        let widthLabel = String(format: "W %.2f mm", maxX - minX)
+        let heightLabel = String(format: "H %.2f mm", maxY - minY)
+        dimensions += "<text x=\"\(number(midpointX))\" y=\"\(number(dimensionYCanvas + textHeight * 1.5))\" text-anchor=\"middle\" stroke=\"none\" fill=\"#000000\" font-size=\"\(number(textHeight))\">\(widthLabel)</text>"
+        dimensions += "<text x=\"\(number(dimensionXCanvas - textHeight * 1.1))\" y=\"\(number(midpointY))\" text-anchor=\"middle\" stroke=\"none\" fill=\"#000000\" font-size=\"\(number(textHeight))\" transform=\"rotate(-90 \(number(dimensionXCanvas - textHeight * 1.1)) \(number(midpointY)))\">\(heightLabel)</text>"
+
+        var annotations = ""
+        let annotationX = sx(minX)
+        var annotationY = sy(maxY) - margin * 0.55
+        annotations += "<text x=\"\(number(annotationX))\" y=\"\(number(annotationY))\">AREA \(String(format: "%.2f", profile.area)) mm2</text>"
+        annotationY += textHeight * 1.5
+        annotations += "<text x=\"\(number(annotationX))\" y=\"\(number(annotationY))\">PERIMETER \(String(format: "%.2f", profile.perimeter)) mm</text>"
+        annotationY += textHeight * 1.5
+        annotations += "<text x=\"\(number(annotationX))\" y=\"\(number(annotationY))\">LOOPS \(profile.loops)</text>"
+
         let path = pathParts.joined(separator: " ")
-        let circlesMarkup = circles.joined(separator: "\n  ")
+        let circlesMarkup = circles.joined(separator: "\n    ")
         let svg = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <svg xmlns="http://www.w3.org/2000/svg" width="\(width)mm" height="\(height)mm" viewBox="0 0 \(width) \(height)">
+        <svg xmlns="http://www.w3.org/2000/svg" width="\(number(width))mm" height="\(number(height))mm" viewBox="0 0 \(number(width)) \(number(height))">
           <metadata>area=\(profile.area) mm2; perimeter=\(profile.perimeter) mm; loops=\(profile.loops)</metadata>
-          <path d="\(path)" fill="none" stroke="#000000" stroke-width="0.35"/>
-          \(circlesMarkup)
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#000000"/>
+            </marker>
+          </defs>
+          <g id="section-profile" fill="none" stroke="#000000" stroke-width="\(number(strokeWidth))">
+            <path d="\(path)"/>
+            \(circlesMarkup)
+          </g>
+          <g id="dimensions" fill="none" stroke="#000000" stroke-width="\(number(strokeWidth))">
+            \(dimensions)
+          </g>
+          <g id="annotations" fill="#000000" font-size="\(number(textHeight))" font-family="Helvetica, Arial, sans-serif">
+            \(annotations)
+          </g>
         </svg>
         """
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.svg")

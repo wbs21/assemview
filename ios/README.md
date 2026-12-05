@@ -94,12 +94,13 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
+- DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `ANNOTATION`. Dimensions are drawing lines + TEXT, not associative DIMENSION entities.
 - Polyline primitives are emitted for every unsupported edge, so DXF exports do not drop curve-only loops.
 - CSV/PDF exports use localized type names and timestamps. CSV includes an `Angle` and `Supplement` column; the PDF shows `acute / supplement` in the angle column.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Picking any face now uses the exact local B-Rep surface normal and projected point, including cylindrical/spherical faces; mesh normals remain as a fallback.
-- Section DXF export now emits exact LINE/ARC/CIRCLE/ELLIPSE/SPLINE entities; Bezier, hyperbola, parabola and unsupported curves fall back to POLYLINE.
+- Section DXF export emits exact LINE/ARC/CIRCLE/ELLIPSE/SPLINE entities with layers, overall W/H dimension lines, arrowheads and area/perimeter/loop annotations; unsupported curves fall back to POLYLINE.
 - Section SVG uses exact `A` arc commands and `<circle>` elements for lines/arcs/circles; ellipse/spline loops use the sampled profile polyline.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
 - Reopening a file still parses STEP for exact B-Rep measurement, but reuses the cached tessellation.
@@ -107,7 +108,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. DXF layered dimensions and Bezier/hyperbola/parabola support.
+1. True associative DXF DIMENSION entities and Bezier/hyperbola/parabola support.
 2. Directed angles with a user-picked reference direction.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

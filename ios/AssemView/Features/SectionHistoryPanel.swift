@@ -15,20 +15,29 @@ struct SectionHistoryPanel: View {
                     )
                 } else {
                     List {
-                        ForEach(model.sectionHistory) { record in
-                            row(record)
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    model.selectSectionRecord(record)
-                                    dismiss()
+                        Section {
+                            if let zip = model.exportSectionHistoryZIP() {
+                                ShareLink(item: zip) {
+                                    Label("Export All (ZIP)", systemImage: "archivebox")
                                 }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        model.removeSectionRecord(record)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
+                            }
+                        }
+                        Section {
+                            ForEach(model.sectionHistory) { record in
+                                row(record)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        model.selectSectionRecord(record)
+                                        dismiss()
                                     }
-                                }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        Button(role: .destructive) {
+                                            model.removeSectionRecord(record)
+                                        } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }
+                                    }
+                            }
                         }
                     }
                     .listStyle(.insetGrouped)

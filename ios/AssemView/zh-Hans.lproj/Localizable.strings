@@ -160,3 +160,5 @@
 "Section History" = "剖切历史";
 "No saved sections" = "暂无已保存剖面";
 "Measure a section profile to save it here." = "测量剖面后会保存在这里。";
+
+"Export All (ZIP)" = "全部导出 (ZIP)";

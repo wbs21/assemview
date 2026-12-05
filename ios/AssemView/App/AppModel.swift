@@ -728,6 +728,51 @@ final class AppModel {
         currentSectionRecordID = record.id
     }
 
+    func exportSectionHistoryZIP() -> URL? {
+        guard !sectionHistory.isEmpty else { return nil }
+        let formatter = ISO8601DateFormatter()
+        var entries: [ZipWriter.Entry] = []
+        var csv = "Label,Area mm2,Perimeter mm,Loops,Timestamp,SVG,DXF\n"
+
+        func csvField(_ value: String) -> String {
+            "\"\(value.replacingOccurrences(of: "\"", with: "\"\""))\""
+        }
+
+        for (index, record) in sectionHistory.enumerated() {
+            let base = String(format: "section-%02d-%@", index + 1, String(record.id.prefix(8)))
+            var svgName = ""
+            var dxfName = ""
+            if let svgURL = record.svgURL, let data = try? Data(contentsOf: svgURL) {
+                svgName = "\(base).svg"
+                entries.append(ZipWriter.Entry(name: svgName, data: data))
+            }
+            if let dxfURL = record.dxfURL, let data = try? Data(contentsOf: dxfURL) {
+                dxfName = "\(base).dxf"
+                entries.append(ZipWriter.Entry(name: dxfName, data: data))
+            }
+            csv += [
+                csvField(record.label),
+                String(format: "%.4f", record.profile.area),
+                String(format: "%.4f", record.profile.perimeter),
+                "\(record.profile.loops)",
+                csvField(formatter.string(from: record.date)),
+                csvField(svgName),
+                csvField(dxfName)
+            ].joined(separator: ",") + "\n"
+        }
+
+        entries.append(ZipWriter.Entry(name: "sections.csv", data: Data(csv.utf8)))
+        guard let data = ZipWriter.create(entries: entries) else { return nil }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("assemview-sections.zip")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
     func clearSectionHistory() {
         for record in sectionHistory {
             removeSectionFiles(record)

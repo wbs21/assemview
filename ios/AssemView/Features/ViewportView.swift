@@ -81,6 +81,13 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-ExportSectionHistory") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 13) {
+                    if let url = model.exportSectionHistoryZIP() {
+                        NSLog("[AssemView] section ZIP: %@", url.path)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-ExportHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
                     if let url = model.exportHistoryCSV() {

@@ -102,6 +102,7 @@ struct KernelMesh: Sendable {
     let id: String
     let name: String
     let url: String
+    let fileName: String
     let color: [Double]?
 }
 
@@ -378,6 +379,13 @@ final class AppModel {
 
         loadTask = Task { [weak self] in
             do {
+                let hash = try await Task.detached(priority: .userInitiated) {
+                    try kernel.fileHash(url)
+                }.value
+                try Task.checkCancellation()
+
+                // Native B-Rep is still needed for exact measurement; the cache
+                // only skips tessellation.
                 let treeJSON = try await Task.detached(priority: .userInitiated) {
                     try kernel.open(path: url.path)
                 }.value
@@ -391,6 +399,48 @@ final class AppModel {
                     throw KernelError(message: "The STEP file contains no parts")
                 }
 
+                if let cached = kernel.cachedModel(hash: hash) {
+                    NSLog("[AssemView] cache hit: %@", hash)
+                    await MainActor.run {
+                        guard let self, self.loadToken == token else { return }
+                        self.applyTree(treeJSON)
+                        self.isDemo = false
+                        self.bridge.beginModel(treeJSON)
+                        self.loadStatus = L10n.text("Loading cached meshes…")
+                        self.status = self.loadStatus
+                        self.loadProgress = 0
+                    }
+
+                    for (index, mesh) in cached.meshes.enumerated() {
+                        try Task.checkCancellation()
+                        let url = "assemview://viewer/mesh/\(mesh.file)"
+                        let part = KernelMesh(
+                            id: mesh.id,
+                            name: mesh.name,
+                            url: url,
+                            fileName: mesh.file,
+                            color: mesh.color
+                        )
+                        await MainActor.run {
+                            guard let self, self.loadToken == token else { return }
+                            if let json = self.meshJSON(part) {
+                                self.bridge.addModelPart(json)
+                            }
+                            self.loadProgress = Double(index + 1) / Double(cached.meshes.count)
+                        }
+                    }
+
+                    await MainActor.run {
+                        guard let self, self.loadToken == token else { return }
+                        self.bridge.endModel()
+                        self.isLoading = false
+                        self.loadProgress = 0
+                        self.loadStatus = ""
+                        self.status = L10n.text("Model loaded")
+                    }
+                    return
+                }
+
                 await MainActor.run {
                     guard let self, self.loadToken == token else { return }
                     self.applyTree(treeJSON)
@@ -401,7 +451,7 @@ final class AppModel {
                     self.loadProgress = 0
                 }
 
-                var produced: [URL] = []
+                var produced: [KernelMesh] = []
                 let slowLoad = ProcessInfo.processInfo.arguments.contains("-SlowLoad")
                 for (index, part) in parts.enumerated() {
                     try Task.checkCancellation()
@@ -411,18 +461,19 @@ final class AppModel {
                     let file = try await Task.detached(priority: .userInitiated) {
                         try kernel.tessellate(
                             nodeID: part.id,
-                            fileName: "part-\(UUID().uuidString).bin"
+                            fileName: "\(hash)-part-\(index).bin"
                         )
                     }.value
                     try Task.checkCancellation()
-                    produced.append(file)
-
                     let mesh = KernelMesh(
                         id: part.id,
                         name: part.name,
                         url: "assemview://viewer/mesh/\(file.lastPathComponent)",
+                        fileName: file.lastPathComponent,
                         color: part.color
                     )
+                    produced.append(mesh)
+
                     await MainActor.run {
                         guard let self, self.loadToken == token else { return }
                         if let json = self.meshJSON(mesh) {
@@ -439,6 +490,10 @@ final class AppModel {
                 }
 
                 let cancelled = Task.isCancelled
+                if !cancelled {
+                    try kernel.saveCache(hash: hash, treeJSON: treeJSON, meshes: produced)
+                    kernel.evictCaches(keeping: hash)
+                }
                 await MainActor.run {
                     guard let self, self.loadToken == token else { return }
                     self.bridge.endModel()
@@ -448,7 +503,6 @@ final class AppModel {
                     self.status = cancelled
                         ? L10n.text("Loading cancelled")
                         : L10n.text("Model loaded")
-                    kernel.cleanupMeshes(keeping: produced)
                 }
             } catch {
                 let cancelled = Task.isCancelled

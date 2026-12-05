@@ -41,6 +41,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail
 - WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info, STEP part colors
+- File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
 - Custom `assemview://viewer/...` scheme for bundled assets and `mesh/...` for native meshes
@@ -65,7 +66,8 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Exact distance/angle and face info (type, area, radius) are wired through the C ABI; edge/vertex picking is next.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
-- Old mesh cache files are evicted after a successful load; the model copy remains in the cache.
+- Reopening a file still parses STEP for exact B-Rep measurement, but reuses the cached tessellation.
+- Old cache entries are evicted after a successful load; model copies remain in the cache.
 
 ## Next
 

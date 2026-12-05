@@ -1,8 +1,29 @@
+import CryptoKit
 import Foundation
 
 struct KernelError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
+}
+
+struct CachedMesh: Codable, Sendable {
+    let id: String
+    let name: String
+    let file: String
+    let color: [Double]?
+}
+
+struct CachedManifest: Codable, Sendable {
+    let version: Int
+    let kernel: String
+    let deflection: Double
+    let tree: String
+    let meshes: [CachedMesh]
+}
+
+struct CachedModel: Sendable {
+    let treeJSON: String
+    let meshes: [CachedMesh]
 }
 
 /// Thin Swift wrapper around the native OCCT C ABI.
@@ -15,13 +36,92 @@ final class KernelClient: @unchecked Sendable {
     private let lock = NSLock()
     private let fileManager = FileManager.default
 
+    static let linearDeflection = 0.12
+    static let angularDeflection = 0.5
+
     var meshDirectory: URL {
         let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         return caches.appendingPathComponent("Kernel/Meshes", isDirectory: true)
     }
 
+    var cacheRoot: URL {
+        let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        return caches.appendingPathComponent("Kernel/Cache", isDirectory: true)
+    }
+
     var version: String {
         String(cString: av_version())
+    }
+
+    func fileHash(_ url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while true {
+            let data = try handle.read(upToCount: 1 << 20) ?? Data()
+            if data.isEmpty { break }
+            hasher.update(data: data)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    func cachedModel(hash: String) -> CachedModel? {
+        let directory = cacheRoot.appendingPathComponent(hash, isDirectory: true)
+        let manifestURL = directory.appendingPathComponent("manifest.json")
+        let treeURL = directory.appendingPathComponent("tree.json")
+        guard let manifestData = try? Data(contentsOf: manifestURL),
+              let manifest = try? JSONDecoder().decode(CachedManifest.self, from: manifestData),
+              manifest.version == 1,
+              manifest.kernel == version,
+              abs(manifest.deflection - Self.linearDeflection) < 1e-9,
+              let treeData = try? Data(contentsOf: treeURL),
+              let treeJSON = String(data: treeData, encoding: .utf8) else {
+            return nil
+        }
+        for mesh in manifest.meshes {
+            let file = meshDirectory.appendingPathComponent(mesh.file)
+            guard fileManager.fileExists(atPath: file.path) else { return nil }
+        }
+        return CachedModel(treeJSON: treeJSON, meshes: manifest.meshes)
+    }
+
+    func saveCache(hash: String, treeJSON: String, meshes: [KernelMesh]) throws {
+        let directory = cacheRoot.appendingPathComponent(hash, isDirectory: true)
+        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data(treeJSON.utf8).write(to: directory.appendingPathComponent("tree.json"), options: .atomic)
+
+        let cachedMeshes = meshes.map {
+            CachedMesh(id: $0.id, name: $0.name, file: $0.fileName, color: $0.color)
+        }
+        let manifest = CachedManifest(
+            version: 1,
+            kernel: version,
+            deflection: Self.linearDeflection,
+            tree: "tree.json",
+            meshes: cachedMeshes
+        )
+        let data = try JSONEncoder().encode(manifest)
+        try data.write(to: directory.appendingPathComponent("manifest.json"), options: .atomic)
+    }
+
+    func evictCaches(keeping hash: String) {
+        if let contents = try? fileManager.contentsOfDirectory(
+            at: cacheRoot,
+            includingPropertiesForKeys: nil
+        ) {
+            for directory in contents where directory.lastPathComponent != hash {
+                try? fileManager.removeItem(at: directory)
+            }
+        }
+        if let meshes = try? fileManager.contentsOfDirectory(
+            at: meshDirectory,
+            includingPropertiesForKeys: nil
+        ) {
+            let prefix = "\(hash)-"
+            for file in meshes where !file.lastPathComponent.hasPrefix(prefix) {
+                try? fileManager.removeItem(at: file)
+            }
+        }
     }
 
     func open(path: String) throws -> String {
@@ -30,8 +130,8 @@ final class KernelClient: @unchecked Sendable {
         closeLocked()
 
         var options = av_tessellation_options(
-            linear_deflection: 0.12,
-            angular_deflection: 0.5,
+            linear_deflection: Self.linearDeflection,
+            angular_deflection: Self.angularDeflection,
             parallel: 1
         )
         let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)

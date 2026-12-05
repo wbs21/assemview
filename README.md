@@ -5,7 +5,7 @@ Free, open-source, fully local 3D STEP viewer.
 - **iOS first, Android second, no desktop**
 - STEP AP203 / AP214 / AP242 via OpenCascade (OCCT)
 - Assembly tree, hide/isolate, one-tap exploded view, section with caps
-- Progressive, cancellable per-part loading
+- Progressive, cancellable per-part loading with SHA-256 file cache
 - B-Rep accurate measurement (distance, angle, face type/area/radius)
 - STEP part colors
 - Files never leave the device; offline on iPhone / iPad / Android

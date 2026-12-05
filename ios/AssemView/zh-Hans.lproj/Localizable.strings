@@ -82,3 +82,5 @@
 "Loading cancelled" = "已取消加载";
 
 "Loading" = "加载中";
+
+"Loading cached meshes…" = "正在加载缓存网格…";

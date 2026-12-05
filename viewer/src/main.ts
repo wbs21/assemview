@@ -847,6 +847,12 @@ function measureSection(): void {
   });
 }
 
+function debugEdgeMeasure(): void {
+  post('edgeMeasureRequest', {
+    a: { nodeId: 'root/0/0', edgeIndex: 0 },
+  });
+}
+
 function debugSectionThreePoints(): void {
   if (sectionBox.isEmpty()) return;
   const min = sectionBox.min;
@@ -906,6 +912,7 @@ function pick(clientX: number, clientY: number): {
   partId: string;
   faceIndex: number;
   normal: THREE.Vector3 | null;
+  edgeIndex: number | null;
 } | null {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -915,6 +922,15 @@ function pick(clientX: number, clientY: number): {
   for (const hit of hits) {
     const partId = hit.object.userData.partId as string | undefined;
     if (!partId || !hit.point) continue;
+
+    if (hit.object.userData.isPickEdge) {
+      const edgeIds = hit.object.userData.edgeIds as number[] | undefined;
+      const edgeIndex = edgeIds && hit.index !== undefined ? edgeIds[hit.index] ?? -1 : -1;
+      if (edgeIndex >= 0) {
+        return { point: hit.point.clone(), partId, faceIndex: -1, normal: null, edgeIndex };
+      }
+    }
+
     let faceIndex = -1;
     const ranges = hit.object.userData.faceRanges as Uint32Array | undefined;
     const stride = (hit.object.userData.faceStride as number | undefined) ?? 3;
@@ -932,7 +948,7 @@ function pick(clientX: number, clientY: number): {
     const normal = hit.face && hit.object
       ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize()
       : null;
-    return { point: hit.point.clone(), partId, faceIndex, normal };
+    return { point: hit.point.clone(), partId, faceIndex, normal, edgeIndex: null };
   }
   return null;
 }
@@ -964,8 +980,17 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     if (!measureMode) selectPart(null);
     return;
   }
-  if (measureMode) addMeasurePoint(hit.point, hit.partId, hit.faceIndex, hit.partId);
-  else selectPart(hit.partId);
+  if (measureMode) {
+    if (hit.edgeIndex !== null) {
+      post('edgeMeasureRequest', {
+        a: { nodeId: hit.partId, edgeIndex: hit.edgeIndex },
+      });
+    } else {
+      addMeasurePoint(hit.point, hit.partId, hit.faceIndex, hit.partId);
+    }
+  } else {
+    selectPart(hit.partId);
+  }
 });
 
 renderer.domElement.addEventListener('pointercancel', () => {
@@ -1075,6 +1100,13 @@ interface NativeMeshDef {
   name: string;
   url: string;
   color?: number[];
+  edges?: string;
+}
+
+interface NativeEdge {
+  i: number;
+  length: number;
+  points: number[][];
 }
 
 interface NativeModelPayload {
@@ -1087,6 +1119,7 @@ function createPartGroup(
   name: string,
   parsed: ReturnType<typeof parseAssemViewMesh>,
   color: THREE.Color,
+  edgesJSON?: string,
 ): PartRecord {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(parsed.positions, 3));
@@ -1143,6 +1176,42 @@ function createPartGroup(
   group.name = name;
   group.add(mesh);
 
+  if (edgesJSON) {
+    try {
+      const edgeData = JSON.parse(edgesJSON) as { edges: NativeEdge[] };
+      const positions: number[] = [];
+      const edgeIds: number[] = [];
+      for (const edge of edgeData.edges) {
+        for (let j = 0; j < edge.points.length - 1; j += 1) {
+          const a = edge.points[j]!;
+          const b = edge.points[j + 1]!;
+          positions.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!);
+          edgeIds.push(edge.i);
+        }
+      }
+      if (positions.length > 0) {
+        const pickGeometry = new THREE.BufferGeometry();
+        pickGeometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        const pickLine = new THREE.LineSegments(
+          pickGeometry,
+          new THREE.LineBasicMaterial({
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            depthTest: false,
+          }),
+        );
+        pickLine.userData.isPickEdge = true;
+        pickLine.userData.partId = id;
+        pickLine.userData.edgeIds = edgeIds;
+        pickLine.frustumCulled = false;
+        group.add(pickLine);
+      }
+    } catch (error) {
+      console.debug('[assemview] edge data skipped', error);
+    }
+  }
+
   const triangleCount = parsed.indices.length / 3;
   if (triangleCount <= 120_000) {
     const edge = new THREE.LineSegments(
@@ -1164,7 +1233,10 @@ function createPartGroup(
     name,
     group,
     meshes: [mesh],
-    edges: group.children.filter((child): child is THREE.LineSegments => child instanceof THREE.LineSegments),
+    edges: group.children.filter(
+      (child): child is THREE.LineSegments =>
+        child instanceof THREE.LineSegments && child.userData.isEdge === true,
+    ),
     home: group.position.clone(),
     center: new THREE.Vector3(),
     direction: new THREE.Vector3(0, 1, 0),
@@ -1200,7 +1272,7 @@ async function addModelPart(json: string): Promise<void> {
     const color = def.color && def.color.length === 3
       ? new THREE.Color(def.color[0], def.color[1], def.color[2]).convertSRGBToLinear()
       : new THREE.Color(palette[allParts.length % palette.length]!);
-    createPartGroup(def.id, def.name, parsed, color);
+    createPartGroup(def.id, def.name, parsed, color, def.edges);
   })();
   pendingPartLoads.push(load.catch((error) => {
     post('error', {
@@ -1294,7 +1366,10 @@ async function loadMeshFromURL(url: string, name: string): Promise<void> {
       name,
       group,
       meshes: [mesh],
-      edges: group.children.filter((child): child is THREE.LineSegments => child instanceof THREE.LineSegments),
+      edges: group.children.filter(
+      (child): child is THREE.LineSegments =>
+        child instanceof THREE.LineSegments && child.userData.isEdge === true,
+    ),
       home: group.position.clone(),
       center: new THREE.Vector3(),
       direction: new THREE.Vector3(0, 1, 0),
@@ -1366,6 +1441,7 @@ const api = {
   debugInspect,
   debugSectionFace,
   debugSectionThreePoints,
+  debugEdgeMeasure,
   measureSection,
   setSection,
   setSectionPickMode,

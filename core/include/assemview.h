@@ -95,6 +95,22 @@ char* av_document_measure_json(av_document* document,
                                av_error* error);
 
 /*
+ * Edge polylines and exact lengths for one part, used for edge picking.
+ * JSON: { "edges": [ { "i": 0, "length": 12.3, "points": [[x,y,z],...] } ] }.
+ */
+char* av_document_edges_json(av_document* document,
+                             const char* node_id,
+                             av_error* error);
+
+/*
+ * Exact length of one B-Rep edge. JSON: { "length": 12.3, "exact": true }.
+ */
+char* av_document_edge_length_json(av_document* document,
+                                   const char* node_id,
+                                   int edge_index,
+                                   av_error* error);
+
+/*
  * Exact section profile for a plane defined by normal (nx,ny,nz) and a point
  * (px,py,pz). Returns JSON: area, perimeter, loops, exact.
  */

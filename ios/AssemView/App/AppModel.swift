@@ -77,6 +77,14 @@ struct Measurement: Identifiable, Equatable {
     }
 }
 
+struct EdgeInfo: Equatable {
+    let length: Double
+
+    var lengthText: String {
+        "\(length.formatted(.number.precision(.fractionLength(2)))) mm"
+    }
+}
+
 struct SectionProfile: Equatable {
     let area: Double
     let perimeter: Double
@@ -124,6 +132,7 @@ struct KernelMesh: Sendable {
     let url: String
     let fileName: String
     let color: [Double]?
+    let edgesJSON: String?
 }
 
 @MainActor
@@ -134,6 +143,7 @@ final class AppModel {
     var measurement: Measurement?
     var faceInfo: FaceInfo?
     var sectionProfile: SectionProfile?
+    var edgeInfo: EdgeInfo?
     var sectionSVGURL: URL?
     var sectionDXFURL: URL?
     var isMeasuringSection = false
@@ -225,6 +235,9 @@ final class AppModel {
             status = (message["kind"] as? String) == "three"
                 ? L10n.text("Section set from three points")
                 : L10n.text("Section set from face")
+
+        case "edgeMeasureRequest":
+            handleEdgeMeasureRequest(message)
 
         case "measureRequest":
             handleMeasureRequest(message)
@@ -323,6 +336,7 @@ final class AppModel {
     func clearMeasurement() {
         measurement = nil
         faceInfo = nil
+        edgeInfo = nil
         bridge.clearMeasurement()
     }
 
@@ -651,7 +665,8 @@ final class AppModel {
                             name: mesh.name,
                             url: url,
                             fileName: mesh.file,
-                            color: mesh.color
+                            color: mesh.color,
+                            edgesJSON: mesh.edges
                         )
                         await MainActor.run {
                             guard let self, self.loadToken == token else { return }
@@ -697,12 +712,16 @@ final class AppModel {
                         )
                     }.value
                     try Task.checkCancellation()
+                    let edgesJSON = try? await Task.detached(priority: .utility) {
+                        try kernel.edgesJSON(nodeID: part.id)
+                    }.value
                     let mesh = KernelMesh(
                         id: part.id,
                         name: part.name,
                         url: "assemview://viewer/mesh/\(file.lastPathComponent)",
                         fileName: file.lastPathComponent,
-                        color: part.color
+                        color: part.color,
+                        edgesJSON: edgesJSON
                     )
                     produced.append(mesh)
 
@@ -773,6 +792,9 @@ final class AppModel {
         if let color = mesh.color, color.count == 3 {
             object["color"] = color
         }
+        if let edges = mesh.edgesJSON {
+            object["edges"] = edges
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
         return String(data: data, encoding: .utf8)
     }
@@ -802,6 +824,38 @@ final class AppModel {
                         diameter: object["diameter"] as? Double,
                         secondaryRadius: object["secondaryRadius"] as? Double
                     )
+                    self.measurement = nil
+                    self.edgeInfo = nil
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func handleEdgeMeasureRequest(_ message: [String: Any]) {
+        guard let a = message["a"] as? [String: Any],
+              let nodeID = a["nodeId"] as? String,
+              let edgeIndex = (a["edgeIndex"] as? NSNumber)?.int32Value,
+              edgeIndex >= 0 else { return }
+        let kernel = self.kernel
+
+        Task { [weak self] in
+            do {
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.edgeLength(nodeID: nodeID, edgeIndex: edgeIndex)
+                }.value
+                await MainActor.run {
+                    guard let self,
+                          let data = json.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let length = object["length"] as? Double else { return }
+                    self.edgeInfo = EdgeInfo(length: length)
+                    self.measurement = nil
+                    self.faceInfo = nil
+                    self.status = L10n.text("Edge length measured")
                 }
             } catch {
                 await MainActor.run {
@@ -837,6 +891,7 @@ final class AppModel {
                         angle: object["angle"] as? Double
                     )
                     self.faceInfo = nil
+                    self.edgeInfo = nil
                     self.bridge.showMeasurement(json)
                 }
             } catch {
@@ -859,6 +914,8 @@ final class AppModel {
         selectedNode = nil
         measurement = nil
         faceInfo = nil
+        edgeInfo = nil
+        sectionPickMode = nil
         clearSectionProfile()
         isMeasuringSection = false
         explode = 0

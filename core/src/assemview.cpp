@@ -30,6 +30,7 @@
 #include <BRepAdaptor_Curve.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <GCPnts_QuasiUniformDeflection.hxx>
+#include <GCPnts_UniformAbscissa.hxx>
 #include <BRepAlgoAPI_Section.hxx>
 #include <ShapeAnalysis_FreeBounds.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
@@ -608,6 +609,118 @@ int av_document_tessellate(av_document* document,
     } catch (...) {
         set_error(error, AV_ERR_PARSE_FAILED, "unknown OCCT exception");
         return 0;
+    }
+}
+
+char* av_document_edges_json(av_document* document,
+                             const char* node_id,
+                             av_error* error)
+{
+    if (!document || !node_id) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid edge query");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto shapeIt = document->shapes.find(node_id);
+        if (shapeIt == document->shapes.end() || shapeIt->second.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "edge node not found");
+            return nullptr;
+        }
+
+        std::ostringstream json;
+        json << std::setprecision(12);
+        json << "{\"edges\":[";
+        int edgeIndex = 0;
+        bool firstEdge = true;
+        for (TopExp_Explorer explorer(shapeIt->second, TopAbs_EDGE); explorer.More(); explorer.Next(), ++edgeIndex) {
+            if (document->cancelled.load()) {
+                set_error(error, AV_ERR_CANCELLED, "edge query cancelled");
+                return nullptr;
+            }
+            const TopoDS_Edge edge = TopoDS::Edge(explorer.Current());
+            GProp_GProps properties;
+            BRepGProp::LinearProperties(edge, properties);
+            BRepAdaptor_Curve curve(edge);
+            GCPnts_UniformAbscissa sampler(curve, 8);
+            if (!firstEdge) json << ",";
+            firstEdge = false;
+            json << "{\"i\":" << edgeIndex << ",\"length\":" << std::abs(properties.Mass())
+                 << ",\"points\":[";
+            if (sampler.IsDone()) {
+                for (int i = 1; i <= sampler.NbPoints(); ++i) {
+                    if (i > 1) json << ",";
+                    const gp_Pnt point = curve.Value(sampler.Parameter(i));
+                    json << "[" << point.X() << "," << point.Y() << "," << point.Z() << "]";
+                }
+            }
+            json << "]}";
+        }
+        json << "]}";
+
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate edge JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
+char* av_document_edge_length_json(av_document* document,
+                                   const char* node_id,
+                                   int edge_index,
+                                   av_error* error)
+{
+    if (!document || !node_id || edge_index < 0) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid edge length query");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto shapeIt = document->shapes.find(node_id);
+        if (shapeIt == document->shapes.end() || shapeIt->second.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "edge node not found");
+            return nullptr;
+        }
+
+        int index = 0;
+        for (TopExp_Explorer explorer(shapeIt->second, TopAbs_EDGE); explorer.More(); explorer.Next(), ++index) {
+            if (index != edge_index) continue;
+            GProp_GProps properties;
+            BRepGProp::LinearProperties(explorer.Current(), properties);
+            std::ostringstream json;
+            json << std::setprecision(12);
+            json << "{\"length\":" << std::abs(properties.Mass()) << ",\"exact\":true}";
+            const std::string value = json.str();
+            char* result = static_cast<char*>(std::malloc(value.size() + 1));
+            if (!result) {
+                set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate edge length JSON");
+                return nullptr;
+            }
+            std::memcpy(result, value.c_str(), value.size() + 1);
+            set_error(error, AV_OK, "ok");
+            return result;
+        }
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "edge index out of range");
+        return nullptr;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
     }
 }
 

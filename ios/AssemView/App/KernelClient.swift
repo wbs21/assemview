@@ -11,6 +11,7 @@ struct CachedMesh: Codable, Sendable {
     let name: String
     let file: String
     let color: [Double]?
+    let edges: String?
 }
 
 struct CachedManifest: Codable, Sendable {
@@ -76,7 +77,7 @@ final class KernelClient: @unchecked Sendable {
         let treeURL = directory.appendingPathComponent("tree.json")
         guard let manifestData = try? Data(contentsOf: manifestURL),
               let manifest = try? JSONDecoder().decode(CachedManifest.self, from: manifestData),
-              manifest.version == 2,
+              manifest.version == 3,
               manifest.kernel == version,
               abs(manifest.deflection - Self.linearDeflection) < 1e-9,
               let treeData = try? Data(contentsOf: treeURL),
@@ -96,10 +97,10 @@ final class KernelClient: @unchecked Sendable {
         try Data(treeJSON.utf8).write(to: directory.appendingPathComponent("tree.json"), options: .atomic)
 
         let cachedMeshes = meshes.map {
-            CachedMesh(id: $0.id, name: $0.name, file: $0.fileName, color: $0.color)
+            CachedMesh(id: $0.id, name: $0.name, file: $0.fileName, color: $0.color, edges: $0.edgesJSON)
         }
         let manifest = CachedManifest(
-            version: 2,
+            version: 3,
             kernel: version,
             deflection: Self.linearDeflection,
             tree: "tree.json",
@@ -172,6 +173,36 @@ final class KernelClient: @unchecked Sendable {
             throw KernelError(message: errorMessage(error, fallback: "Tessellation failed"))
         }
         return output
+    }
+
+    func edgesJSON(nodeID: String) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
+        }
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard let result = av_document_edges_json(document, nodeID, error) else {
+            throw KernelError(message: errorMessage(error, fallback: "Edge query failed"))
+        }
+        defer { av_string_free(result) }
+        return String(cString: result)
+    }
+
+    func edgeLength(nodeID: String, edgeIndex: Int32) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
+        }
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard let result = av_document_edge_length_json(document, nodeID, edgeIndex, error) else {
+            throw KernelError(message: errorMessage(error, fallback: "Edge measurement failed"))
+        }
+        defer { av_string_free(result) }
+        return String(cString: result)
     }
 
     func section(normal: [Double], point: [Double]) throws -> String {

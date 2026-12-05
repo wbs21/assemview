@@ -105,6 +105,11 @@ struct ViewportView: View {
                     model.bridge.debugSectionThreePoints()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestEdge") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    model.bridge.debugEdgeMeasure()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-DemoSectionProfile") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.setSectionEnabled(true)
@@ -247,6 +252,8 @@ struct ViewportView: View {
         VStack(spacing: 10) {
             if let measurement = model.measurement {
                 measurementCard(measurement)
+            } else if let edgeInfo = model.edgeInfo {
+                edgeInfoCard(edgeInfo)
             } else if let faceInfo = model.faceInfo {
                 faceInfoCard(faceInfo)
             } else if let profile = model.sectionProfile {
@@ -318,6 +325,46 @@ struct ViewportView: View {
 
             Button {
                 model.clearMeasurement()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 30)
+                    .background(.white.opacity(0.08), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Clear"))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(.white.opacity(0.08), lineWidth: 0.5)
+        )
+    }
+
+    private func edgeInfoCard(_ info: EdgeInfo) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Edge Length")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Text(info.lengthText)
+                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            }
+
+            Spacer(minLength: 8)
+
+            Text("Exact")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.green)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(.green.opacity(0.12), in: Capsule())
+
+            Button {
+                model.edgeInfo = nil
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))

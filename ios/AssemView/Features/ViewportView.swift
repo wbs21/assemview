@@ -77,10 +77,10 @@ struct ViewportView: View {
 
     private var treeDrawer: some View {
         GeometryReader { proxy in
-            let width = min(proxy.size.width * (isPhone ? 0.86 : 0.36), 380)
+            let width = proxy.size.width / 3
 
             ZStack(alignment: .leading) {
-                Color.black.opacity(0.22)
+                Color.black.opacity(0.18)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -88,9 +88,9 @@ struct ViewportView: View {
                     }
                     .transition(.opacity)
 
-                TreePanel(model: model)
+                TreePanel(model: model, compact: width < 220)
                     .frame(width: width)
-                    .background(.ultraThinMaterial)
+                    .background(Color(red: 0.045, green: 0.060, blue: 0.085).opacity(0.58))
                     .clipShape(
                         UnevenRoundedRectangle(
                             topLeadingRadius: 0,

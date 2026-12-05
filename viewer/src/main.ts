@@ -56,6 +56,7 @@ interface PartRecord {
   meshes: THREE.Mesh[];
   edges: THREE.LineSegments[];
   edgePoints: Map<number, THREE.Vector3[]>;
+  snapPoints: THREE.Vector3[];
   home: THREE.Vector3;
   center: THREE.Vector3;
   direction: THREE.Vector3;
@@ -247,6 +248,7 @@ function addPart(
     meshes: [mesh],
     edges: [edge],
     edgePoints: new Map(),
+    snapPoints: [],
     home: group.position.clone(),
     center: new THREE.Vector3(),
     direction: new THREE.Vector3(0, 1, 0),
@@ -735,6 +737,7 @@ let edgeHighlight: THREE.Line | null = null;
 let measureMode = false;
 const measurePoints: THREE.Vector3[] = [];
 const measureRefs: Array<{ nodeId: string; faceIndex: number }> = [];
+const measureKinds: Array<'vertex' | 'face'> = [];
 let pendingDot: THREE.Mesh | null = null;
 let lastMeasureLabel: CSS2DObject | null = null;
 let lastMeasureLine: THREE.Line | null = null;
@@ -753,6 +756,7 @@ function clearMeasurement(): void {
   }
   measurePoints.length = 0;
   measureRefs.length = 0;
+  measureKinds.length = 0;
   lastMeasureLabel = null;
   lastMeasureLine = null;
   pendingDot = null;
@@ -806,12 +810,84 @@ function makeLabel(point: THREE.Vector3, text: string): CSS2DObject {
   return label;
 }
 
+function buildSnapPoints(edgePoints: Map<number, THREE.Vector3[]>): THREE.Vector3[] {
+  const unique = new Map<string, THREE.Vector3>();
+  for (const points of edgePoints.values()) {
+    for (const point of [points[0], points[points.length - 1]]) {
+      if (!point) continue;
+      const key = `${point.x.toFixed(3)},${point.y.toFixed(3)},${point.z.toFixed(3)}`;
+      if (!unique.has(key)) unique.set(key, point.clone());
+    }
+  }
+  return [...unique.values()];
+}
+
+function findSnapPoint(clientX: number, clientY: number): { point: THREE.Vector3; partId: string } | null {
+  const rect = renderer.domElement.getBoundingClientRect();
+  let best: { point: THREE.Vector3; partId: string; distance: number } | null = null;
+  const threshold = 16;
+  for (const part of allParts) {
+    if (!part.group.visible) continue;
+    for (const point of part.snapPoints) {
+      const projected = point.clone().project(camera);
+      if (projected.z < -1 || projected.z > 1) continue;
+      const screenX = (projected.x * 0.5 + 0.5) * rect.width + rect.left;
+      const screenY = (-projected.y * 0.5 + 0.5) * rect.height + rect.top;
+      const distance = Math.hypot(screenX - clientX, screenY - clientY);
+      if (distance <= threshold && (!best || distance < best.distance)) {
+        best = { point, partId: part.id, distance };
+      }
+    }
+  }
+  return best ? { point: best.point, partId: best.partId } : null;
+}
+
+function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
+  clearEdgeHighlight();
+  if (measurePoints.length === 0) {
+    clearMeasurement();
+    measurePoints.push(point.clone());
+    measureKinds.push('vertex');
+    pendingDot = makeDot(point);
+    makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
+    post('status', { message: T.pickSecond });
+    return;
+  }
+
+  measurePoints.push(point.clone());
+  measureKinds.push('vertex');
+  makeDot(point);
+  const [a, b] = measurePoints as [THREE.Vector3, THREE.Vector3];
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([a, b]),
+    new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }),
+  );
+  line.renderOrder = 9;
+  measureGroup.add(line);
+  lastMeasureLine = line;
+
+  const distance = a.distanceTo(b);
+  const midpoint = a.clone().add(b).multiplyScalar(0.5);
+  lastMeasureLabel = makeLabel(midpoint, `${distance.toFixed(2)} mm`);
+  const exact = measureKinds[0] === 'vertex';
+  post('measurement', {
+    value: distance,
+    unit: 'mm',
+    points: [a.toArray(), b.toArray()],
+    exact,
+  });
+  measurePoints.length = 0;
+  measureKinds.length = 0;
+  pendingDot = null;
+}
+
 function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex: number, nodeId: string | null): void {
   clearEdgeHighlight();
   if (measurePoints.length === 0) {
     clearMeasurement();
     measurePoints.push(point.clone());
     measureRefs.push({ nodeId: nodeId ?? partId ?? '', faceIndex });
+    measureKinds.push('face');
     pendingDot = makeDot(point);
     makeLabel(point, `${T.startPoint} · ${partId ?? ''}`.trim());
     post('inspectRequest', {
@@ -823,6 +899,7 @@ function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex:
 
   measurePoints.push(point.clone());
   measureRefs.push({ nodeId: nodeId ?? partId ?? '', faceIndex });
+  measureKinds.push('face');
   makeDot(point);
   const [a, b] = measurePoints as [THREE.Vector3, THREE.Vector3];
   const lineGeometry = new THREE.BufferGeometry().setFromPoints([a, b]);
@@ -846,7 +923,7 @@ function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex:
   });
 
   const [refA, refB] = measureRefs;
-  if (refA && refB && refA.nodeId && refB.nodeId) {
+  if (measureKinds[0] === 'face' && refA && refB && refA.nodeId && refB.nodeId) {
     post('measureRequest', {
       a: { nodeId: refA.nodeId, faceIndex: refA.faceIndex },
       b: { nodeId: refB.nodeId, faceIndex: refB.faceIndex },
@@ -875,6 +952,13 @@ function measureSection(): void {
     normal: normal.toArray(),
     point: point.toArray(),
   });
+}
+
+function debugVertexMeasure(): void {
+  const part = partMap.get('root/0/0');
+  if (!part || part.snapPoints.length < 2) return;
+  addMeasureVertex(part.snapPoints[0]!, part.id);
+  addMeasureVertex(part.snapPoints[1]!, part.id);
 }
 
 function debugEdgeMeasure(): void {
@@ -1012,6 +1096,11 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     return;
   }
   if (measureMode) {
+    const snap = findSnapPoint(event.clientX, event.clientY);
+    if (snap) {
+      addMeasureVertex(snap.point, snap.partId);
+      return;
+    }
     if (hit.edgeIndex !== null) {
       highlightEdge(hit.partId, hit.edgeIndex);
       post('edgeMeasureRequest', {
@@ -1276,6 +1365,7 @@ function createPartGroup(
         child instanceof THREE.LineSegments && child.userData.isEdge === true,
     ),
     edgePoints,
+    snapPoints: buildSnapPoints(edgePoints),
     home: group.position.clone(),
     center: new THREE.Vector3(),
     direction: new THREE.Vector3(0, 1, 0),
@@ -1410,6 +1500,7 @@ async function loadMeshFromURL(url: string, name: string): Promise<void> {
           child instanceof THREE.LineSegments && child.userData.isEdge === true,
       ),
       edgePoints: new Map(),
+      snapPoints: [],
       home: group.position.clone(),
       center: new THREE.Vector3(),
       direction: new THREE.Vector3(0, 1, 0),
@@ -1483,6 +1574,7 @@ const api = {
   debugSectionFace,
   debugSectionThreePoints,
   debugEdgeMeasure,
+  debugVertexMeasure,
   measureSection,
   setSection,
   setSectionPickMode,

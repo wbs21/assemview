@@ -105,6 +105,11 @@ struct ViewportView: View {
                     model.bridge.debugSectionThreePoints()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestVertex") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    model.bridge.debugVertexMeasure()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestEdge") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugEdgeMeasure()

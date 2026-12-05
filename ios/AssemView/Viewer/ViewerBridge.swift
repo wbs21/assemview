@@ -92,6 +92,10 @@ final class ViewerBridge {
         run("window.assemview?.debugEdgeMeasure();")
     }
 
+    func debugVertexMeasure() {
+        run("window.assemview?.debugVertexMeasure();")
+    }
+
     func measureSection() {
         run("window.assemview?.measureSection();")
     }

@@ -125,6 +125,11 @@ final class AppModel {
     var sectionOffset: Double = 0.5
     var sectionFlipped = false
     var isSectionPanelPresented = false
+    var isLoading = false
+    var loadProgress: Double = 0
+    var loadStatus = ""
+    @ObservationIgnored private var loadTask: Task<Void, Never>?
+    @ObservationIgnored private var loadToken = UUID()
 
     let bridge = ViewerBridge()
     private let kernel = KernelClient()
@@ -283,6 +288,17 @@ final class AppModel {
         bridge.clearMeasurement()
     }
 
+    func cancelLoading() {
+        loadToken = UUID()
+        loadTask?.cancel()
+        kernel.cancel()
+        isLoading = false
+        loadProgress = 0
+        loadStatus = ""
+        status = L10n.text("Loading cancelled")
+        bridge.endModel()
+    }
+
     func setSectionEnabled(_ enabled: Bool) {
         isSectionEnabled = enabled
         applySection()
@@ -350,12 +366,22 @@ final class AppModel {
     }
 
     private func openInKernel(_ url: URL) {
+        loadTask?.cancel()
+        kernel.cancel()
+
+        let token = UUID()
+        loadToken = token
         let kernel = self.kernel
-        Task { [weak self] in
+        isLoading = true
+        loadProgress = 0
+        loadStatus = L10n.format("Opening %@…", url.lastPathComponent)
+
+        loadTask = Task { [weak self] in
             do {
                 let treeJSON = try await Task.detached(priority: .userInitiated) {
                     try kernel.open(path: url.path)
                 }.value
+                try Task.checkCancellation()
 
                 guard let root = Self.decodeTree(treeJSON) else {
                     throw KernelError(message: "Could not decode the STEP tree")
@@ -365,38 +391,76 @@ final class AppModel {
                     throw KernelError(message: "The STEP file contains no parts")
                 }
 
-                let meshes = try await Task.detached(priority: .userInitiated) {
-                    var result: [KernelMesh] = []
-                    for part in parts {
-                        if let file = try? kernel.tessellate(
-                            nodeID: part.id,
-                            fileName: "part-\(UUID().uuidString).bin"
-                        ) {
-                            result.append(KernelMesh(
-                                id: part.id,
-                                name: part.name,
-                                url: "assemview://viewer/mesh/\(file.lastPathComponent)",
-                                color: part.color
-                            ))
-                        }
-                    }
-                    return result
-                }.value
-
-                guard !meshes.isEmpty else {
-                    throw KernelError(message: "No part could be tessellated")
-                }
-
                 await MainActor.run {
-                    guard let self else { return }
+                    guard let self, self.loadToken == token else { return }
                     self.applyTree(treeJSON)
                     self.isDemo = false
-                    self.status = L10n.text("Model loaded")
-                    self.sendModel(treeJSON: treeJSON, meshes: meshes)
+                    self.bridge.beginModel(treeJSON)
+                    self.loadStatus = L10n.format("Preparing part %d of %d…", 1, parts.count)
+                    self.status = self.loadStatus
+                    self.loadProgress = 0
+                }
+
+                var produced: [URL] = []
+                let slowLoad = ProcessInfo.processInfo.arguments.contains("-SlowLoad")
+                for (index, part) in parts.enumerated() {
+                    try Task.checkCancellation()
+                    if slowLoad {
+                        try? await Task.sleep(nanoseconds: 250_000_000)
+                    }
+                    let file = try await Task.detached(priority: .userInitiated) {
+                        try kernel.tessellate(
+                            nodeID: part.id,
+                            fileName: "part-\(UUID().uuidString).bin"
+                        )
+                    }.value
+                    try Task.checkCancellation()
+                    produced.append(file)
+
+                    let mesh = KernelMesh(
+                        id: part.id,
+                        name: part.name,
+                        url: "assemview://viewer/mesh/\(file.lastPathComponent)",
+                        color: part.color
+                    )
+                    await MainActor.run {
+                        guard let self, self.loadToken == token else { return }
+                        if let json = self.meshJSON(mesh) {
+                            self.bridge.addModelPart(json)
+                        }
+                        self.loadProgress = Double(index + 1) / Double(parts.count)
+                        self.loadStatus = L10n.format(
+                            "Preparing part %d of %d…",
+                            index + 1,
+                            parts.count
+                        )
+                        self.status = self.loadStatus
+                    }
+                }
+
+                let cancelled = Task.isCancelled
+                await MainActor.run {
+                    guard let self, self.loadToken == token else { return }
+                    self.bridge.endModel()
+                    self.isLoading = false
+                    self.loadProgress = 0
+                    self.loadStatus = ""
+                    self.status = cancelled
+                        ? L10n.text("Loading cancelled")
+                        : L10n.text("Model loaded")
+                    kernel.cleanupMeshes(keeping: produced)
                 }
             } catch {
+                let cancelled = Task.isCancelled
                 await MainActor.run {
-                    self?.status = L10n.format("Unable to open file: %@", error.localizedDescription)
+                    guard let self, self.loadToken == token else { return }
+                    self.bridge.endModel()
+                    self.isLoading = false
+                    self.loadProgress = 0
+                    self.loadStatus = ""
+                    self.status = cancelled
+                        ? L10n.text("Loading cancelled")
+                        : L10n.format("Unable to open file: %@", error.localizedDescription)
                 }
             }
         }
@@ -414,26 +478,17 @@ final class AppModel {
         return result
     }
 
-    private func sendModel(treeJSON: String, meshes: [KernelMesh]) {
-        guard let treeData = treeJSON.data(using: .utf8),
-              let treeObject = try? JSONSerialization.jsonObject(with: treeData) else {
-            status = L10n.text("3D viewport error")
-            return
+    private func meshJSON(_ mesh: KernelMesh) -> String? {
+        var object: [String: Any] = [
+            "id": mesh.id,
+            "name": mesh.name,
+            "url": mesh.url,
+        ]
+        if let color = mesh.color, color.count == 3 {
+            object["color"] = color
         }
-        let meshObjects: [[String: Any]] = meshes.map { mesh in
-            var object: [String: Any] = ["id": mesh.id, "name": mesh.name, "url": mesh.url]
-            if let color = mesh.color, color.count == 3 {
-                object["color"] = color
-            }
-            return object
-        }
-        let payload: [String: Any] = ["tree": treeObject, "meshes": meshObjects]
-        guard let data = try? JSONSerialization.data(withJSONObject: payload),
-              let json = String(data: data, encoding: .utf8) else {
-            status = L10n.text("3D viewport error")
-            return
-        }
-        bridge.loadModel(json)
+        guard let data = try? JSONSerialization.data(withJSONObject: object) else { return nil }
+        return String(data: data, encoding: .utf8)
     }
 
     private func handleInspectRequest(_ message: [String: Any]) {

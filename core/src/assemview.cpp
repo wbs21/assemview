@@ -367,6 +367,7 @@ av_document* av_document_open_step(const char* path,
         auto* result = new av_document();
         result->document = document;
         result->shapeTool = XCAFDoc_DocumentTool::ShapeTool(document->Main());
+        result->cancelled.store(false);
         result->name = path;
         if (options) result->options = *options;
 
@@ -384,6 +385,21 @@ av_document* av_document_open_step(const char* path,
 void av_document_close(av_document* document)
 {
     delete document;
+}
+
+void av_document_cancel(av_document* document)
+{
+    if (document) document->cancelled.store(true);
+}
+
+void av_document_reset_cancel(av_document* document)
+{
+    if (document) document->cancelled.store(false);
+}
+
+int av_document_is_cancelled(const av_document* document)
+{
+    return document && document->cancelled.load() ? 1 : 0;
 }
 
 char* av_document_tree_json(av_document* document, av_error* error)

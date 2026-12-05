@@ -41,6 +41,7 @@ final class KernelClient: @unchecked Sendable {
             throw KernelError(message: errorMessage(error, fallback: "STEP open failed"))
         }
         document = opened
+        av_document_reset_cancel(opened)
 
         guard let tree = av_document_tree_json(opened, error) else {
             closeLocked()
@@ -98,6 +99,25 @@ final class KernelClient: @unchecked Sendable {
         }
         defer { av_string_free(result) }
         return String(cString: result)
+    }
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        if let document {
+            av_document_cancel(document)
+        }
+    }
+
+    func cleanupMeshes(keeping files: [URL]) {
+        let keep = Set(files.map(\.lastPathComponent))
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: meshDirectory,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for file in contents where !keep.contains(file.lastPathComponent) {
+            try? fileManager.removeItem(at: file)
+        }
     }
 
     func close() {

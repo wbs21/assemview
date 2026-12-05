@@ -40,7 +40,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Swift 6 strict concurrency, iOS 17+, iPhone + iPad
 - SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail
 - WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane
-- Native OCCT: STEP open, nested XCAF product tree, per-part tessellation, exact B-Rep distance/angle + face info, STEP part colors
+- Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info, STEP part colors
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
 - Custom `assemview://viewer/...` scheme for bundled assets and `mesh/...` for native meshes
@@ -54,6 +54,8 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-HidePart` — open the sample and hide the first part
 - `-TestMeasure` — open the sample and request an exact OCCT measurement
 - `-TestInspect` — open the sample and show face type/area/radius
+- `-SlowLoad` — add a delay between parts to inspect the loading UI
+- `-CancelLoad` — cancel a slow load after 1.5 s
 - `-DemoSection` — open the sample with a section plane
 - `-OpenSectionPanel` — open the section controls
 
@@ -62,12 +64,12 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Product assemblies expand through nested XCAF references; assemblies represented only by unnamed SOLID/COMPOUND subshapes are kept as one part.
 - Exact distance/angle and face info (type, area, radius) are wired through the C ABI; edge/vertex picking is next.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
-- Large-file streaming/cancellation and cache eviction are not implemented yet.
+- Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
+- Old mesh cache files are evicted after a successful load; the model copy remains in the cache.
 
 ## Next
 
-1. Stream per-part meshes and add cancellation/progress.
-2. Add per-face colors/materials (part-level colors are done).
-3. Extend exact measurement to edges/vertices/radius/angle with snapping.
-4. Section by face / three points, and section profiles.
-5. App Store signing, privacy manifest, TestFlight.
+1. Add per-face colors/materials (part-level colors are done).
+2. Extend exact measurement to edges/vertices with snapping.
+3. Section by face / three points, and section profiles.
+4. TestFlight, privacy manifest, App Store signing.

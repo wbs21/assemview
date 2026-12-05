@@ -48,9 +48,9 @@ struct ViewerWebView: UIViewRepresentable {
         configuration.setURLSchemeHandler(schemeHandler, forURLScheme: ViewerSchemeHandler.scheme)
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
-        webView.scrollView.backgroundColor = .clear
+        webView.isOpaque = true
+        webView.backgroundColor = .black
+        webView.scrollView.backgroundColor = .black
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.bounces = false

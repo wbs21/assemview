@@ -983,35 +983,67 @@ function createPartGroup(
   return record;
 }
 
+let pendingPartLoads: Promise<void>[] = [];
+
+function beginModel(treeJSON: string): void {
+  try {
+    const tree = JSON.parse(treeJSON) as TreeNode;
+    clearModel();
+    indexTree(tree);
+    root.name = tree.name || 'Model';
+    pendingPartLoads = [];
+  } catch (error) {
+    post('error', { message: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+async function addModelPart(json: string): Promise<void> {
+  const load = (async () => {
+    const def = JSON.parse(json) as NativeMeshDef;
+    const response = await fetch(def.url);
+    if (!response.ok) throw new Error(`HTTP ${response.status} for ${def.name}`);
+    const buffer = await response.arrayBuffer();
+    const parsed = parseAssemViewMesh(buffer);
+    const palette = [0x7d8b9b, 0x91a1b1, 0x6f8495, 0x9b8c79, 0x7d918b, 0x8b7f95];
+    const color = def.color && def.color.length === 3
+      ? new THREE.Color(def.color[0], def.color[1], def.color[2]).convertSRGBToLinear()
+      : new THREE.Color(palette[allParts.length % palette.length]!);
+    createPartGroup(def.id, def.name, parsed, color);
+  })();
+  pendingPartLoads.push(load.catch((error) => {
+    post('error', {
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }));
+  await load;
+}
+
+async function endModel(): Promise<void> {
+  await Promise.all(pendingPartLoads);
+  pendingPartLoads = [];
+  computeExplodeVectors();
+  updateSectionPlane();
+  frameAll();
+  post('modelLoaded', {
+    parts: allParts.length,
+    triangles: allParts.reduce(
+      (sum, part) => sum + part.meshes.reduce(
+        (meshSum, mesh) => meshSum + ((mesh.geometry.index?.count ?? 0) / 3),
+        0,
+      ),
+      0,
+    ),
+  });
+}
+
 async function loadModel(json: string): Promise<void> {
   try {
     const payload = JSON.parse(json) as NativeModelPayload;
-    clearModel();
-    indexTree(payload.tree);
-    const palette = [0x7d8b9b, 0x91a1b1, 0x6f8495, 0x9b8c79, 0x7d918b, 0x8b7f95];
-
-    let totalTriangles = 0;
-    for (let index = 0; index < payload.meshes.length; index += 1) {
-      const def = payload.meshes[index]!;
-      const response = await fetch(def.url);
-      if (!response.ok) throw new Error(`HTTP ${response.status} for ${def.name}`);
-      const buffer = await response.arrayBuffer();
-      const parsed = parseAssemViewMesh(buffer);
-      const color = def.color && def.color.length === 3
-        ? new THREE.Color(def.color[0], def.color[1], def.color[2]).convertSRGBToLinear()
-        : new THREE.Color(palette[index % palette.length]!);
-      createPartGroup(def.id, def.name, parsed, color);
-      totalTriangles += parsed.indices.length / 3;
+    beginModel(JSON.stringify(payload.tree));
+    for (const mesh of payload.meshes) {
+      await addModelPart(JSON.stringify(mesh));
     }
-
-    computeExplodeVectors();
-    updateSectionPlane();
-    frameAll();
-    post('modelLoaded', {
-      parts: payload.meshes.length,
-      triangles: totalTriangles,
-      locale,
-    });
+    await endModel();
   } catch (error) {
     post('error', { message: error instanceof Error ? error.message : String(error) });
   }
@@ -1134,6 +1166,9 @@ const api = {
   setHint,
   loadMeshFromURL,
   loadModel,
+  beginModel,
+  addModelPart,
+  endModel,
   showMeasurement,
   debugMeasure,
   debugInspect,

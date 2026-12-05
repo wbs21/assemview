@@ -60,6 +60,11 @@ av_document* av_document_open_step(const char* path,
 
 void av_document_close(av_document* document);
 
+/* Cooperative cancellation for long tessellation/measurement jobs. */
+void av_document_cancel(av_document* document);
+void av_document_reset_cancel(av_document* document);
+int  av_document_is_cancelled(const av_document* document);
+
 /*
  * Returns a JSON tree. Caller owns the string and frees it with av_string_free.
  * Node IDs are stable within this document (e.g. "0/2/1").

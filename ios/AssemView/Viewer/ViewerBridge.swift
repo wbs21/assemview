@@ -92,6 +92,18 @@ final class ViewerBridge {
         run("window.assemview?.loadModel(\(quote(json)));")
     }
 
+    func beginModel(_ treeJSON: String) {
+        run("window.assemview?.beginModel(\(quote(treeJSON)));")
+    }
+
+    func addModelPart(_ json: String) {
+        run("window.assemview?.addModelPart(\(quote(json)));")
+    }
+
+    func endModel() {
+        run("window.assemview?.endModel();")
+    }
+
     func frameAll() {
         run("window.assemview?.frameAll();")
     }

@@ -75,3 +75,10 @@
 "Cone" = "圆锥";
 "Torus" = "圆环";
 "Other" = "其他";
+
+/* Loading */
+"Preparing part %d of %d…" = "正在准备第 %d/%d 个零件…";
+"Cancelling…" = "正在取消…";
+"Loading cancelled" = "已取消加载";
+
+"Loading" = "加载中";

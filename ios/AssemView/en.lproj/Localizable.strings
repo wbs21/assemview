@@ -75,3 +75,10 @@
 "Cone" = "Cone";
 "Torus" = "Torus";
 "Other" = "Other";
+
+/* Loading */
+"Preparing part %d of %d…" = "Preparing part %d of %d…";
+"Cancelling…" = "Cancelling…";
+"Loading cancelled" = "Loading cancelled";
+
+"Loading" = "Loading";

@@ -26,6 +26,11 @@ struct ViewportView: View {
             .padding(.horizontal, 14)
             .padding(.top, 8)
             .padding(.bottom, 22)
+
+            if model.isLoading {
+                loadingOverlay
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.black)
@@ -90,7 +95,59 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-OpenSectionPanel") {
                 model.isSectionPanelPresented = true
             }
+            if ProcessInfo.processInfo.arguments.contains("-CancelLoad") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    model.cancelLoading()
+                }
+            }
             #endif
+        }
+    }
+
+    private var loadingOverlay: some View {
+        ZStack {
+            Color(red: 0.035, green: 0.045, blue: 0.06).opacity(0.92)
+                .ignoresSafeArea()
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Loading")
+                        .font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                    Text("\(Int(model.loadProgress * 100))%")
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                ProgressView(value: model.loadProgress)
+                    .tint(.accentColor)
+
+                Text(model.loadStatus)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+
+                HStack {
+                    Spacer()
+                    Button("Cancel") {
+                        model.cancelLoading()
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .buttonStyle(.bordered)
+                    .tint(.accentColor)
+                }
+            }
+            .padding(18)
+            .frame(maxWidth: 300)
+            .background(
+                Color(red: 0.09, green: 0.11, blue: 0.14).opacity(0.97),
+                in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .stroke(.white.opacity(0.1), lineWidth: 0.5)
+            )
+            .shadow(color: .black.opacity(0.45), radius: 24, y: 12)
         }
     }
 

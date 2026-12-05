@@ -181,6 +181,13 @@ struct ViewportView: View {
                     model.bridge.debugInspect()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestSelect") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    if let part = model.firstPart() {
+                        model.select(part)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestGhost") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
                     if let part = model.firstPart() {
@@ -365,6 +372,14 @@ struct ViewportView: View {
                 hintPill
             }
 
+            if let selected = model.selectedNode,
+               !model.isMeasuring,
+               model.measurement == nil,
+               model.edgeInfo == nil,
+               model.faceInfo == nil {
+                partActionsCard(selected)
+            }
+
             explodeControl
 
             if isPhone {
@@ -544,6 +559,65 @@ struct ViewportView: View {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .stroke(.white.opacity(0.08), lineWidth: 0.5)
         )
+    }
+
+    private func partActionsCard(_ node: AssemblyNode) -> some View {
+        let hidden = model.isHidden(node)
+        let ghosted = model.isGhosted(node)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: node.isPart ? "cube" : "square.3.layers.3d")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(node.isPart ? Color.secondary : Color.accentColor)
+                Text(node.name)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+            }
+            HStack(spacing: 8) {
+                partActionButton(
+                    icon: hidden ? "eye" : "eye.slash",
+                    title: hidden ? "Show" : "Hide"
+                ) {
+                    model.toggleVisibility(node)
+                }
+                partActionButton(
+                    icon: ghosted ? "circle" : "circle.lefthalf.filled",
+                    title: ghosted ? "Restore" : "Ghost"
+                ) {
+                    model.toggleGhost(node)
+                }
+                partActionButton(icon: "scope", title: "Isolate") {
+                    model.select(node)
+                    model.isolateSelection()
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(.white.opacity(0.08), lineWidth: 0.5)
+        )
+    }
+
+    private func partActionButton(
+        icon: String,
+        title: LocalizedStringKey,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 9, weight: .medium))
+            }
+            .frame(maxWidth: .infinity)
+            .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
     }
 
     private var explodeControl: some View {

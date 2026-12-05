@@ -484,3 +484,6 @@
 "Restore" = "Restore";
 "Ghosted: %@" = "Ghosted: %@";
 "Restored: %@" = "Restored: %@";
+
+"Ghost %@" = "Ghost %@";
+"Restore %@" = "Restore %@";

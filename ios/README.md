@@ -39,7 +39,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 - Swift 6 strict concurrency, iOS 17+, iPhone + iPad.
 - SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail.
-- WKWebView + Three.js viewport, selection, tree hide/show/isolate/ghost, Shaded + Edges / Wireframe display, explode slider, XYZ section plane with offset/flip.
+- WKWebView + Three.js viewport, part selection with hide/show/isolate/ghost actions, tree hide/show/isolate/ghost, Shaded + Edges / Wireframe display, explode slider, XYZ section plane with offset/flip.
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping with hover preview, STEP part colors.
 - Unified measurement modes: Distance / Angle / Edge / Face.
 - Angle mode supports face-face, edge-edge and edge-face (planar) basic acute-angle measurements.
@@ -65,6 +65,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-MeasureModes` — show the measurement mode picker
 - `-TestScreenshot` — capture the viewport and open the share sheet
 - `-TestGhost` — ghost the first part to verify transparency
+- `-TestSelect` — select the first part to verify the viewport action card
 - `-ExportHistory` — write the inspection PDF to the app temp directory
 - `-OpenHistory` — open the inspection report sheet
 - `-SlowLoad` — delay between parts to inspect loading UI

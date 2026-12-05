@@ -113,6 +113,18 @@ private struct TreeRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(L10n.format(hidden ? "Show %@" : "Hide %@", node.name))
+
+            Button {
+                model.toggleGhost(node)
+            } label: {
+                Image(systemName: ghosted ? "circle" : "circle.lefthalf.filled")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(ghosted ? Color.accentColor : Color.primary.opacity(0.7))
+                    .frame(width: 26, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(L10n.format(ghosted ? "Restore %@" : "Ghost %@", node.name))
         }
         .contentShape(Rectangle())
         .onTapGesture {

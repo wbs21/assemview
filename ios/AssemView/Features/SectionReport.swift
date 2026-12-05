@@ -154,15 +154,80 @@ enum SectionReport {
 
         let lineWidth = max(0.5, min(2.5, extent * scale * 0.0006))
         UIColor.black.setStroke()
-        for loop in profile.profiles {
-            guard loop.count >= 2 else { continue }
+
+        func stroke(_ points: [CGPoint]) {
+            guard points.count >= 2 else { return }
             let path = UIBezierPath()
-            for (index, point) in loop.enumerated() where point.count == 2 {
-                let mapped = map(point[0], point[1])
-                if index == 0 { path.move(to: mapped) } else { path.addLine(to: mapped) }
+            for (index, point) in points.enumerated() {
+                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
             }
             path.lineWidth = lineWidth
             path.stroke()
+        }
+
+        var featureAnnotations: [(center: [Double], radius: Double, label: String)] = []
+        var seenFeatures: Set<String> = []
+        func featureKey(_ center: [Double], _ radius: Double) -> String {
+            String(format: "%.2f_%.2f_%.2f", center[0], center[1], radius)
+        }
+
+        if !profile.primitives.isEmpty {
+            for (loopIndex, loop) in profile.primitives.enumerated() {
+                let needsFallback = loop.contains { primitive in
+                    switch primitive {
+                    case .ellipse, .spline: return true
+                    default: return false
+                    }
+                }
+                if needsFallback, loopIndex < profile.profiles.count {
+                    stroke(profile.profiles[loopIndex].map { map($0[0], $0[1]) })
+                    continue
+                }
+                for primitive in loop {
+                    switch primitive {
+                    case let .line(a, b):
+                        guard a.count == 2, b.count == 2 else { continue }
+                        stroke([map(a[0], a[1]), map(b[0], b[1])])
+                    case let .arc(center, radius, start, end):
+                        guard center.count == 2, radius > 0 else { continue }
+                        var sweep = end - start
+                        if sweep < 0 { sweep += 360 }
+                        let steps = max(8, min(180, Int(sweep / 3)))
+                        var points: [CGPoint] = []
+                        for step in 0...steps {
+                            let angle = (start + sweep * Double(step) / Double(steps)) * .pi / 180
+                            let u = center[0] + radius * cos(angle)
+                            let v = center[1] + radius * sin(angle)
+                            points.append(map(u, v))
+                        }
+                        stroke(points)
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
+                        }
+                    case let .circle(center, radius):
+                        guard center.count == 2, radius > 0 else { continue }
+                        var points: [CGPoint] = []
+                        for step in 0...72 {
+                            let angle = Double(step) / 72 * 2 * .pi
+                            points.append(map(center[0] + radius * cos(angle), center[1] + radius * sin(angle)))
+                        }
+                        stroke(points)
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "Ø %.2f", radius * 2)))
+                        }
+                    case let .polyline(points):
+                        stroke(points.filter { $0.count == 2 }.map { map($0[0], $0[1]) })
+                    case .ellipse, .spline:
+                        continue
+                    }
+                }
+            }
+        } else {
+            for loop in profile.profiles {
+                stroke(loop.filter { $0.count == 2 }.map { map($0[0], $0[1]) })
+            }
         }
 
         let dimensionY = minY - padding * 0.45
@@ -208,6 +273,27 @@ enum SectionReport {
         context?.rotate(by: -.pi / 2)
         heightText.draw(in: CGRect(x: -80, y: -textHeight, width: 160, height: textHeight + 4))
         context?.restoreGState()
+
+        let featureTextHeight = max(min(12, extent * scale * 0.022), 7)
+        for feature in featureAnnotations where feature.radius > extent * 0.01 {
+            let center = map(feature.center[0], feature.center[1])
+            let radius = feature.radius * scale
+            let diagonal = radius * 0.70710678118
+            let vertex = CGPoint(x: center.x + diagonal, y: center.y - diagonal)
+            let tail = max(radius * 0.5, 12)
+            let end = CGPoint(x: vertex.x + tail, y: vertex.y)
+            drawLine(from: center, to: vertex, width: lineWidth * 0.7)
+            drawLine(from: vertex, to: end, width: lineWidth * 0.7)
+            let mark = max(radius * 0.08, 2)
+            drawLine(from: CGPoint(x: center.x - mark, y: center.y), to: CGPoint(x: center.x + mark, y: center.y), width: lineWidth * 0.5)
+            drawLine(from: CGPoint(x: center.x, y: center.y - mark), to: CGPoint(x: center.x, y: center.y + mark), width: lineWidth * 0.5)
+            drawText(
+                feature.label,
+                in: CGRect(x: end.x + 2, y: end.y - featureTextHeight, width: 120, height: featureTextHeight + 4),
+                font: .systemFont(ofSize: featureTextHeight, weight: .medium),
+                color: titleColor
+            )
+        }
     }
 
     private static func drawLine(from: CGPoint, to: CGPoint, width: CGFloat) {

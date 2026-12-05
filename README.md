@@ -4,7 +4,7 @@ Free, open-source, fully local 3D STEP viewer.
 
 - **iOS first, Android second, no desktop**
 - STEP AP203 / AP214 / AP242 via OpenCascade (OCCT)
-- Assembly tree, hide/isolate, one-tap exploded view, section with caps, face/3-point section
+- Assembly tree, hide/isolate, one-tap exploded view, section with caps, face/3-point section, exact section area/perimeter
 - Progressive, cancellable per-part loading with SHA-256 file cache
 - B-Rep accurate measurement (distance, angle, face type/area/radius)
 - STEP part colors
@@ -19,7 +19,7 @@ The first iOS milestone is in `ios/`:
 
 - SwiftUI app, Swift 6 strict concurrency, iOS 17+
 - iPhone bottom toolbar + iPad three-column layout
-- WKWebView 3D viewport with Three.js, per-part selection, display modes, tree, explode, section with caps, face/3-point section
+- WKWebView 3D viewport with Three.js, per-part selection, display modes, tree, explode, section with caps, face/3-point section, exact section area/perimeter
 - Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info bridge
 - English base language, Simplified Chinese localization
 - Custom `assemview://` scheme for bundled assets and native mesh files

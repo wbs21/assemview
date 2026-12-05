@@ -29,6 +29,14 @@ struct SectionPanel: View {
                         Label("Pick 3 Points", systemImage: "point.3.connected.trianglepath.dotted")
                     }
 
+                    Button {
+                        model.isSectionPanelPresented = false
+                        model.measureSection()
+                    } label: {
+                        Label("Measure Profile", systemImage: "ruler")
+                    }
+                    .disabled(!model.isSectionEnabled)
+
                     if model.sectionIsCustom {
                         Label("Custom plane", systemImage: "checkmark.circle")
                             .foregroundStyle(.secondary)

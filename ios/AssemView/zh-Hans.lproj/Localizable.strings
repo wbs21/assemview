@@ -96,3 +96,9 @@
 "Custom plane" = "自定义平面";
 
 "Section set from three points" = "已按三点设置剖切";
+
+"Section Profile" = "剖切轮廓";
+"Perimeter %@" = "周长 %@";
+"Loops %d" = "环数 %d";
+"Measure Profile" = "测量轮廓";
+"Section is off" = "剖切未开启";

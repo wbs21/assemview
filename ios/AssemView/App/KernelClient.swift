@@ -169,6 +169,30 @@ final class KernelClient: @unchecked Sendable {
         return output
     }
 
+    func section(normal: [Double], point: [Double]) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
+        }
+        guard normal.count == 3, point.count == 3 else {
+            throw KernelError(message: "Invalid section plane")
+        }
+
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard let result = av_document_section_json(
+            document,
+            normal[0], normal[1], normal[2],
+            point[0], point[1], point[2],
+            error
+        ) else {
+            throw KernelError(message: errorMessage(error, fallback: "Section failed"))
+        }
+        defer { av_string_free(result) }
+        return String(cString: result)
+    }
+
     func faceInfo(nodeID: String, faceIndex: Int32) throws -> String {
         lock.lock()
         defer { lock.unlock() }

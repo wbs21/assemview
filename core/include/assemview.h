@@ -95,6 +95,15 @@ char* av_document_measure_json(av_document* document,
                                av_error* error);
 
 /*
+ * Exact section profile for a plane defined by normal (nx,ny,nz) and a point
+ * (px,py,pz). Returns JSON: area, perimeter, loops, exact.
+ */
+char* av_document_section_json(av_document* document,
+                               double nx, double ny, double nz,
+                               double px, double py, double pz,
+                               av_error* error);
+
+/*
  * Returns analytic information about one B-Rep face:
  * type, area, radius/diameter, axis/normal and centroid as JSON.
  * Caller frees with av_string_free.

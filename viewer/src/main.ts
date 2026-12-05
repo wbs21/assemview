@@ -834,6 +834,19 @@ function debugSectionFace(): void {
   post('sectionFace', {});
 }
 
+function measureSection(): void {
+  if (!sectionState.enabled) {
+    post('error', { message: text('Section is off', '剖切未开启') });
+    return;
+  }
+  const normal = sectionPlane.normal.clone().normalize();
+  const point = sectionPlane.coplanarPoint(new THREE.Vector3());
+  post('sectionPlane', {
+    normal: normal.toArray(),
+    point: point.toArray(),
+  });
+}
+
 function debugSectionThreePoints(): void {
   if (sectionBox.isEmpty()) return;
   const min = sectionBox.min;
@@ -1353,6 +1366,7 @@ const api = {
   debugInspect,
   debugSectionFace,
   debugSectionThreePoints,
+  measureSection,
   setSection,
   setSectionPickMode,
 };

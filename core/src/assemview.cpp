@@ -27,6 +27,12 @@
 #include <BRepGProp.hxx>
 #include <GProp_GProps.hxx>
 #include <BRepAdaptor_Surface.hxx>
+#include <BRepAlgoAPI_Section.hxx>
+#include <ShapeAnalysis_FreeBounds.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <NCollection_HSequence.hxx>
+#include <TopoDS_Wire.hxx>
+#include <gp_Pln.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <Bnd_Box.hxx>
 #include <BRepBndLib.hxx>
@@ -598,6 +604,124 @@ int av_document_tessellate(av_document* document,
     } catch (...) {
         set_error(error, AV_ERR_PARSE_FAILED, "unknown OCCT exception");
         return 0;
+    }
+}
+
+char* av_document_section_json(av_document* document,
+                               double nx, double ny, double nz,
+                               double px, double py, double pz,
+                               av_error* error)
+{
+    if (!document) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "null document");
+        return nullptr;
+    }
+    const double length = std::sqrt(nx * nx + ny * ny + nz * nz);
+    if (length < 1e-12) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "zero section normal");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto rootIt = document->shapes.find("root");
+        if (rootIt == document->shapes.end() || rootIt->second.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "no model for section");
+            return nullptr;
+        }
+
+        const gp_Pln plane(gp_Pnt(px, py, pz), gp_Dir(nx / length, ny / length, nz / length));
+        double area = 0.0;
+        double perimeter = 0.0;
+        int loops = 0;
+
+        auto processSolid = [&](const TopoDS_Shape& solid) {
+            BRepAlgoAPI_Section section(solid, plane, false);
+            section.Build();
+            if (!section.IsDone()) return;
+
+            occ::handle<NCollection_HSequence<TopoDS_Shape>> edges = new NCollection_HSequence<TopoDS_Shape>();
+            for (TopExp_Explorer explorer(section.Shape(), TopAbs_EDGE); explorer.More(); explorer.Next()) {
+                const TopoDS_Shape edge = explorer.Current();
+                edges->Append(edge);
+                GProp_GProps linear;
+                BRepGProp::LinearProperties(edge, linear);
+                perimeter += std::abs(linear.Mass());
+            }
+            if (edges->IsEmpty()) return;
+
+            const occ::handle<NCollection_HSequence<TopoDS_Shape>> wires =
+                ShapeAnalysis_FreeBounds::ConnectEdgesToWires(edges, 1e-3, false);
+            if (wires.IsNull() || wires->IsEmpty()) return;
+
+            struct SectionLoop {
+                TopoDS_Wire wire;
+                double area;
+            };
+            std::vector<SectionLoop> sectionLoops;
+
+            for (int i = 1; i <= wires->Length(); ++i) {
+                const TopoDS_Shape shape = wires->Value(i);
+                if (shape.ShapeType() != TopAbs_WIRE) continue;
+                const TopoDS_Wire wire = TopoDS::Wire(shape);
+                BRepBuilderAPI_MakeFace faceBuilder(plane, wire);
+                if (!faceBuilder.IsDone()) continue;
+                GProp_GProps surface;
+                BRepGProp::SurfaceProperties(faceBuilder.Face(), surface);
+                sectionLoops.push_back({wire, std::abs(surface.Mass())});
+            }
+
+            loops += static_cast<int>(sectionLoops.size());
+            if (sectionLoops.empty()) return;
+
+            size_t outer = 0;
+            for (size_t i = 1; i < sectionLoops.size(); ++i) {
+                if (sectionLoops[i].area > sectionLoops[outer].area) outer = i;
+            }
+
+            BRepBuilderAPI_MakeFace faceBuilder(plane, sectionLoops[outer].wire);
+            for (size_t i = 0; i < sectionLoops.size(); ++i) {
+                if (i != outer && faceBuilder.IsDone()) {
+                    faceBuilder.Add(sectionLoops[i].wire);
+                }
+            }
+            if (faceBuilder.IsDone()) {
+                GProp_GProps surface;
+                BRepGProp::SurfaceProperties(faceBuilder.Face(), surface);
+                area += std::abs(surface.Mass());
+            } else {
+                area += sectionLoops[outer].area;
+            }
+        };
+
+        int solidCount = 0;
+        for (TopExp_Explorer explorer(rootIt->second, TopAbs_SOLID); explorer.More(); explorer.Next()) {
+            processSolid(explorer.Current());
+            ++solidCount;
+        }
+        if (solidCount == 0) {
+            processSolid(rootIt->second);
+        }
+
+        std::ostringstream json;
+        json << std::setprecision(12);
+        json << "{\"area\":" << area << ",\"perimeter\":" << perimeter
+             << ",\"loops\":" << loops << ",\"exact\":true}";
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate section JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
     }
 }
 

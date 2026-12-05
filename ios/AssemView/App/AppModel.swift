@@ -77,6 +77,20 @@ struct Measurement: Identifiable, Equatable {
     }
 }
 
+struct SectionProfile: Equatable {
+    let area: Double
+    let perimeter: Double
+    let loops: Int
+
+    var areaText: String {
+        "\(area.formatted(.number.precision(.fractionLength(0...1)))) mm²"
+    }
+
+    var perimeterText: String {
+        "\(perimeter.formatted(.number.precision(.fractionLength(1)))) mm"
+    }
+}
+
 struct FaceInfo: Equatable {
     let type: String
     let area: Double
@@ -118,6 +132,8 @@ final class AppModel {
     var selectedNode: AssemblyNode?
     var measurement: Measurement?
     var faceInfo: FaceInfo?
+    var sectionProfile: SectionProfile?
+    var isMeasuringSection = false
     var status = L10n.text("Loading 3D viewport…")
     var explode: Double = 0
     var isTreePresented = false
@@ -195,6 +211,9 @@ final class AppModel {
 
         case "inspectRequest":
             handleInspectRequest(message)
+
+        case "sectionPlane":
+            handleSectionPlane(message)
 
         case "sectionFace":
             sectionPickMode = nil
@@ -318,24 +337,28 @@ final class AppModel {
     func setSectionEnabled(_ enabled: Bool) {
         isSectionEnabled = enabled
         sectionIsCustom = false
+        sectionProfile = nil
         applySection()
     }
 
     func setSectionAxis(_ axis: SectionAxis) {
         sectionAxis = axis
         sectionIsCustom = false
+        sectionProfile = nil
         applySection()
     }
 
     func setSectionOffset(_ value: Double) {
         sectionOffset = min(max(value, 0), 1)
         sectionIsCustom = false
+        sectionProfile = nil
         applySection()
     }
 
     func flipSection() {
         sectionFlipped.toggle()
         sectionIsCustom = false
+        sectionProfile = nil
         applySection()
     }
 
@@ -346,8 +369,51 @@ final class AppModel {
         sectionFlipped = false
         sectionIsCustom = false
         sectionPickMode = nil
+        sectionProfile = nil
+        isMeasuringSection = false
         bridge.setSectionPickMode(false)
         applySection()
+    }
+
+    func measureSection() {
+        guard isSectionEnabled else {
+            status = L10n.text("Section is off")
+            return
+        }
+        isMeasuringSection = true
+        bridge.measureSection()
+    }
+
+    private func handleSectionPlane(_ message: [String: Any]) {
+        guard let normal = message["normal"] as? [Double],
+              let point = message["point"] as? [Double],
+              normal.count == 3, point.count == 3 else { return }
+        let kernel = self.kernel
+        Task { [weak self] in
+            do {
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.section(normal: normal, point: point)
+                }.value
+                await MainActor.run {
+                    guard let self,
+                          let data = json.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let area = object["area"] as? Double,
+                          let perimeter = object["perimeter"] as? Double,
+                          let loops = object["loops"] as? Int else {
+                        self?.isMeasuringSection = false
+                        return
+                    }
+                    self.sectionProfile = SectionProfile(area: area, perimeter: perimeter, loops: loops)
+                    self.isMeasuringSection = false
+                }
+            } catch {
+                await MainActor.run {
+                    self?.isMeasuringSection = false
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
     }
 
     func beginSectionFacePick() {
@@ -671,6 +737,8 @@ final class AppModel {
         selectedNode = nil
         measurement = nil
         faceInfo = nil
+        sectionProfile = nil
+        isMeasuringSection = false
         explode = 0
         hidden.removeAll()
         isSectionEnabled = false

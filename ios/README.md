@@ -39,7 +39,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 - Swift 6 strict concurrency, iOS 17+, iPhone + iPad
 - SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail
-- WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane, face-picked and three-point section
+- WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane, face-picked/three-point section, exact section profile area/perimeter
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info, STEP part colors
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
@@ -60,6 +60,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-DemoSection` — open the sample with a section plane
 - `-DemoSectionFace` — open the sample with a face-derived section plane
 - `-DemoSectionThreePoints` — open the sample with a three-point section plane
+- `-DemoSectionProfile` — open the sample, section it, and measure the profile
 - `-OpenSectionPanel` — open the section controls
 
 ## Known limits
@@ -75,5 +76,5 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 1. Add per-face colors/materials (part-level colors are done).
 2. Extend exact measurement to edges/vertices with snapping.
-3. Section profiles and section profile measurement.
+3. Section profile export (SVG/DXF) and caching.
 4. TestFlight, privacy manifest, App Store signing.

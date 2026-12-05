@@ -697,6 +697,11 @@ final class AppModel {
 
         var pathParts: [String] = []
         var circles: [String] = []
+        var featureAnnotations: [(center: [Double], radius: Double, label: String)] = []
+        var seenFeatures: Set<String> = []
+        func featureKey(_ center: [Double], _ radius: Double) -> String {
+            String(format: "%.2f_%.2f_%.2f", center[0], center[1], radius)
+        }
 
         if !profile.primitives.isEmpty {
             for (loopIndex, loop) in profile.primitives.enumerated() {
@@ -723,6 +728,10 @@ final class AppModel {
                         pathParts.append("M \(number(sx(a[0]))) \(number(sy(a[1]))) L \(number(sx(b[0]))) \(number(sy(b[1])))")
                     case let .arc(center, radius, start, end):
                         guard center.count == 2, radius > 0 else { continue }
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
+                        }
                         var sweep = end - start
                         if sweep < 0 { sweep += 360 }
                         let startRadians = start * .pi / 180
@@ -743,6 +752,10 @@ final class AppModel {
                         circles.append(
                             "<circle cx=\"\(number(sx(center[0])))\" cy=\"\(number(sy(center[1])))\" r=\"\(number(radius))\"/>"
                         )
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "Ø %.2f", radius * 2)))
+                        }
                     case let .polyline(points):
                         guard points.count >= 2 else { continue }
                         let commands = points.enumerated().map { index, point -> String in
@@ -795,6 +808,27 @@ final class AppModel {
         annotationY += textHeight * 1.5
         annotations += "<text x=\"\(number(annotationX))\" y=\"\(number(annotationY))\">LOOPS \(profile.loops)</text>"
 
+        var featureMarkup = ""
+        let featureTextHeight = max(textHeight * 0.75, 2)
+        for feature in featureAnnotations where feature.radius > extent * 0.01 {
+            let centerX = sx(feature.center[0])
+            let centerY = sy(feature.center[1])
+            let radius = feature.radius
+            let diagonal = radius * 0.70710678118
+            let tail = max(radius * 0.5, extent * 0.03)
+            let mark = max(radius * 0.08, extent * 0.004)
+            let startX = centerX
+            let startY = centerY
+            let vertexX = centerX + diagonal
+            let vertexY = centerY - diagonal
+            let endX = vertexX + tail
+            featureMarkup += "<line x1=\"\(number(startX))\" y1=\"\(number(startY))\" x2=\"\(number(vertexX))\" y2=\"\(number(vertexY))\"/>"
+            featureMarkup += "<line x1=\"\(number(vertexX))\" y1=\"\(number(vertexY))\" x2=\"\(number(endX))\" y2=\"\(number(vertexY))\"/>"
+            featureMarkup += "<line x1=\"\(number(centerX - mark))\" y1=\"\(number(centerY))\" x2=\"\(number(centerX + mark))\" y2=\"\(number(centerY))\"/>"
+            featureMarkup += "<line x1=\"\(number(centerX))\" y1=\"\(number(centerY - mark))\" x2=\"\(number(centerX))\" y2=\"\(number(centerY + mark))\"/>"
+            featureMarkup += "<text x=\"\(number(endX + featureTextHeight * 0.4))\" y=\"\(number(vertexY - featureTextHeight * 0.3))\" stroke=\"none\" fill=\"#000000\" font-size=\"\(number(featureTextHeight))\">\(feature.label)</text>"
+        }
+
         let path = pathParts.joined(separator: " ")
         let circlesMarkup = circles.joined(separator: "\n    ")
         let svg = """
@@ -812,6 +846,9 @@ final class AppModel {
           </g>
           <g id="dimensions" fill="none" stroke="#000000" stroke-width="\(number(strokeWidth))">
             \(dimensions)
+          </g>
+          <g id="feature-dimensions" fill="none" stroke="#000000" stroke-width="\(number(strokeWidth))" font-family="Helvetica, Arial, sans-serif">
+            \(featureMarkup)
           </g>
           <g id="annotations" fill="#000000" font-size="\(number(textHeight))" font-family="Helvetica, Arial, sans-serif">
             \(annotations)
@@ -837,6 +874,7 @@ final class AppModel {
             ("SECTION_SPLINE", 5),
             ("SECTION_POLYLINE", 8),
             ("DIMENSIONS", 2),
+            ("FEATURE_DIMENSIONS", 6),
             ("ANNOTATION", 4)
         ]
         var layerTable = ""
@@ -901,6 +939,12 @@ final class AppModel {
 
         """
 
+        var featureAnnotations: [(center: [Double], radius: Double, label: String)] = []
+        var seenFeatures: Set<String> = []
+        func featureKey(_ center: [Double], _ radius: Double) -> String {
+            String(format: "%.2f_%.2f_%.2f", center[0], center[1], radius)
+        }
+
         if !profile.primitives.isEmpty {
             for loop in profile.primitives {
                 for primitive in loop {
@@ -911,8 +955,16 @@ final class AppModel {
                     case let .circle(center, radius):
                         guard center.count == 2 else { continue }
                         output += "0\nCIRCLE\n8\nSECTION_CIRCLE\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n40\n\(number(radius))\n"
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "%%%%c%.2f", radius * 2)))
+                        }
                     case let .arc(center, radius, start, end):
                         guard center.count == 2 else { continue }
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
+                        }
                         let sweep = max(0, end - start)
                         var normalizedStart = start.truncatingRemainder(dividingBy: 360)
                         if normalizedStart < 0 { normalizedStart += 360 }
@@ -1009,6 +1061,27 @@ final class AppModel {
             output += text(String(format: "PERIMETER %.2f mm", profile.perimeter), x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
             annotationY += textHeight * 1.4
             output += text("LOOPS \(profile.loops)", x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
+
+            let featureTextHeight = max(textHeight * 0.75, 2)
+            for feature in featureAnnotations where feature.radius > extent * 0.01 {
+                let centerX = feature.center[0]
+                let centerY = feature.center[1]
+                let radius = feature.radius
+                let diagonal = radius * 0.70710678118
+                let tail = max(radius * 0.5, extent * 0.03)
+                let mark = max(radius * 0.08, extent * 0.004)
+                output += line(centerX, centerY, centerX + diagonal, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
+                output += line(centerX + diagonal, centerY + diagonal, centerX + diagonal + tail, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
+                output += line(centerX - mark, centerY, centerX + mark, centerY, layer: "FEATURE_DIMENSIONS")
+                output += line(centerX, centerY - mark, centerX, centerY + mark, layer: "FEATURE_DIMENSIONS")
+                output += text(
+                    feature.label,
+                    x: centerX + diagonal + tail * 1.1,
+                    y: centerY + diagonal - featureTextHeight * 0.3,
+                    height: featureTextHeight,
+                    layer: "FEATURE_DIMENSIONS"
+                )
+            }
         }
 
         output += "0\nENDSEC\n0\nEOF\n"

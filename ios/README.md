@@ -94,7 +94,8 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
-- DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `ANNOTATION`. Dimensions are drawing lines + TEXT, not associative DIMENSION entities.
+- DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Dimensions are drawing lines + TEXT, not associative DIMENSION entities.
+- Circle/arc features get `R`/`%%c` leader labels and center marks; duplicate split arcs are deduplicated by center+radius.
 - SVG dimensions use line/arrow markers + text, not associative CAD dimensions.
 - Polyline primitives are emitted for every unsupported edge, so DXF exports do not drop curve-only loops.
 - CSV/PDF exports use localized type names and timestamps. CSV includes an `Angle` and `Supplement` column; the PDF shows `acute / supplement` in the angle column.
@@ -103,7 +104,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Picking any face now uses the exact local B-Rep surface normal and projected point, including cylindrical/spherical faces; mesh normals remain as a fallback.
 - Section DXF export emits exact LINE/ARC/CIRCLE/ELLIPSE/SPLINE entities with layers, overall W/H dimension lines, arrowheads and area/perimeter/loop annotations; unsupported curves fall back to POLYLINE.
 - Section SVG uses exact `A` arc commands and `<circle>` elements for lines/arcs/circles; ellipse/spline loops use the sampled profile polyline.
-- Section SVG includes grouped profile/dimension/annotation layers, overall W/H dimension lines with arrow markers, and area/perimeter/loop text.
+- Section SVG includes grouped profile/dimension/feature-dimension/annotation layers, overall W/H dimension lines with arrow markers, radius/diameter leaders with center marks, and area/perimeter/loop text.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
 - Reopening a file still parses STEP for exact B-Rep measurement, but reuses the cached tessellation.
 - Old cache entries are evicted after a successful load; only the current model copy is kept.

@@ -106,9 +106,9 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Restoring an axis record re-applies axis/offset/flip; restoring a custom face record re-applies the exact saved normal/point.
 - Section PDF pages draw native line/arc/circle paths; ellipse/spline loops use sampled polylines. Contents lists up to 16 sections per page with 34 pt thumbnails, and page numbers match the section pages. TOC rows are text-only (no clickable links yet), and the custom title is session-only.
 - DXF ellipses cover trimmed and full ellipse edges; splines cover planar BSpline edges. Trimmed periodic splines and Bezier/hyperbola/parabola curves fall back to polyline.
-- DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Dimensions are drawing lines + TEXT, not associative DIMENSION entities.
+- DXF layers: `SECTION_LINE`, `SECTION_ARC`, `SECTION_CIRCLE`, `SECTION_ELLIPSE`, `SECTION_SPLINE`, `SECTION_POLYLINE`, `DIMENSIONS`, `FEATURE_DIMENSIONS`, `ANNOTATION`. Overall W/H dimensions are true R12 `DIMENSION` entities with anonymous blocks and a `STANDARD` DIMSTYLE; feature leaders remain LINE/TEXT.
 - Circle/arc features get `R`/`%%c` leader labels and center marks; duplicate split arcs are deduplicated by center+radius.
-- SVG dimensions use line/arrow markers + text, not associative CAD dimensions.
+- SVG dimensions use line/arrow markers + text, not associative CAD dimensions. DXF feature leaders are also LINE/TEXT, not DIMENSION entities.
 - Polyline primitives are emitted for every unsupported edge, so DXF exports do not drop curve-only loops.
 - CSV/PDF exports use localized type names and timestamps. CSV includes `Angle`, `Supplement` and `Directed` columns; the PDF shows `acute / supplement / directed` in the angle column.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
@@ -126,7 +126,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. True associative DXF DIMENSION entities and clickable PDF destinations.
+1. Per-feature DXF DIMENSION entities and clickable PDF destinations.
 2. Presets that recreate a full measurement (entities + reference).
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

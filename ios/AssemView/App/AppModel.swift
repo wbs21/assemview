@@ -1357,6 +1357,102 @@ final class AppModel {
             layerTable += "0\nLAYER\n2\n\(layer.name)\n70\n0\n62\n\(layer.color)\n6\nCONTINUOUS\n"
         }
 
+        let dimStyleTable = """
+        0
+        TABLE
+        2
+        DIMSTYLE
+        70
+        1
+        0
+        DIMSTYLE
+        2
+        STANDARD
+        70
+        0
+        3
+
+        4
+
+        5
+
+        6
+
+        7
+
+        40
+        1.0
+        41
+        2.5
+        42
+        1.25
+        43
+        3.75
+        44
+        1.25
+        45
+        0.0
+        46
+        0.0
+        47
+        0.0
+        48
+        0.0
+        140
+        2.5
+        141
+        2.5
+        142
+        0.0
+        143
+        0.03937007874
+        144
+        1.0
+        145
+        0.0
+        146
+        1.0
+        147
+        0.625
+        71
+        0
+        72
+        0
+        73
+        0
+        74
+        0
+        75
+        0
+        76
+        0
+        77
+        0
+        78
+        0
+        170
+        0
+        171
+        0
+        172
+        0
+        173
+        0
+        174
+        0
+        175
+        0
+        176
+        0
+        177
+        0
+        178
+        0
+        0
+        ENDTAB
+
+        """
+
         let number: (Double) -> String = { String(format: "%.4f", $0) }
         func line(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, layer: String) -> String {
             "0\nLINE\n8\n\(layer)\n10\n\(number(x1))\n20\n\(number(y1))\n30\n0\n"
@@ -1373,8 +1469,259 @@ final class AppModel {
             "0\nTEXT\n8\n\(layer)\n10\n\(number(x))\n20\n\(number(y))\n30\n0\n"
                 + "40\n\(number(height))\n1\n\(value)\n50\n\(number(rotation))\n"
         }
+        func dimensionBlock(
+            name: String,
+            horizontal: Bool,
+            minX: Double,
+            maxX: Double,
+            minY: Double,
+            maxY: Double,
+            dimensionX: Double,
+            dimensionY: Double,
+            arrow: Double,
+            textHeight: Double,
+            label: String
+        ) -> String {
+            var block = "0\nBLOCK\n8\n0\n2\n\(name)\n70\n1\n10\n0\n20\n0\n30\n0\n3\n\(name)\n1\n\n"
+            if horizontal {
+                block += line(minX, minY, minX, dimensionY, layer: "DIMENSIONS")
+                block += line(maxX, minY, maxX, dimensionY, layer: "DIMENSIONS")
+                block += line(minX, dimensionY, maxX, dimensionY, layer: "DIMENSIONS")
+                block += line(minX, dimensionY, minX + arrow, dimensionY + arrow / 2, layer: "DIMENSIONS")
+                block += line(minX, dimensionY, minX + arrow, dimensionY - arrow / 2, layer: "DIMENSIONS")
+                block += line(maxX, dimensionY, maxX - arrow, dimensionY + arrow / 2, layer: "DIMENSIONS")
+                block += line(maxX, dimensionY, maxX - arrow, dimensionY - arrow / 2, layer: "DIMENSIONS")
+                let labelX = (minX + maxX) / 2 - Double(label.count) * textHeight * 0.28
+                block += text(label, x: labelX, y: dimensionY - textHeight * 1.2, height: textHeight, layer: "DIMENSIONS")
+            } else {
+                block += line(minX, minY, dimensionX, minY, layer: "DIMENSIONS")
+                block += line(minX, maxY, dimensionX, maxY, layer: "DIMENSIONS")
+                block += line(dimensionX, minY, dimensionX, maxY, layer: "DIMENSIONS")
+                block += line(dimensionX, minY, dimensionX + arrow / 2, minY + arrow, layer: "DIMENSIONS")
+                block += line(dimensionX, minY, dimensionX - arrow / 2, minY + arrow, layer: "DIMENSIONS")
+                block += line(dimensionX, maxY, dimensionX + arrow / 2, maxY - arrow, layer: "DIMENSIONS")
+                block += line(dimensionX, maxY, dimensionX - arrow / 2, maxY - arrow, layer: "DIMENSIONS")
+                let labelY = (minY + maxY) / 2 - Double(label.count) * textHeight * 0.28
+                block += text(
+                    label,
+                    x: dimensionX - textHeight * 1.2,
+                    y: labelY,
+                    height: textHeight,
+                    rotation: 90,
+                    layer: "DIMENSIONS"
+                )
+            }
+            block += "0\nENDBLK\n8\n0\n"
+            return block
+        }
+        func dimensionEntity(
+            block: String,
+            angle: Double,
+            definitionX: Double,
+            definitionY: Double,
+            textX: Double,
+            textY: Double,
+            origin1X: Double,
+            origin1Y: Double,
+            origin2X: Double,
+            origin2Y: Double,
+            label: String,
+            measurement: Double
+        ) -> String {
+            var entity = "0\nDIMENSION\n8\nDIMENSIONS\n2\n\(block)\n3\nSTANDARD\n"
+            entity += "10\n\(number(definitionX))\n20\n\(number(definitionY))\n30\n0\n"
+            entity += "11\n\(number(textX))\n21\n\(number(textY))\n31\n0\n"
+            entity += "70\n32\n1\n\(label)\n"
+            entity += "13\n\(number(origin1X))\n23\n\(number(origin1Y))\n33\n0\n"
+            entity += "14\n\(number(origin2X))\n24\n\(number(origin2Y))\n34\n0\n"
+            entity += "15\n0\n25\n0\n35\n0\n16\n0\n26\n0\n36\n0\n"
+            entity += "50\n\(number(angle))\n42\n\(number(measurement))\n"
+            return entity
+        }
 
-        var output = """
+        var entities = ""
+        var featureAnnotations: [(center: [Double], radius: Double, label: String)] = []
+        var seenFeatures: Set<String> = []
+        func featureKey(_ center: [Double], _ radius: Double) -> String {
+            String(format: "%.2f_%.2f_%.2f", center[0], center[1], radius)
+        }
+
+        if !profile.primitives.isEmpty {
+            for loop in profile.primitives {
+                for primitive in loop {
+                    switch primitive {
+                    case let .line(a, b):
+                        guard a.count == 2, b.count == 2 else { continue }
+                        entities += line(a[0], a[1], b[0], b[1], layer: "SECTION_LINE")
+                    case let .circle(center, radius):
+                        guard center.count == 2 else { continue }
+                        entities += "0\nCIRCLE\n8\nSECTION_CIRCLE\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n40\n\(number(radius))\n"
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "%%c%.2f", radius * 2)))
+                        }
+                    case let .arc(center, radius, start, end):
+                        guard center.count == 2 else { continue }
+                        let key = featureKey(center, radius)
+                        if seenFeatures.insert(key).inserted {
+                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
+                        }
+                        let sweep = max(0, end - start)
+                        var normalizedStart = start.truncatingRemainder(dividingBy: 360)
+                        if normalizedStart < 0 { normalizedStart += 360 }
+                        let normalizedEnd = normalizedStart + sweep
+                        entities += "0\nARC\n8\nSECTION_ARC\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n40\n\(number(radius))\n50\n\(number(normalizedStart))\n51\n\(number(normalizedEnd))\n"
+                    case let .ellipse(center, major, majorRadius, ratio, start, end):
+                        guard center.count == 2, major.count == 2, majorRadius > 0 else { continue }
+                        let majorX = major[0] * majorRadius
+                        let majorY = major[1] * majorRadius
+                        entities += "0\nELLIPSE\n8\nSECTION_ELLIPSE\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n"
+                        entities += "11\n\(number(majorX))\n21\n\(number(majorY))\n31\n0\n40\n\(number(ratio))\n41\n\(number(start))\n42\n\(number(end))\n"
+                    case let .spline(degree, rational, periodic, closed, knots, weights, poles):
+                        guard degree >= 1, !knots.isEmpty, !poles.isEmpty else { continue }
+                        var flags = 8
+                        if closed { flags |= 1 }
+                        if periodic { flags |= 2 }
+                        if rational { flags |= 4 }
+                        entities += "0\nSPLINE\n8\nSECTION_SPLINE\n70\n\(flags)\n71\n\(degree)\n72\n\(knots.count)\n73\n\(poles.count)\n74\n0\n"
+                        for knot in knots {
+                            entities += "40\n\(number(knot))\n"
+                        }
+                        if rational {
+                            for weight in weights {
+                                entities += "41\n\(number(weight))\n"
+                            }
+                        }
+                        for pole in poles where pole.count == 2 {
+                            entities += "10\n\(number(pole[0]))\n20\n\(number(pole[1]))\n30\n0\n"
+                        }
+                    case let .polyline(points):
+                        guard points.count >= 2 else { continue }
+                        entities += "0\nPOLYLINE\n8\nSECTION_POLYLINE\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
+                        for point in points where point.count == 2 {
+                            entities += "0\nVERTEX\n8\nSECTION_POLYLINE\n10\n\(number(point[0]))\n20\n\(number(point[1]))\n30\n0\n"
+                        }
+                        entities += "0\nSEQEND\n8\nSECTION_POLYLINE\n"
+                    }
+                }
+            }
+        } else {
+            for loop in profile.profiles {
+                guard loop.count >= 2 else { continue }
+                entities += "0\nPOLYLINE\n8\nSECTION_POLYLINE\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
+                let vertices = loop.last == loop.first ? Array(loop.dropLast()) : loop
+                for point in vertices where point.count == 2 {
+                    entities += "0\nVERTEX\n8\nSECTION_POLYLINE\n10\n\(number(point[0]))\n20\n\(number(point[1]))\n30\n0\n"
+                }
+                entities += "0\nSEQEND\n8\nSECTION_POLYLINE\n"
+            }
+        }
+
+        var blocks = ""
+        let points = profile.profiles.flatMap { $0 }
+        if let first = points.first, first.count == 2 {
+            var minX = first[0], maxX = first[0], minY = first[1], maxY = first[1]
+            for point in points where point.count == 2 {
+                minX = min(minX, point[0]); maxX = max(maxX, point[0])
+                minY = min(minY, point[1]); maxY = max(maxY, point[1])
+            }
+            let width = maxX - minX
+            let height = maxY - minY
+            let extent = max(width, height, 1)
+            let offset = max(extent * 0.08, 8)
+            let arrow = max(extent * 0.018, 2)
+            let textHeight = max(extent * 0.022, 2.5)
+            let dimensionY = minY - offset
+            let dimensionX = minX - offset
+            let widthLabel = String(format: "W %.2f mm", width)
+            let heightLabel = String(format: "H %.2f mm", height)
+
+            blocks += dimensionBlock(
+                name: "*D1",
+                horizontal: true,
+                minX: minX,
+                maxX: maxX,
+                minY: minY,
+                maxY: maxY,
+                dimensionX: dimensionX,
+                dimensionY: dimensionY,
+                arrow: arrow,
+                textHeight: textHeight,
+                label: widthLabel
+            )
+            blocks += dimensionBlock(
+                name: "*D2",
+                horizontal: false,
+                minX: minX,
+                maxX: maxX,
+                minY: minY,
+                maxY: maxY,
+                dimensionX: dimensionX,
+                dimensionY: dimensionY,
+                arrow: arrow,
+                textHeight: textHeight,
+                label: heightLabel
+            )
+
+            entities += dimensionEntity(
+                block: "*D1",
+                angle: 0,
+                definitionX: (minX + maxX) / 2,
+                definitionY: dimensionY,
+                textX: (minX + maxX) / 2,
+                textY: dimensionY - textHeight * 1.2,
+                origin1X: minX,
+                origin1Y: minY,
+                origin2X: maxX,
+                origin2Y: minY,
+                label: widthLabel,
+                measurement: width
+            )
+            entities += dimensionEntity(
+                block: "*D2",
+                angle: 90,
+                definitionX: dimensionX,
+                definitionY: (minY + maxY) / 2,
+                textX: dimensionX - textHeight * 1.2,
+                textY: (minY + maxY) / 2,
+                origin1X: minX,
+                origin1Y: minY,
+                origin2X: minX,
+                origin2Y: maxY,
+                label: heightLabel,
+                measurement: height
+            )
+
+            var annotationY = maxY + offset * 0.6
+            entities += text(String(format: "AREA %.2f mm2", profile.area), x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
+            annotationY += textHeight * 1.4
+            entities += text(String(format: "PERIMETER %.2f mm", profile.perimeter), x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
+            annotationY += textHeight * 1.4
+            entities += text("LOOPS \(profile.loops)", x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
+
+            let featureTextHeight = max(textHeight * 0.75, 2)
+            for feature in featureAnnotations where feature.radius > extent * 0.01 {
+                let centerX = feature.center[0]
+                let centerY = feature.center[1]
+                let radius = feature.radius
+                let diagonal = radius * 0.70710678118
+                let tail = max(radius * 0.5, extent * 0.03)
+                let mark = max(radius * 0.08, extent * 0.004)
+                entities += line(centerX, centerY, centerX + diagonal, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
+                entities += line(centerX + diagonal, centerY + diagonal, centerX + diagonal + tail, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
+                entities += line(centerX - mark, centerY, centerX + mark, centerY, layer: "FEATURE_DIMENSIONS")
+                entities += line(centerX, centerY - mark, centerX, centerY + mark, layer: "FEATURE_DIMENSIONS")
+                entities += text(
+                    feature.label,
+                    x: centerX + diagonal + tail * 1.1,
+                    y: centerY + diagonal - featureTextHeight * 0.3,
+                    height: featureTextHeight,
+                    layer: "FEATURE_DIMENSIONS"
+                )
+            }
+        }
+
+        let header = """
         0
         SECTION
         2
@@ -1391,6 +1738,10 @@ final class AppModel {
         $MEASUREMENT
         70
         1
+        9
+        $DIMSTYLE
+        2
+        STANDARD
         0
         ENDSEC
         0
@@ -1405,161 +1756,18 @@ final class AppModel {
         \(layers.count)
         \(layerTable)0
         ENDTAB
-        0
+        \(dimStyleTable)0
         ENDSEC
-        0
-        SECTION
-        2
-        ENTITIES
 
         """
 
-        var featureAnnotations: [(center: [Double], radius: Double, label: String)] = []
-        var seenFeatures: Set<String> = []
-        func featureKey(_ center: [Double], _ radius: Double) -> String {
-            String(format: "%.2f_%.2f_%.2f", center[0], center[1], radius)
-        }
+        let output = header
+            + "0\nSECTION\n2\nBLOCKS\n"
+            + blocks
+            + "0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+            + entities
+            + "0\nENDSEC\n0\nEOF\n"
 
-        if !profile.primitives.isEmpty {
-            for loop in profile.primitives {
-                for primitive in loop {
-                    switch primitive {
-                    case let .line(a, b):
-                        guard a.count == 2, b.count == 2 else { continue }
-                        output += line(a[0], a[1], b[0], b[1], layer: "SECTION_LINE")
-                    case let .circle(center, radius):
-                        guard center.count == 2 else { continue }
-                        output += "0\nCIRCLE\n8\nSECTION_CIRCLE\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n40\n\(number(radius))\n"
-                        let key = featureKey(center, radius)
-                        if seenFeatures.insert(key).inserted {
-                            featureAnnotations.append((center, radius, String(format: "%%%%c%.2f", radius * 2)))
-                        }
-                    case let .arc(center, radius, start, end):
-                        guard center.count == 2 else { continue }
-                        let key = featureKey(center, radius)
-                        if seenFeatures.insert(key).inserted {
-                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
-                        }
-                        let sweep = max(0, end - start)
-                        var normalizedStart = start.truncatingRemainder(dividingBy: 360)
-                        if normalizedStart < 0 { normalizedStart += 360 }
-                        let normalizedEnd = normalizedStart + sweep
-                        output += "0\nARC\n8\nSECTION_ARC\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n40\n\(number(radius))\n50\n\(number(normalizedStart))\n51\n\(number(normalizedEnd))\n"
-                    case let .ellipse(center, major, majorRadius, ratio, start, end):
-                        guard center.count == 2, major.count == 2, majorRadius > 0 else { continue }
-                        let majorX = major[0] * majorRadius
-                        let majorY = major[1] * majorRadius
-                        output += "0\nELLIPSE\n8\nSECTION_ELLIPSE\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n"
-                        output += "11\n\(number(majorX))\n21\n\(number(majorY))\n31\n0\n40\n\(number(ratio))\n41\n\(number(start))\n42\n\(number(end))\n"
-                    case let .spline(degree, rational, periodic, closed, knots, weights, poles):
-                        guard degree >= 1, !knots.isEmpty, !poles.isEmpty else { continue }
-                        var flags = 8
-                        if closed { flags |= 1 }
-                        if periodic { flags |= 2 }
-                        if rational { flags |= 4 }
-                        output += "0\nSPLINE\n8\nSECTION_SPLINE\n70\n\(flags)\n71\n\(degree)\n72\n\(knots.count)\n73\n\(poles.count)\n74\n0\n"
-                        for knot in knots {
-                            output += "40\n\(number(knot))\n"
-                        }
-                        if rational {
-                            for weight in weights {
-                                output += "41\n\(number(weight))\n"
-                            }
-                        }
-                        for pole in poles where pole.count == 2 {
-                            output += "10\n\(number(pole[0]))\n20\n\(number(pole[1]))\n30\n0\n"
-                        }
-                    case let .polyline(points):
-                        guard points.count >= 2 else { continue }
-                        output += "0\nPOLYLINE\n8\nSECTION_POLYLINE\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
-                        for point in points where point.count == 2 {
-                            output += "0\nVERTEX\n8\nSECTION_POLYLINE\n10\n\(number(point[0]))\n20\n\(number(point[1]))\n30\n0\n"
-                        }
-                        output += "0\nSEQEND\n8\nSECTION_POLYLINE\n"
-                    }
-                }
-            }
-        } else {
-            for loop in profile.profiles {
-                guard loop.count >= 2 else { continue }
-                output += "0\nPOLYLINE\n8\nSECTION_POLYLINE\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
-                let vertices = loop.last == loop.first ? Array(loop.dropLast()) : loop
-                for point in vertices where point.count == 2 {
-                    output += "0\nVERTEX\n8\nSECTION_POLYLINE\n10\n\(number(point[0]))\n20\n\(number(point[1]))\n30\n0\n"
-                }
-                output += "0\nSEQEND\n8\nSECTION_POLYLINE\n"
-            }
-        }
-
-        let points = profile.profiles.flatMap { $0 }
-        if let first = points.first, first.count == 2 {
-            var minX = first[0], maxX = first[0], minY = first[1], maxY = first[1]
-            for point in points where point.count == 2 {
-                minX = min(minX, point[0]); maxX = max(maxX, point[0])
-                minY = min(minY, point[1]); maxY = max(maxY, point[1])
-            }
-            let width = maxX - minX
-            let height = maxY - minY
-            let extent = max(width, height, 1)
-            let offset = max(extent * 0.08, 8)
-            let arrow = max(extent * 0.018, 2)
-            let textHeight = max(extent * 0.022, 2.5)
-            let dimensionY = minY - offset
-            let dimensionX = minX - offset
-
-            output += line(minX, minY, minX, dimensionY, layer: "DIMENSIONS")
-            output += line(maxX, minY, maxX, dimensionY, layer: "DIMENSIONS")
-            output += line(minX, dimensionY, maxX, dimensionY, layer: "DIMENSIONS")
-            output += line(minX, dimensionY, minX + arrow, dimensionY + arrow / 2, layer: "DIMENSIONS")
-            output += line(minX, dimensionY, minX + arrow, dimensionY - arrow / 2, layer: "DIMENSIONS")
-            output += line(maxX, dimensionY, maxX - arrow, dimensionY + arrow / 2, layer: "DIMENSIONS")
-            output += line(maxX, dimensionY, maxX - arrow, dimensionY - arrow / 2, layer: "DIMENSIONS")
-
-            output += line(minX, minY, dimensionX, minY, layer: "DIMENSIONS")
-            output += line(minX, maxY, dimensionX, maxY, layer: "DIMENSIONS")
-            output += line(dimensionX, minY, dimensionX, maxY, layer: "DIMENSIONS")
-            output += line(dimensionX, minY, dimensionX + arrow / 2, minY + arrow, layer: "DIMENSIONS")
-            output += line(dimensionX, minY, dimensionX - arrow / 2, minY + arrow, layer: "DIMENSIONS")
-            output += line(dimensionX, maxY, dimensionX + arrow / 2, maxY - arrow, layer: "DIMENSIONS")
-            output += line(dimensionX, maxY, dimensionX - arrow / 2, maxY - arrow, layer: "DIMENSIONS")
-
-            let widthLabel = String(format: "W %.2f mm", width)
-            let heightLabel = String(format: "H %.2f mm", height)
-            let widthLabelX = (minX + maxX) / 2 - Double(widthLabel.count) * textHeight * 0.28
-            let heightLabelY = (minY + maxY) / 2 - Double(heightLabel.count) * textHeight * 0.28
-            output += text(widthLabel, x: widthLabelX, y: dimensionY - textHeight * 1.2, height: textHeight, layer: "DIMENSIONS")
-            output += text(heightLabel, x: dimensionX - textHeight * 1.2, y: heightLabelY, height: textHeight, rotation: 90, layer: "DIMENSIONS")
-
-            var annotationY = maxY + offset * 0.6
-            output += text(String(format: "AREA %.2f mm2", profile.area), x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
-            annotationY += textHeight * 1.4
-            output += text(String(format: "PERIMETER %.2f mm", profile.perimeter), x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
-            annotationY += textHeight * 1.4
-            output += text("LOOPS \(profile.loops)", x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
-
-            let featureTextHeight = max(textHeight * 0.75, 2)
-            for feature in featureAnnotations where feature.radius > extent * 0.01 {
-                let centerX = feature.center[0]
-                let centerY = feature.center[1]
-                let radius = feature.radius
-                let diagonal = radius * 0.70710678118
-                let tail = max(radius * 0.5, extent * 0.03)
-                let mark = max(radius * 0.08, extent * 0.004)
-                output += line(centerX, centerY, centerX + diagonal, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
-                output += line(centerX + diagonal, centerY + diagonal, centerX + diagonal + tail, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
-                output += line(centerX - mark, centerY, centerX + mark, centerY, layer: "FEATURE_DIMENSIONS")
-                output += line(centerX, centerY - mark, centerX, centerY + mark, layer: "FEATURE_DIMENSIONS")
-                output += text(
-                    feature.label,
-                    x: centerX + diagonal + tail * 1.1,
-                    y: centerY + diagonal - featureTextHeight * 0.3,
-                    height: featureTextHeight,
-                    layer: "FEATURE_DIMENSIONS"
-                )
-            }
-        }
-
-        output += "0\nENDSEC\n0\nEOF\n"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
         do {
             try output.write(to: url, atomically: true, encoding: .utf8)

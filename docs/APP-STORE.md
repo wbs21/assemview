@@ -127,7 +127,7 @@ Files are written to `docs/screenshots/` (iPhone 1320×2868, iPad 2064×2752):
 
 - Per-face materials/textures are not supported (per-face colors are).
 - Curved-face sections use a local tangent plane.
-- DXF dimensions are drawing lines + text, not associative DIMENSION entities.
+- DXF overall W/H dimensions are true R12 DIMENSION entities; feature radius/diameter leaders are LINE/TEXT. SVG dimensions are not associative.
 - SVG ellipse/spline loops fall back to polylines.
 - No Android build yet.
 - No multi-file cache LRU.

@@ -155,3 +155,8 @@
 "Section face has no plane" = "该面没有可用平面";
 
 "Supplement %@" = "补角 %@";
+
+"History" = "历史";
+"Section History" = "剖切历史";
+"No saved sections" = "暂无已保存剖面";
+"Measure a section profile to save it here." = "测量剖面后会保存在这里。";

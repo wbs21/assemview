@@ -10,6 +10,7 @@
 		06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A7E8FBE89765CD664825C8 /* AppModel.swift */; };
 		08FD9F4D0C10E1B622F8A14F /* AssemViewOCCT.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC37539768AEE5C4A8D37252 /* AssemViewOCCT.xcframework */; };
 		0BAF1D3C1C5EF606D87316F4 /* KernelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */; };
+		0C70AB837A53A5B026D1FAD1 /* SectionHistoryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E016AA4A55C665659C86A00F /* SectionHistoryPanel.swift */; };
 		26705E97CD83B15C8DAD6C50 /* MeasurementHistoryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */; };
 		2CD9323C085B3659FEB712D7 /* viewer in Resources */ = {isa = PBXBuildFile; fileRef = 52F172E41AC0B9D0691DEB1E /* viewer */; };
 		2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10471A3A7317B812CBD929C /* AssemViewApp.swift */; };
@@ -54,6 +55,7 @@
 		D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerBridge.swift; sourceTree = "<group>"; };
 		D867FA265066449EDAF71782 /* ViewerWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerWebView.swift; sourceTree = "<group>"; };
 		DAB03A4180FB32A327158A48 /* AssemView.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AssemView.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E016AA4A55C665659C86A00F /* SectionHistoryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionHistoryPanel.swift; sourceTree = "<group>"; };
 		E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelClient.swift; sourceTree = "<group>"; };
 		EC37539768AEE5C4A8D37252 /* AssemViewOCCT.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AssemViewOCCT.xcframework; path = ../core/AssemViewOCCT.xcframework; sourceTree = "<group>"; };
 		F2E304AEBAEABAC12563A0BA /* ViewportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportView.swift; sourceTree = "<group>"; };
@@ -146,6 +148,7 @@
 			children = (
 				721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */,
 				2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */,
+				E016AA4A55C665659C86A00F /* SectionHistoryPanel.swift */,
 				87544145D76BB18525CE8559 /* SectionPanel.swift */,
 				1052F2E0116F30C5054FAED0 /* TreePanel.swift */,
 				F2E304AEBAEABAC12563A0BA /* ViewportView.swift */,
@@ -261,6 +264,7 @@
 				9817ED1C6E3EC2CDF44E7D76 /* Localization.swift in Sources */,
 				26705E97CD83B15C8DAD6C50 /* MeasurementHistoryPanel.swift in Sources */,
 				F4DCD37B895379F70FFEF597 /* MeasurementReport.swift in Sources */,
+				0C70AB837A53A5B026D1FAD1 /* SectionHistoryPanel.swift in Sources */,
 				63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */,
 				CEBF348F6A1E3A434ECBE23B /* TreePanel.swift in Sources */,
 				4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */,

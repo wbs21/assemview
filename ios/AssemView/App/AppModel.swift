@@ -238,6 +238,15 @@ struct SectionProfile: Equatable {
     }
 }
 
+struct SectionRecord: Identifiable, Equatable {
+    let id: String
+    let date: Date
+    let profile: SectionProfile
+    let svgURL: URL?
+    let dxfURL: URL?
+    let label: String
+}
+
 struct FaceInfo: Equatable {
     let type: String
     let area: Double
@@ -303,6 +312,9 @@ final class AppModel {
     var isSectionPanelPresented = false
     var sectionPickMode: SectionPickMode?
     var sectionIsCustom = false
+    var sectionHistory: [SectionRecord] = []
+    var isSectionHistoryPresented = false
+    @ObservationIgnored private var currentSectionRecordID: String?
     var isLoading = false
     var loadProgress: Double = 0
     var loadStatus = ""
@@ -660,19 +672,84 @@ final class AppModel {
     }
 
     private func updateSectionProfile(_ profile: SectionProfile) {
+        let id = UUID().uuidString
+        let currentSVG = writeSectionSVG(profile, fileName: "assemview-section.svg")
+        let currentDXF = writeSectionDXF(profile, fileName: "assemview-section.dxf")
+        let historySVG = writeSectionSVG(profile, fileName: "assemview-section-\(id).svg")
+        let historyDXF = writeSectionDXF(profile, fileName: "assemview-section-\(id).dxf")
+
         sectionProfile = profile
-        sectionSVGURL = writeSectionSVG(profile)
-        sectionDXFURL = writeSectionDXF(profile)
+        sectionSVGURL = currentSVG
+        sectionDXFURL = currentDXF
+        currentSectionRecordID = id
+
+        let record = SectionRecord(
+            id: id,
+            date: .now,
+            profile: profile,
+            svgURL: historySVG,
+            dxfURL: historyDXF,
+            label: sectionLabel
+        )
+        sectionHistory.insert(record, at: 0)
+        if sectionHistory.count > 50 {
+            let removed = sectionHistory.removeLast()
+            removeSectionFiles(removed)
+        }
+    }
+
+    private var sectionLabel: String {
+        if sectionIsCustom {
+            return L10n.text("Custom plane")
+        }
+        return "\(sectionAxis.rawValue.uppercased()) \(Int((sectionOffset * 100).rounded()))%"
+    }
+
+    private func removeSectionFiles(_ record: SectionRecord) {
+        if let url = record.svgURL { try? fileManager.removeItem(at: url) }
+        if let url = record.dxfURL { try? fileManager.removeItem(at: url) }
+    }
+
+    func removeSectionRecord(_ record: SectionRecord) {
+        sectionHistory.removeAll { $0.id == record.id }
+        removeSectionFiles(record)
+        if currentSectionRecordID == record.id {
+            sectionProfile = nil
+            sectionSVGURL = nil
+            sectionDXFURL = nil
+            currentSectionRecordID = nil
+        }
+    }
+
+    func selectSectionRecord(_ record: SectionRecord) {
+        sectionProfile = record.profile
+        sectionSVGURL = record.svgURL
+        sectionDXFURL = record.dxfURL
+        currentSectionRecordID = record.id
+    }
+
+    func clearSectionHistory() {
+        for record in sectionHistory {
+            removeSectionFiles(record)
+        }
+        sectionHistory.removeAll()
+        if currentSectionRecordID != nil {
+            sectionProfile = nil
+            sectionSVGURL = nil
+            sectionDXFURL = nil
+            currentSectionRecordID = nil
+        }
     }
 
     private func clearSectionProfile() {
         sectionProfile = nil
         sectionSVGURL = nil
         sectionDXFURL = nil
+        currentSectionRecordID = nil
     }
 
 
-    private func writeSectionSVG(_ profile: SectionProfile) -> URL? {
+    private func writeSectionSVG(_ profile: SectionProfile, fileName: String) -> URL? {
         let points = profile.profiles.flatMap { $0 }
         guard let first = points.first, first.count == 2 else { return nil }
         var minX = first[0], maxX = first[0], minY = first[1], maxY = first[1]
@@ -855,7 +932,7 @@ final class AppModel {
           </g>
         </svg>
         """
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.svg")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
         do {
             try svg.write(to: url, atomically: true, encoding: .utf8)
             return url
@@ -864,7 +941,7 @@ final class AppModel {
         }
     }
 
-    private func writeSectionDXF(_ profile: SectionProfile) -> URL? {
+    private func writeSectionDXF(_ profile: SectionProfile, fileName: String) -> URL? {
         let layers: [(name: String, color: Int)] = [
             ("0", 7),
             ("SECTION_LINE", 7),
@@ -1085,7 +1162,7 @@ final class AppModel {
         }
 
         output += "0\nENDSEC\n0\nEOF\n"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.dxf")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
         do {
             try output.write(to: url, atomically: true, encoding: .utf8)
             return url
@@ -1700,6 +1777,8 @@ final class AppModel {
         faceInfo = nil
         edgeInfo = nil
         measurementHistory.removeAll()
+        sectionHistory.removeAll()
+        currentSectionRecordID = nil
         sectionPickMode = nil
         clearSectionProfile()
         isMeasuringSection = false

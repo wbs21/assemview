@@ -93,6 +93,14 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-OpenSectionHistory") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.isSectionPanelPresented = true
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+                    model.isSectionHistoryPresented = true
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-OpenHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
                     model.isHistoryPresented = true

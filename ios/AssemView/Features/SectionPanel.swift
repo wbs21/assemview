@@ -102,9 +102,23 @@ struct SectionPanel: View {
             .navigationTitle("Section")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    if !model.sectionHistory.isEmpty {
+                        Button {
+                            model.isSectionHistoryPresented = true
+                        } label: {
+                            Label("History", systemImage: "clock.arrow.circlepath")
+                        }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
+            }
+            .sheet(isPresented: $model.isSectionHistoryPresented) {
+                SectionHistoryPanel(model: model)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
             }
         }
     }

@@ -155,3 +155,8 @@
 "Section face has no plane" = "Section face has no plane";
 
 "Supplement %@" = "Supplement %@";
+
+"History" = "History";
+"Section History" = "Section History";
+"No saved sections" = "No saved sections";
+"Measure a section profile to save it here." = "Measure a section profile to save it here.";

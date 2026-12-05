@@ -24,6 +24,7 @@ const T = {
   hint: text('Drag to orbit · Pinch to zoom', '单指旋转 · 双指缩放/平移'),
   measureHint: text('Tap two points to measure', '点选两个点测量距离'),
   sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
+  sectionThreeHint: text('Tap three points to set the section plane', '点选三个点设置剖切平面'),
   startPoint: text('Start', '起点'),
   pickSecond: text('Pick the second point', '选择第二个点'),
   meshNote: text(
@@ -165,7 +166,11 @@ const sectionState: {
   customNormal: new THREE.Vector3(1, 0, 0),
   customPoint: new THREE.Vector3(),
 };
-let sectionPickMode = false;
+type SectionPickKind = 'face' | 'three';
+let sectionPickMode: SectionPickKind | null = null;
+const sectionPickPoints: THREE.Vector3[] = [];
+const sectionPickGroup = new THREE.Group();
+scene.add(sectionPickGroup);
 const sectionBox = new THREE.Box3();
 const sectionPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
 let sectionHelper: THREE.PlaneHelper | null = null;
@@ -557,13 +562,68 @@ function setSectionFromFace(point: THREE.Vector3, normal: THREE.Vector3): void {
   updateSectionPlane();
 }
 
-function setSectionPickMode(enabled: boolean): void {
-  sectionPickMode = enabled;
+function clearSectionPickPoints(): void {
+  while (sectionPickGroup.children.length > 0) {
+    const child = sectionPickGroup.children.pop();
+    if (!child) continue;
+    sectionPickGroup.remove(child);
+    if (child instanceof THREE.Mesh) {
+      child.geometry.dispose();
+      (child.material as THREE.Material).dispose();
+    }
+  }
+  sectionPickPoints.length = 0;
+}
+
+function addSectionPickPoint(point: THREE.Vector3): void {
+  sectionPickPoints.push(point.clone());
+
+  const radius = Math.max(modelDiagonal * 0.004, 0.5);
+  const marker = new THREE.Mesh(
+    new THREE.SphereGeometry(radius, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0x58a6ff, depthTest: false }),
+  );
+  marker.position.copy(point);
+  marker.renderOrder = 11;
+  sectionPickGroup.add(marker);
+
+  if (sectionPickPoints.length < 3) {
+    post('status', {
+      message: text(
+        `Pick point ${sectionPickPoints.length + 1} of 3`,
+        `选择第 ${sectionPickPoints.length + 1}/3 个点`,
+      ),
+    });
+    return;
+  }
+
+  const [a, b, c] = sectionPickPoints as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  const plane = new THREE.Plane().setFromCoplanarPoints(a, b, c);
+  if (!Number.isFinite(plane.normal.x) || plane.normal.lengthSq() < 1e-12) {
+    post('error', { message: text('The three points are collinear', '三个点共线，无法确定平面') });
+    clearSectionPickPoints();
+    return;
+  }
+
+  const pointOnPlane = plane.coplanarPoint(new THREE.Vector3());
+  const kind = sectionPickMode === 'face' ? 'face' : 'three';
+  setSectionFromFace(pointOnPlane, plane.normal.clone());
+  clearSectionPickPoints();
+  setSectionPickMode(false);
+  post('sectionFace', { kind });
+}
+
+function setSectionPickMode(enabled: boolean, mode: SectionPickKind = 'face'): void {
+  sectionPickMode = enabled ? mode : null;
   if (enabled) {
     measureMode = false;
+  } else {
+    clearSectionPickPoints();
   }
   crosshairEl.classList.toggle('on', enabled || measureMode);
-  hintEl.textContent = enabled ? T.sectionPickHint : T.hint;
+  hintEl.textContent = enabled
+    ? (mode === 'three' ? T.sectionThreeHint : T.sectionPickHint)
+    : T.hint;
   hintEl.classList.toggle('hidden', enabled || measureMode);
 }
 
@@ -774,6 +834,15 @@ function debugSectionFace(): void {
   post('sectionFace', {});
 }
 
+function debugSectionThreePoints(): void {
+  if (sectionBox.isEmpty()) return;
+  const min = sectionBox.min;
+  const max = sectionBox.max;
+  addSectionPickPoint(new THREE.Vector3(min.x, min.y, min.z));
+  addSectionPickPoint(new THREE.Vector3(max.x, min.y, min.z));
+  addSectionPickPoint(new THREE.Vector3(min.x, max.y, min.z));
+}
+
 function debugInspect(): void {
   post('inspectRequest', {
     a: { nodeId: 'root/0/0', faceIndex: 3 },
@@ -867,10 +936,14 @@ renderer.domElement.addEventListener('pointerup', (event) => {
 
   const hit = pick(event.clientX, event.clientY);
   if (sectionPickMode) {
+    if (sectionPickMode === 'three') {
+      if (hit) addSectionPickPoint(hit.point);
+      return;
+    }
     if (hit && hit.normal) {
       setSectionFromFace(hit.point, hit.normal);
       setSectionPickMode(false);
-      post('sectionFace', {});
+      post('sectionFace', { kind: 'face' });
     }
     return;
   }
@@ -951,6 +1024,8 @@ function clearModel(): void {
   measurePoints.length = 0;
   clearMeasurement();
   removeSectionHelper();
+  clearSectionPickPoints();
+  sectionPickMode = null;
   explodeFactor = 0;
 }
 
@@ -1277,6 +1352,7 @@ const api = {
   debugMeasure,
   debugInspect,
   debugSectionFace,
+  debugSectionThreePoints,
   setSection,
   setSectionPickMode,
 };

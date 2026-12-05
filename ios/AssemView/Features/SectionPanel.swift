@@ -23,8 +23,14 @@ struct SectionPanel: View {
                         Label("Pick Face", systemImage: "scope")
                     }
 
+                    Button {
+                        model.beginSectionThreePointPick()
+                    } label: {
+                        Label("Pick 3 Points", systemImage: "point.3.connected.trianglepath.dotted")
+                    }
+
                     if model.sectionIsCustom {
-                        Label("Face plane", systemImage: "checkmark.circle")
+                        Label("Custom plane", systemImage: "checkmark.circle")
                             .foregroundStyle(.secondary)
                     }
 

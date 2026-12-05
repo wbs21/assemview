@@ -90,3 +90,9 @@
 "Tap a face to set the section plane" = "Tap a face to set the section plane";
 "Section set from face" = "Section set from face";
 "Face plane" = "Face plane";
+
+"Pick 3 Points" = "Pick 3 Points";
+"Tap three points to set the section plane" = "Tap three points to set the section plane";
+"Custom plane" = "Custom plane";
+
+"Section set from three points" = "Section set from three points";

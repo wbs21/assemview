@@ -28,6 +28,11 @@ enum DisplayMode: String, CaseIterable, Identifiable {
     }
 }
 
+enum SectionPickMode: String {
+    case face
+    case three
+}
+
 enum SectionAxis: String, CaseIterable, Identifiable {
     case x
     case y
@@ -126,7 +131,7 @@ final class AppModel {
     var sectionOffset: Double = 0.5
     var sectionFlipped = false
     var isSectionPanelPresented = false
-    var isPickingSectionFace = false
+    var sectionPickMode: SectionPickMode?
     var sectionIsCustom = false
     var isLoading = false
     var loadProgress: Double = 0
@@ -192,10 +197,12 @@ final class AppModel {
             handleInspectRequest(message)
 
         case "sectionFace":
-            isPickingSectionFace = false
+            sectionPickMode = nil
             sectionIsCustom = true
             isSectionEnabled = true
-            status = L10n.text("Section set from face")
+            status = (message["kind"] as? String) == "three"
+                ? L10n.text("Section set from three points")
+                : L10n.text("Section set from face")
 
         case "measureRequest":
             handleMeasureRequest(message)
@@ -338,20 +345,29 @@ final class AppModel {
         sectionOffset = 0.5
         sectionFlipped = false
         sectionIsCustom = false
-        isPickingSectionFace = false
+        sectionPickMode = nil
+        bridge.setSectionPickMode(false)
         applySection()
     }
 
     func beginSectionFacePick() {
         isSectionPanelPresented = false
-        isPickingSectionFace = true
+        sectionPickMode = .face
         isSectionEnabled = true
-        bridge.setSectionPickMode(true)
+        bridge.setSectionPickMode(true, mode: "face")
         status = L10n.text("Tap a face to set the section plane")
     }
 
-    func cancelSectionFacePick() {
-        isPickingSectionFace = false
+    func beginSectionThreePointPick() {
+        isSectionPanelPresented = false
+        sectionPickMode = .three
+        isSectionEnabled = true
+        bridge.setSectionPickMode(true, mode: "three")
+        status = L10n.text("Tap three points to set the section plane")
+    }
+
+    func cancelSectionPick() {
+        sectionPickMode = nil
         bridge.setSectionPickMode(false)
         status = L10n.text("Model loaded")
     }

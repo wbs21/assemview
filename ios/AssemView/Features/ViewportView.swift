@@ -100,6 +100,11 @@ struct ViewportView: View {
                     model.bridge.debugSectionFace()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-DemoSectionThreePoints") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    model.bridge.debugSectionThreePoints()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-CancelLoad") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                     model.cancelLoading()
@@ -235,6 +240,8 @@ struct ViewportView: View {
                 measurementCard(measurement)
             } else if let faceInfo = model.faceInfo {
                 faceInfoCard(faceInfo)
+            } else if model.sectionPickMode != nil {
+                sectionPickHint
             } else if model.isMeasuring {
                 hintPill
             }
@@ -245,6 +252,19 @@ struct ViewportView: View {
                 compactToolbar
             }
         }
+    }
+
+    private var sectionPickHint: some View {
+        Label(
+            model.sectionPickMode == .three
+                ? "Tap three points to set the section plane"
+                : "Tap a face to set the section plane",
+            systemImage: "scope"
+        )
+        .font(.system(size: 11, weight: .medium))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: Capsule())
     }
 
     private var hintPill: some View {

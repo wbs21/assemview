@@ -84,8 +84,12 @@ final class ViewerBridge {
         run("window.assemview?.debugSectionFace();")
     }
 
-    func setSectionPickMode(_ enabled: Bool) {
-        run("window.assemview?.setSectionPickMode(\(enabled ? "true" : "false"));")
+    func debugSectionThreePoints() {
+        run("window.assemview?.debugSectionThreePoints();")
+    }
+
+    func setSectionPickMode(_ enabled: Bool, mode: String = "face") {
+        run("window.assemview?.setSectionPickMode(\(enabled ? "true" : "false"), \(quote(mode)));")
     }
 
     func setSection(enabled: Bool, axis: String, offset: Double, flipped: Bool) {

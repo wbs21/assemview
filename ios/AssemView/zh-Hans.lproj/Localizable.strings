@@ -90,3 +90,9 @@
 "Tap a face to set the section plane" = "点选一个面设置剖切平面";
 "Section set from face" = "已按面设置剖切";
 "Face plane" = "面剖切";
+
+"Pick 3 Points" = "拾取三点";
+"Tap three points to set the section plane" = "点选三个点设置剖切平面";
+"Custom plane" = "自定义平面";
+
+"Section set from three points" = "已按三点设置剖切";

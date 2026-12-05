@@ -84,6 +84,10 @@ final class ViewerBridge {
         run("window.assemview?.removeAnnotation(\(quote(id)));")
     }
 
+    func focusAnnotation(_ id: String) {
+        run("window.assemview?.focusAnnotation(\(quote(id)));")
+    }
+
     func debugMeasure() {
         run("window.assemview?.debugMeasure();")
     }

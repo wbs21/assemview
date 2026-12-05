@@ -74,6 +74,13 @@ struct ViewportView: View {
                     model.setExplode(1)
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-FocusHistory") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+                    if let record = model.measurementHistory.first {
+                        model.selectHistoryRecord(record)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-ExportHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
                     if let url = model.exportHistoryCSV() {

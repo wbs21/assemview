@@ -27,6 +27,8 @@ const T = {
   edgeHint: text('Tap an edge to measure its length', '点选一条边测量长度'),
   faceHint: text('Tap a face to inspect', '点选一个面查看信息'),
   angleHint: text('Tap two faces to measure the angle', '点选两个面测量夹角'),
+  vertexSnap: text('Vertex', '顶点'),
+  edgeSnap: text('Edge', '边'),
   sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
   sectionThreeHint: text('Tap three points to set the section plane', '点选三个点设置剖切平面'),
   startPoint: text('Start', '起点'),
@@ -106,12 +108,14 @@ hud.innerHTML = `
   <div class="hint" id="hint">${T.hint}</div>
   <div class="crosshair" id="crosshair"></div>
   <div class="mode-toast" id="toast"></div>
+  <div class="snap-type" id="snapType"></div>
 `;
 app.appendChild(hud);
 
 const hintEl = hud.querySelector<HTMLElement>('#hint')!;
 const crosshairEl = hud.querySelector<HTMLElement>('#crosshair')!;
 const toastEl = hud.querySelector<HTMLElement>('#toast')!;
+const snapTypeEl = hud.querySelector<HTMLElement>('#snapType')!;
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -769,6 +773,7 @@ let pendingAnnotationId: string | null = null;
 let pendingAnnotationStart = 0;
 let pendingStartLabel: CSS2DObject | null = null;
 let lastAnnotationLayoutAt = 0;
+let focusAnimationFrame = 0;
 let measureMode = false;
 type MeasureKind = 'smart' | 'distance' | 'angle' | 'edge' | 'face';
 let measureKind: MeasureKind = 'smart';
@@ -1000,9 +1005,15 @@ function previewEdge(partId: string, edgeIndex: number): void {
   scene.add(edgePreview);
 }
 
-function updateEdgePreview(clientX: number, clientY: number, radius: number): void {
-  if (!measureMode || measureKind !== 'edge') {
+function updateEdgePreview(
+  clientX: number,
+  clientY: number,
+  radius: number,
+  suppressed = false,
+): void {
+  if (!measureMode || (measureKind !== 'edge' && measureKind !== 'smart') || suppressed) {
     clearEdgePreview();
+    if (!suppressed) hideSnapType();
     return;
   }
   const now = performance.now();
@@ -1011,8 +1022,10 @@ function updateEdgePreview(clientX: number, clientY: number, radius: number): vo
   const hit = pick(clientX, clientY, radius);
   if (hit && hit.edgeIndex !== null) {
     previewEdge(hit.partId, hit.edgeIndex);
+    showSnapType(T.edgeSnap, clientX, clientY);
   } else {
     clearEdgePreview();
+    hideSnapType();
   }
 }
 
@@ -1092,19 +1105,33 @@ function findSnapPoint(
   return best ? { point: best.point, partId: best.partId } : null;
 }
 
-function updateSnapMarker(clientX: number, clientY: number, threshold = 16): void {
+function showSnapType(text: string, clientX: number, clientY: number): void {
+  snapTypeEl.textContent = text;
+  snapTypeEl.style.left = `${Math.min(clientX + 16, window.innerWidth - 90)}px`;
+  snapTypeEl.style.top = `${clientY + 18}px`;
+  snapTypeEl.classList.add('on');
+}
+
+function hideSnapType(): void {
+  snapTypeEl.classList.remove('on');
+}
+
+function updateSnapMarker(clientX: number, clientY: number, threshold = 16): boolean {
   if (!measureMode || measureKind !== 'smart') {
     snapMarker.visible = false;
-    return;
+    return false;
   }
   const snap = findSnapPoint(clientX, clientY, threshold);
   if (!snap) {
     snapMarker.visible = false;
-    return;
+    hideSnapType();
+    return false;
   }
   snapMarker.position.copy(snap.point);
   snapMarker.scale.setScalar(Math.max(modelDiagonal * 0.004, 0.5));
   snapMarker.visible = true;
+  showSnapType(T.vertexSnap, clientX, clientY);
+  return true;
 }
 
 function addMeasureVertex(point: THREE.Vector3, partId: string | null): void {
@@ -1338,6 +1365,35 @@ function showEdgeMeasurement(
 
 // --- Picking ------------------------------------------------------------
 
+function focusAnnotation(id: string): void {
+  const annotation = annotations.get(id);
+  if (!annotation?.label) return;
+  const target = annotation.label.position.clone();
+  const direction = camera.position.clone().sub(controls.target);
+  if (direction.lengthSq() < 1e-8) direction.set(1, 0.7, 1);
+  direction.normalize();
+  const currentDistance = camera.position.distanceTo(controls.target);
+  const distance = Math.max(currentDistance * 1.2, 1);
+  const startTarget = controls.target.clone();
+  const startPosition = camera.position.clone();
+  const endPosition = target.clone().addScaledVector(direction, distance);
+  const start = performance.now();
+  const duration = 420;
+
+  cancelAnimationFrame(focusAnimationFrame);
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    controls.target.lerpVectors(startTarget, target, eased);
+    camera.position.lerpVectors(startPosition, endPosition, eased);
+    controls.update();
+    if (t < 1) {
+      focusAnimationFrame = requestAnimationFrame(step);
+    }
+  };
+  focusAnimationFrame = requestAnimationFrame(step);
+}
+
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerDownAt: { x: number; y: number } | null = null;
@@ -1395,23 +1451,25 @@ function pick(clientX: number, clientY: number, edgeRadiusPx = 0): {
 renderer.domElement.addEventListener('pointerdown', (event) => {
   pointerDownAt = { x: event.clientX, y: event.clientY };
   if (event.pointerType === 'touch') {
-    updateSnapMarker(event.clientX, event.clientY, 26);
-    updateEdgePreview(event.clientX, event.clientY, 26);
+    const snapped = updateSnapMarker(event.clientX, event.clientY, 26);
+    updateEdgePreview(event.clientX, event.clientY, 26, snapped);
   } else {
     snapMarker.visible = false;
+    hideSnapType();
   }
 });
 
 renderer.domElement.addEventListener('pointermove', (event) => {
   if (pointerDownAt) return;
   const radius = event.pointerType === 'mouse' ? 16 : 26;
-  updateSnapMarker(event.clientX, event.clientY, radius);
-  updateEdgePreview(event.clientX, event.clientY, radius);
+  const snapped = updateSnapMarker(event.clientX, event.clientY, radius);
+  updateEdgePreview(event.clientX, event.clientY, radius, snapped);
 });
 
 renderer.domElement.addEventListener('pointerleave', () => {
   snapMarker.visible = false;
   clearEdgePreview();
+  hideSnapType();
 });
 
 renderer.domElement.addEventListener('pointerup', (event) => {
@@ -1419,6 +1477,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   const moved = Math.hypot(event.clientX - pointerDownAt.x, event.clientY - pointerDownAt.y);
   pointerDownAt = null;
   clearEdgePreview();
+  hideSnapType();
   if (moved > 6) return;
 
   const edgeRadius = measureMode && (measureKind === 'edge' || measureKind === 'smart')
@@ -1497,6 +1556,7 @@ renderer.domElement.addEventListener('pointercancel', () => {
   pointerDownAt = null;
   snapMarker.visible = false;
   clearEdgePreview();
+  hideSnapType();
 });
 
 // --- Camera -------------------------------------------------------------
@@ -1938,6 +1998,7 @@ function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
     clearEdgeHighlight();
     clearEdgePreview();
     snapMarker.visible = false;
+    hideSnapType();
   }
 }
 
@@ -1966,6 +2027,7 @@ const api = {
   showMeasurement,
   showEdgeMeasurement,
   removeAnnotation,
+  focusAnnotation,
   debugMeasure,
   debugInspect,
   debugSectionFace,

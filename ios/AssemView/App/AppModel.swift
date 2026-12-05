@@ -493,6 +493,7 @@ final class AppModel {
 
     func selectHistoryRecord(_ record: MeasurementRecord) {
         isHistoryPresented = false
+        bridge.focusAnnotation(record.id)
         faceInfo = nil
         switch record.mode {
         case .edge:

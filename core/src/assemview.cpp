@@ -955,12 +955,32 @@ char* av_document_section_json(av_document* document,
                         }
                     }
 
+                    std::vector<std::array<double, 2>> edgePoints;
                     GCPnts_QuasiUniformDeflection sampler(curve, 0.25);
-                    if (!sampler.IsDone()) continue;
-                    for (int step = 1; step <= sampler.NbPoints(); ++step) {
-                        const int k = reversed ? sampler.NbPoints() - step + 1 : step;
-                        const gp_Pnt point = sampler.Value(k);
-                        const auto uv = toPlaneUV(point);
+                    if (sampler.IsDone()) {
+                        for (int step = 1; step <= sampler.NbPoints(); ++step) {
+                            const int k = reversed ? sampler.NbPoints() - step + 1 : step;
+                            const gp_Pnt point = sampler.Value(k);
+                            const auto uv = toPlaneUV(point);
+                            if (!edgePoints.empty()) {
+                                const auto& previous = edgePoints.back();
+                                const double du = previous[0] - uv[0];
+                                const double dv = previous[1] - uv[1];
+                                if (std::sqrt(du * du + dv * dv) < 1e-6) continue;
+                            }
+                            edgePoints.push_back(uv);
+                        }
+                    }
+
+                    if (curve.GetType() != GeomAbs_Line && curve.GetType() != GeomAbs_Circle &&
+                        edgePoints.size() >= 2) {
+                        SectionPrimitive primitive;
+                        primitive.type = "polyline";
+                        primitive.points = edgePoints;
+                        loopPrimitives.push_back(std::move(primitive));
+                    }
+
+                    for (const auto& uv : edgePoints) {
                         if (!polyline.empty()) {
                             const auto& lastPoint = polyline.back();
                             const double du = lastPoint[0] - uv[0];
@@ -1044,6 +1064,13 @@ char* av_document_section_json(av_document* document,
                         json << ",\"start\":" << primitive.start
                              << ",\"end\":" << primitive.end;
                     }
+                } else if (primitive.type == "polyline") {
+                    json << ",\"points\":[";
+                    for (size_t k = 0; k < primitive.points.size(); ++k) {
+                        if (k > 0) json << ",";
+                        json << "[" << primitive.points[k][0] << "," << primitive.points[k][1] << "]";
+                    }
+                    json << "]";
                 }
                 json << "}";
             }

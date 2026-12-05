@@ -680,19 +680,74 @@ final class AppModel {
         let padding = max((maxX - minX) * 0.03, 1.0)
         let width = max(maxX - minX + padding * 2, 1)
         let height = max(maxY - minY + padding * 2, 1)
-        let path = profile.profiles.map { loop -> String in
-            let commands = loop.enumerated().map { index, point -> String in
-                let x = point[0] - minX + padding
-                let y = maxY - point[1] + padding
-                return "\(index == 0 ? "M" : "L") \(x) \(y)"
-            }.joined(separator: " ")
-            return commands + " Z"
-        }.joined(separator: " ")
+        let sx: (Double) -> Double = { $0 - minX + padding }
+        let sy: (Double) -> Double = { maxY - $0 + padding }
+        let number: (Double) -> String = { value in
+            String(format: "%.4f", value)
+        }
+
+        var pathParts: [String] = []
+        var circles: [String] = []
+
+        if !profile.primitives.isEmpty {
+            for loop in profile.primitives {
+                for primitive in loop {
+                    switch primitive {
+                    case let .line(a, b):
+                        guard a.count == 2, b.count == 2 else { continue }
+                        pathParts.append("M \(number(sx(a[0]))) \(number(sy(a[1]))) L \(number(sx(b[0]))) \(number(sy(b[1])))")
+                    case let .arc(center, radius, start, end):
+                        guard center.count == 2, radius > 0 else { continue }
+                        var sweep = end - start
+                        if sweep < 0 { sweep += 360 }
+                        let startRadians = start * .pi / 180
+                        let endRadians = end * .pi / 180
+                        let startX = center[0] + radius * cos(startRadians)
+                        let startY = center[1] + radius * sin(startRadians)
+                        let endX = center[0] + radius * cos(endRadians)
+                        let endY = center[1] + radius * sin(endRadians)
+                        let largeArc = sweep > 180 ? 1 : 0
+                        // SVG y grows downward, so a CCW section arc becomes a clockwise SVG arc.
+                        pathParts.append(
+                            "M \(number(sx(startX))) \(number(sy(startY))) "
+                            + "A \(number(radius)) \(number(radius)) 0 \(largeArc) 0 "
+                            + "\(number(sx(endX))) \(number(sy(endY)))"
+                        )
+                    case let .circle(center, radius):
+                        guard center.count == 2, radius > 0 else { continue }
+                        circles.append(
+                            "<circle cx=\"\(number(sx(center[0])))\" cy=\"\(number(sy(center[1])))\" r=\"\(number(radius))\"/>"
+                        )
+                    case let .polyline(points):
+                        guard points.count >= 2 else { continue }
+                        let commands = points.enumerated().map { index, point -> String in
+                            let x = sx(point[0])
+                            let y = sy(point[1])
+                            return "\(index == 0 ? "M" : "L") \(number(x)) \(number(y))"
+                        }.joined(separator: " ")
+                        pathParts.append(commands)
+                    }
+                }
+            }
+        } else {
+            pathParts = profile.profiles.map { loop -> String in
+                let commands = loop.enumerated().map { index, point -> String in
+                    let x = sx(point[0])
+                    let y = sy(point[1])
+                    return "\(index == 0 ? "M" : "L") \(number(x)) \(number(y))"
+                }.joined(separator: " ")
+                return commands + " Z"
+            }
+        }
+
+        let path = pathParts.joined(separator: " ")
+        let circlesMarkup = circles.joined(separator: "\n  ")
         let svg = """
         <?xml version="1.0" encoding="UTF-8"?>
         <svg xmlns="http://www.w3.org/2000/svg" width="\(width)mm" height="\(height)mm" viewBox="0 0 \(width) \(height)">
           <metadata>area=\(profile.area) mm2; perimeter=\(profile.perimeter) mm; loops=\(profile.loops)</metadata>
           <path d="\(path)" fill="none" stroke="#000000" stroke-width="0.35"/>
+          \(circlesMarkup)
         </svg>
         """
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.svg")

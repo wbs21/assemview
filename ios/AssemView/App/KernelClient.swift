@@ -71,7 +71,7 @@ final class KernelClient: @unchecked Sendable {
         let treeURL = directory.appendingPathComponent("tree.json")
         guard let manifestData = try? Data(contentsOf: manifestURL),
               let manifest = try? JSONDecoder().decode(CachedManifest.self, from: manifestData),
-              manifest.version == 1,
+              manifest.version == 2,
               manifest.kernel == version,
               abs(manifest.deflection - Self.linearDeflection) < 1e-9,
               let treeData = try? Data(contentsOf: treeURL),
@@ -94,7 +94,7 @@ final class KernelClient: @unchecked Sendable {
             CachedMesh(id: $0.id, name: $0.name, file: $0.fileName, color: $0.color)
         }
         let manifest = CachedManifest(
-            version: 1,
+            version: 2,
             kernel: version,
             deflection: Self.linearDeflection,
             tree: "tree.json",

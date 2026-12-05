@@ -55,6 +55,7 @@
 struct av_document {
     Handle(TDocStd_Document) document;
     Handle(XCAFDoc_ShapeTool) shapeTool;
+    Handle(XCAFDoc_ColorTool) colorTool;
     std::unordered_map<std::string, TDF_Label> labels;
     std::unordered_map<std::string, TopoDS_Shape> shapes;
     std::mutex mutex;
@@ -367,6 +368,7 @@ av_document* av_document_open_step(const char* path,
         auto* result = new av_document();
         result->document = document;
         result->shapeTool = XCAFDoc_DocumentTool::ShapeTool(document->Main());
+        result->colorTool = XCAFDoc_DocumentTool::ColorTool(document->Main());
         result->cancelled.store(false);
         result->name = path;
         if (options) result->options = *options;
@@ -494,6 +496,7 @@ int av_document_tessellate(av_document* document,
             uint32_t first;
             uint32_t count;
             uint32_t faceIndex;
+            uint32_t color; // packed 0xRRGGBBAA, 0 = use part color
         };
         std::vector<float> positions;
         std::vector<uint32_t> indices;
@@ -535,9 +538,29 @@ int av_document_tessellate(av_document* document,
                 indices.push_back(vertexOffset + static_cast<uint32_t>(n3 - 1));
             }
 
+            uint32_t packedColor = 0;
+            if (document->colorTool) {
+                Quantity_Color color;
+                const XCAFDoc_ColorType colorTypes[] = {
+                    XCAFDoc_ColorSurf, XCAFDoc_ColorGen, XCAFDoc_ColorCurv
+                };
+                for (const XCAFDoc_ColorType type : colorTypes) {
+                    if (document->colorTool->GetColor(face, type, color)) {
+                        const auto channel = [](double value) {
+                            return static_cast<uint32_t>(std::lround(
+                                std::max(0.0, std::min(1.0, value)) * 255.0));
+                        };
+                        packedColor = (channel(color.Red()) << 24) |
+                                      (channel(color.Green()) << 16) |
+                                      (channel(color.Blue()) << 8) | 0xFF;
+                        break;
+                    }
+                }
+            }
             faces.push_back({firstTriangle,
                              static_cast<uint32_t>(triangulation->NbTriangles()),
-                             faceIndex});
+                             faceIndex,
+                             packedColor});
             vertexOffset += static_cast<uint32_t>(nodeCount);
         }
 
@@ -548,7 +571,7 @@ int av_document_tessellate(av_document* document,
         }
 
         const char magic[4] = {'A', 'V', 'M', '1'};
-        const uint32_t version = 1;
+        const uint32_t version = 2;
         const uint32_t vertexCount = static_cast<uint32_t>(positions.size() / 3);
         const uint32_t indexCount = static_cast<uint32_t>(indices.size());
         const uint32_t faceCount = static_cast<uint32_t>(faces.size());

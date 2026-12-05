@@ -59,6 +59,11 @@ interface PartRecord {
   explodeScale: number;
 }
 
+function materialsOf(mesh: THREE.Mesh): THREE.MeshStandardMaterial[] {
+  const material = mesh.material;
+  return (Array.isArray(material) ? material : [material]) as THREE.MeshStandardMaterial[];
+}
+
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('missing #app');
 
@@ -405,10 +410,11 @@ function applySectionToParts(): void {
   const planes = sectionState.enabled ? [sectionPlane] : [];
   for (const part of allParts) {
     for (const mesh of part.meshes) {
-      const material = mesh.material as THREE.MeshStandardMaterial;
-      material.clippingPlanes = planes;
-      material.clipShadows = true;
-      material.needsUpdate = true;
+      for (const material of materialsOf(mesh)) {
+        material.clippingPlanes = planes;
+        material.clipShadows = true;
+        material.needsUpdate = true;
+      }
     }
     for (const edge of part.edges) {
       const material = edge.material as THREE.LineBasicMaterial;
@@ -497,7 +503,8 @@ function renderSectionCaps(): void {
     for (const edge of part.edges) edge.visible = false;
     renderer.render(part.group, camera);
 
-    const sourceMaterial = previousMaterials[0] as THREE.MeshStandardMaterial;
+    const firstMaterial = previousMaterials[0];
+    const sourceMaterial = (Array.isArray(firstMaterial) ? firstMaterial[0] : firstMaterial) as THREE.MeshStandardMaterial;
     sectionCapMaterial.color.copy(sourceMaterial.color);
     sectionCapMaterial.needsUpdate = true;
     renderer.render(sectionCapMesh, camera);
@@ -529,15 +536,16 @@ function applySelection(): void {
   for (const part of allParts) {
     const selected = part.id === selectedId;
     for (const mesh of part.meshes) {
-      const material = mesh.material as THREE.MeshStandardMaterial;
-      if (selected) {
-        material.emissive.setHex(0x3a1b08);
-        material.emissiveIntensity = 1.0;
-      } else {
-        material.emissive.setHex(0x000000);
-        material.emissiveIntensity = 0;
+      for (const material of materialsOf(mesh)) {
+        if (selected) {
+          material.emissive.setHex(0x3a1b08);
+          material.emissiveIntensity = 1.0;
+        } else {
+          material.emissive.setHex(0x000000);
+          material.emissiveIntensity = 0;
+        }
+        material.needsUpdate = true;
       }
-      material.needsUpdate = true;
     }
     for (const edge of part.edges) {
       const material = edge.material as THREE.LineBasicMaterial;
@@ -604,12 +612,13 @@ type DisplayMode = 'shadedEdges' | 'shaded' | 'wireframe' | 'xray';
 function setDisplayMode(mode: DisplayMode): void {
   for (const part of allParts) {
     for (const mesh of part.meshes) {
-      const material = mesh.material as THREE.MeshStandardMaterial;
-      material.wireframe = mode === 'wireframe';
-      material.transparent = mode === 'xray';
-      material.opacity = mode === 'xray' ? 0.24 : 1;
-      material.depthWrite = mode !== 'xray';
-      material.needsUpdate = true;
+      for (const material of materialsOf(mesh)) {
+        material.wireframe = mode === 'wireframe';
+        material.transparent = mode === 'xray';
+        material.opacity = mode === 'xray' ? 0.24 : 1;
+        material.depthWrite = mode !== 'xray';
+        material.needsUpdate = true;
+      }
     }
     const showEdges = mode === 'shadedEdges' || mode === 'xray';
     for (const edge of part.edges) edge.visible = showEdges;
@@ -777,9 +786,10 @@ function pick(clientX: number, clientY: number): { point: THREE.Vector3; partId:
     if (!partId || !hit.point) continue;
     let faceIndex = -1;
     const ranges = hit.object.userData.faceRanges as Uint32Array | undefined;
+    const stride = (hit.object.userData.faceStride as number | undefined) ?? 3;
     const triangleIndex = hit.faceIndex ?? -1;
     if (ranges && triangleIndex >= 0) {
-      for (let i = 0; i < ranges.length; i += 3) {
+      for (let i = 0; i < ranges.length; i += stride) {
         const first = ranges[i] ?? 0;
         const count = ranges[i + 1] ?? 0;
         if (triangleIndex >= first && triangleIndex < first + count) {
@@ -888,6 +898,7 @@ function parseAssemViewMesh(buffer: ArrayBuffer): {
   positions: Float32Array;
   indices: Uint32Array;
   faceRanges: Uint32Array;
+  faceStride: number;
   vertexCount: number;
   faceCount: number;
 } {
@@ -897,7 +908,7 @@ function parseAssemViewMesh(buffer: ArrayBuffer): {
   );
   if (magic !== 'AVM1') throw new Error(`Unexpected mesh format: ${magic}`);
   const version = view.getUint32(4, true);
-  if (version !== 1) throw new Error(`Unsupported mesh version: ${version}`);
+  if (version !== 1 && version !== 2) throw new Error(`Unsupported mesh version: ${version}`);
   const vertexCount = view.getUint32(8, true);
   const indexCount = view.getUint32(12, true);
   const faceCount = view.getUint32(16, true);
@@ -906,8 +917,9 @@ function parseAssemViewMesh(buffer: ArrayBuffer): {
   const indicesOffset = headerSize + vertexCount * 3 * 4;
   const indices = new Uint32Array(buffer, indicesOffset, indexCount);
   const facesOffset = indicesOffset + indexCount * 4;
-  const faceRanges = new Uint32Array(buffer, facesOffset, faceCount * 3);
-  return { positions, indices, faceRanges, vertexCount, faceCount };
+  const faceStride = version >= 2 ? 4 : 3;
+  const faceRanges = new Uint32Array(buffer, facesOffset, faceCount * faceStride);
+  return { positions, indices, faceRanges, faceStride, vertexCount, faceCount };
 }
 
 interface NativeMeshDef {
@@ -935,17 +947,49 @@ function createPartGroup(
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
 
-  const material = new THREE.MeshStandardMaterial({
+  const baseMaterial = new THREE.MeshStandardMaterial({
     color,
     metalness: 0.18,
     roughness: 0.56,
     side: THREE.DoubleSide,
   });
-  const mesh = new THREE.Mesh(geometry, material);
+  const materials: THREE.MeshStandardMaterial[] = [baseMaterial];
+  const materialByColor = new Map<number, number>();
+  const stride = parsed.faceStride;
+  for (let i = 0; i < parsed.faceCount; i += 1) {
+    const offset = i * stride;
+    const first = parsed.faceRanges[offset] ?? 0;
+    const count = parsed.faceRanges[offset + 1] ?? 0;
+    if (count === 0) continue;
+    const packed = stride >= 4 ? (parsed.faceRanges[offset + 3] ?? 0) : 0;
+    let materialIndex = 0;
+    if (packed !== 0) {
+      let existing = materialByColor.get(packed);
+      if (existing === undefined) {
+        const r = ((packed >>> 24) & 0xff) / 255;
+        const g = ((packed >>> 16) & 0xff) / 255;
+        const b = ((packed >>> 8) & 0xff) / 255;
+        const faceMaterial = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(r, g, b).convertSRGBToLinear(),
+          metalness: 0.18,
+          roughness: 0.56,
+          side: THREE.DoubleSide,
+        });
+        existing = materials.length;
+        materials.push(faceMaterial);
+        materialByColor.set(packed, existing);
+      }
+      materialIndex = existing;
+    }
+    geometry.addGroup(first * 3, count * 3, materialIndex);
+  }
+
+  const mesh = new THREE.Mesh(geometry, materials.length > 1 ? materials : baseMaterial);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.userData.partId = id;
   mesh.userData.faceRanges = parsed.faceRanges;
+  mesh.userData.faceStride = stride;
 
   const group = new THREE.Group();
   group.name = name;

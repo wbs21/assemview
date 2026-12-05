@@ -449,6 +449,34 @@ final class AppModel {
         bridge.removeAnnotation(record.id)
     }
 
+    func exportHistoryCSV() -> URL? {
+        guard !measurementHistory.isEmpty else { return nil }
+        let formatter = ISO8601DateFormatter()
+        var output = "Type,Value,Unit,Angle,Exact,Timestamp\n"
+        for record in measurementHistory {
+            let fields = [
+                record.title,
+                String(format: "%.6f", record.value),
+                record.unit,
+                record.angle.map { String(format: "%.6f", $0) } ?? "",
+                record.exact ? "Exact" : "Approx",
+                formatter.string(from: record.date)
+            ]
+            let line = fields.map { field in
+                "\"\(field.replacingOccurrences(of: "\"", with: "\"\""))\""
+            }.joined(separator: ",")
+            output += line + "\n"
+        }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("assemview-measurements.csv")
+        do {
+            try output.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
     func selectHistoryRecord(_ record: MeasurementRecord) {
         isHistoryPresented = false
         faceInfo = nil

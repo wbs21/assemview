@@ -74,6 +74,13 @@ struct ViewportView: View {
                     model.setExplode(1)
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-ExportHistory") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
+                    if let url = model.exportHistoryCSV() {
+                        NSLog("[AssemView] history CSV: %@", url.path)
+                    }
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-OpenHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
                     model.isHistoryPresented = true

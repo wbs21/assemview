@@ -764,6 +764,7 @@ let annotationCounter = 0;
 let pendingAnnotationId: string | null = null;
 let pendingAnnotationStart = 0;
 let pendingStartLabel: CSS2DObject | null = null;
+let lastAnnotationLayoutAt = 0;
 let measureMode = false;
 type MeasureKind = 'smart' | 'distance' | 'angle' | 'edge' | 'face';
 let measureKind: MeasureKind = 'smart';
@@ -807,6 +808,75 @@ function removeAnnotation(id: string): void {
   if (pendingAnnotationId === id) {
     pendingAnnotationId = null;
     pendingStartLabel = null;
+  }
+}
+
+function layoutAnnotationLabels(): void {
+  if (annotations.size === 0) return;
+  const now = performance.now();
+  if (now - lastAnnotationLayoutAt < 150) return;
+  lastAnnotationLayoutAt = now;
+
+  const rect = renderer.domElement.getBoundingClientRect();
+  const placed: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+  const entries: Array<{ label: CSS2DObject; x: number; y: number }> = [];
+
+  for (const annotation of annotations.values()) {
+    if (!annotation.label) continue;
+    const projected = annotation.label.position.clone().project(camera);
+    if (projected.z < -1 || projected.z > 1) {
+      annotation.label.element.style.visibility = 'hidden';
+      continue;
+    }
+    annotation.label.element.style.visibility = '';
+    entries.push({
+      label: annotation.label,
+      x: (projected.x * 0.5 + 0.5) * rect.width,
+      y: (-projected.y * 0.5 + 0.5) * rect.height,
+    });
+  }
+
+  entries.sort((a, b) => a.y - b.y || a.x - b.x);
+
+  for (const entry of entries) {
+    const element = entry.label.element;
+    const width = element.offsetWidth || 88;
+    const height = element.offsetHeight || 24;
+    const centerX = Math.min(
+      Math.max(entry.x, width / 2 + 6),
+      Math.max(rect.width - width / 2 - 6, width / 2 + 6),
+    );
+    let offsetY = 0;
+    let placedRect: { x1: number; y1: number; x2: number; y2: number } | null = null;
+
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const centerY = entry.y + offsetY;
+      const candidate = {
+        x1: centerX - width / 2 - 3,
+        y1: centerY - height / 2 - 2,
+        x2: centerX + width / 2 + 3,
+        y2: centerY + height / 2 + 2,
+      };
+      const overlaps = placed.some(
+        (other) =>
+          candidate.x1 < other.x2 &&
+          candidate.x2 > other.x1 &&
+          candidate.y1 < other.y2 &&
+          candidate.y2 > other.y1,
+      );
+      if (!overlaps) {
+        placedRect = candidate;
+        break;
+      }
+      offsetY += height + 4;
+    }
+
+    if (placedRect) placed.push(placedRect);
+    const clampedOffsetY = Math.max(
+      Math.min(offsetY, rect.height - height / 2 - 6 - entry.y),
+      -entry.y + height / 2 + 6,
+    );
+    element.style.translate = `${centerX - entry.x}px ${clampedOffsetY}px`;
   }
 }
 
@@ -1175,8 +1245,8 @@ function showMeasurement(json: string, annotationId?: string): void {
       points?: number[][];
     };
     const annotation = annotationId ? annotations.get(annotationId) : null;
-    const targetLine = annotation?.line ?? lastMeasureLine;
-    const targetLabel = annotation?.label ?? lastMeasureLabel;
+    const targetLine = annotationId ? annotation?.line ?? null : lastMeasureLine;
+    const targetLabel = annotationId ? annotation?.label ?? null : lastMeasureLabel;
     const unit = result.unit ?? 'mm';
     const suffix = result.exact === false ? '' : ' · exact';
     if (result.points && result.points.length === 2 && targetLine) {
@@ -1901,6 +1971,7 @@ function render(): void {
     renderer.render(scene, camera);
     renderSectionCaps();
     labelRenderer.render(scene, camera);
+    layoutAnnotationLabels();
   } catch (error) {
     post('error', { message: `render: ${error instanceof Error ? error.message : String(error)}` });
   }

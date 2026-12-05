@@ -43,7 +43,8 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping with hover preview, STEP part colors
 - Unified measurement modes: Smart / Distance / Angle / Edge / Face, with mode-specific hints and picking
 - Adaptive edge picking: view-scale-derived tolerance, touch 26 px / mouse 12–16 px, blue hover preview in Edge mode
-- Persistent measurement annotations with a history sheet: re-select, swipe-delete, clear all, up to 100 records
+- Persistent measurement annotations with a history sheet: re-select, swipe-delete, clear all, CSV export, up to 100 records
+- Screen-space label de-overlap: annotation labels stack vertically when they collide
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
@@ -70,6 +71,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-DemoSectionProfile` — open the sample, section it, measure the profile, and write SVG/DXF exports
 - `-OpenSectionPanel` — open the section controls
 - `-OpenHistory` — open the measurement history sheet
+- `-ExportHistory` — write the measurement CSV to the app temp directory and log its path
 
 ## Known limits
 
@@ -78,7 +80,8 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Angle mode reports the acute angle between the two face axes (0–90°).
 - Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
-- Annotation labels are screen overlays and can overlap or run off-screen near viewport edges.
+- Annotation labels use a simple vertical stacking pass; dense clusters can still push labels far from their geometry or off-screen.
+- CSV export contains localized type names and ISO-8601 timestamps; PDF reports are not implemented yet.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
@@ -87,7 +90,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. Export/share measurement history (CSV/PDF) and label de-overlap.
+1. PDF measurement report and label leader lines.
 2. Per-face colors/materials (part-level colors are done).
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

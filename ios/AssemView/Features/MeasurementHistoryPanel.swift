@@ -15,23 +15,32 @@ struct MeasurementHistoryPanel: View {
                     )
                 } else {
                     List {
-                        ForEach(model.measurementHistory) { record in
-                            Button {
-                                model.selectHistoryRecord(record)
-                            } label: {
-                                row(record)
+                        Section {
+                            if let exportURL = model.exportHistoryCSV() {
+                                ShareLink(item: exportURL) {
+                                    Label("Export CSV", systemImage: "square.and.arrow.up")
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                Button(role: .destructive) {
-                                    model.removeHistoryRecord(record)
+                        }
+                        Section {
+                            ForEach(model.measurementHistory) { record in
+                                Button {
+                                    model.selectHistoryRecord(record)
                                 } label: {
-                                    Label("Delete", systemImage: "trash")
+                                    row(record)
+                                }
+                                .buttonStyle(.plain)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button(role: .destructive) {
+                                        model.removeHistoryRecord(record)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
                                 }
                             }
                         }
                     }
-                    .listStyle(.plain)
+                    .listStyle(.insetGrouped)
                 }
             }
             .navigationTitle("Measurements")

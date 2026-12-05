@@ -1,0 +1,117 @@
+# App Store / TestFlight Checklist
+
+## App identity
+
+- Name: **AssemView**
+- Bundle ID: `com.assemview.app`
+- Primary category: Productivity (secondary: Graphics & Design)
+- Price: Free
+- License: MIT (app code); OCCT is LGPL-2.1 with exception
+- Minimum iOS: 17.0
+- Devices: iPhone and iPad
+
+## Positioning
+
+AssemView is a native iOS STEP viewer for assemblies. It uses Open CASCADE
+Technology for exact B-Rep geometry, while the Three.js viewport stays fast on
+mobile. Users can inspect the product tree, hide parts, explode the assembly,
+section it, measure exact distance/angle/edge length, snap to vertices, and
+export section profiles as SVG/DXF or measurements as CSV/PDF.
+
+No account, cloud upload, or analytics is required. Models stay on the device.
+
+## Suggested App Store text
+
+### Promotional text
+
+Open STEP assemblies on iPhone and iPad, inspect the product tree, section and
+measure exact B-Rep geometry, and export clean SVG/DXF profiles.
+
+### Description (English)
+
+AssemView is a free, open-source STEP viewer built for iPhone and iPad.
+
+- Open STEP/STP assemblies with a nested product tree.
+- Hide or isolate parts and animate a one-tap exploded view.
+- Section by X/Y/Z plane, picked face, curved B-Rep face, or three points.
+- Measure exact B-Rep distance, angle, edge length, face area, radius and
+  diameter.
+- Snap to vertices, preview edges, and keep measurements as viewport
+  annotations with a history list.
+- Export section profiles as SVG or DXF with layers, overall dimensions and
+  radius/diameter leaders.
+- Export measurement history as CSV or a paginated PDF report with a viewport
+  snapshot.
+- English and Simplified Chinese.
+
+AssemView runs on-device. No account, no upload, no tracking.
+
+### Description (Simplified Chinese)
+
+AssemView 是一款面向 iPhone 和 iPad 的免费开源 STEP 查看器。
+
+- 打开 STEP/STP 装配体，查看嵌套产品结构树。
+- 隐藏/隔离零件，一键爆炸视图。
+- 支持 X/Y/Z 轴向、拾取面、曲面 B-Rep 面或三点剖切。
+- 精确测量 B-Rep 距离、角度、边长、面积、半径和直径。
+- 顶点吸附、边预览，测量结果可保留为视口标注和历史记录。
+- 剖切轮廓导出 SVG/DXF，包含图层、总尺寸和半径/直径引线。
+- 测量历史导出 CSV，或生成带视口截图的 PDF 报告。
+- 支持英文和简体中文。
+
+所有处理均在设备本地完成，无需账号、不上传模型、不做跟踪。
+
+### Keywords
+
+STEP, STP, CAD, viewer, assembly, B-Rep, measure, section, DXF, SVG, OCCT,
+3D, engineering, 装配, 测量, 剖切
+
+## Privacy
+
+- No data collected.
+- No tracking.
+- No third-party analytics or advertising SDKs.
+- Models are read from the document picker or bundled samples and cached in
+  the app container.
+- `PrivacyInfo.xcprivacy` declares no tracking, no collected data and no
+  required-reason API access.
+
+Update the App Store privacy answers to "Data Not Collected".
+
+## Export compliance
+
+`ITSAppUsesNonExemptEncryption` is set to `false`. The app uses only system
+networking/WebKit primitives and no custom cryptography.
+
+## TestFlight checklist
+
+1. Set `DEVELOPMENT_TEAM` and run `./scripts/archive-ios.sh`.
+2. Upload the exported IPA with Xcode Organizer or Transporter.
+3. Test on at least one iPhone and one iPad:
+   - open `as1_pe_203.stp`;
+   - tree, hide/isolate, explode;
+   - Smart/Distance/Angle/Edge/Face measurement;
+   - vertex and edge snapping;
+   - section by axis/face/curved face/three points;
+   - SVG/DXF/CSV/PDF share sheets;
+   - English and Simplified Chinese;
+   - dark/light system appearance and rotation.
+4. Verify the privacy manifest is present in the archive.
+5. Add internal testers and collect crash/performance feedback.
+
+## Screenshot plan
+
+- iPhone: loaded assembly with tree and measurement card.
+- iPhone: section with profile card and SVG/DXF share.
+- iPhone: angle measurement with supplement.
+- iPad: sidebar tree + viewport.
+- iPad: measurement history and PDF share.
+
+## Known limitations before a 1.0
+
+- Per-face materials/textures are not supported (per-face colors are).
+- Curved-face sections use a local tangent plane.
+- DXF dimensions are drawing lines + text, not associative DIMENSION entities.
+- SVG ellipse/spline loops fall back to polylines.
+- No Android build yet.
+- No multi-file cache LRU.

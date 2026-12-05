@@ -63,3 +63,12 @@ See [ios/README.md](ios/README.md) for details.
 - [docs/OCCT-AVAILABILITY.md](docs/OCCT-AVAILABILITY.md) — OCCT 8.0.2 build check
 - [docs/MOBILE-STRATEGY.md](docs/MOBILE-STRATEGY.md) — iOS-first / Android-second plan
 - [docs/PRE-DEVELOPMENT-CHECKLIST.md](docs/PRE-DEVELOPMENT-CHECKLIST.md) — pre-coding checklist
+
+
+## Release
+
+- License: MIT for the app; see `LICENSE`.
+- Third-party notices: `THIRD-PARTY-NOTICES.md`.
+- App Store/TestFlight checklist: `docs/APP-STORE.md`.
+- Privacy manifest: `ios/AssemView/Resources/PrivacyInfo.xcprivacy`.
+- Archive build: `DEVELOPMENT_TEAM=... ./scripts/archive-ios.sh`.

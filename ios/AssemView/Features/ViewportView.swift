@@ -411,6 +411,12 @@ struct ViewportView: View {
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                     }
+                    if let supplement = measurement.supplementDisplay {
+                        Text("Supplement \(supplement)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
                 } else {
                     Text("Distance")
                         .font(.system(size: 11, weight: .medium))

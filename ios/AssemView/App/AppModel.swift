@@ -79,6 +79,7 @@ struct Measurement: Identifiable, Equatable {
     let exact: Bool
     let angle: Double?
     let angleExact: Bool?
+    let supplementAngle: Double?
     let mode: MeasurementMode
 
     init(
@@ -87,6 +88,7 @@ struct Measurement: Identifiable, Equatable {
         exact: Bool,
         angle: Double? = nil,
         angleExact: Bool? = nil,
+        supplementAngle: Double? = nil,
         mode: MeasurementMode = .distance
     ) {
         self.value = value
@@ -94,7 +96,14 @@ struct Measurement: Identifiable, Equatable {
         self.exact = exact
         self.angle = angle
         self.angleExact = angleExact
+        self.supplementAngle = supplementAngle
         self.mode = mode
+    }
+
+    var supplementDisplay: String? {
+        guard let supplementAngle, let angle else { return nil }
+        guard abs(supplementAngle - angle) > 0.01 else { return nil }
+        return "\(supplementAngle.formatted(.number.precision(.fractionLength(0...2))))°"
     }
 
     var displayExact: Bool {
@@ -126,6 +135,7 @@ struct MeasurementRecord: Identifiable, Equatable {
     let value: Double
     let unit: String
     let angle: Double?
+    let supplementAngle: Double?
     let exact: Bool
     let date: Date
 
@@ -156,6 +166,24 @@ struct MeasurementRecord: Identifiable, Equatable {
         return "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
     }
 
+    var supplementValueText: String? {
+        guard let supplementAngle, let angle, abs(supplementAngle - angle) > 0.01 else {
+            return nil
+        }
+        return "\(supplementAngle.formatted(.number.precision(.fractionLength(0...2))))°"
+    }
+
+    var supplementText: String? {
+        guard let supplementValueText else { return nil }
+        return L10n.format("Supplement %@", supplementValueText)
+    }
+
+    var angleColumnText: String? {
+        guard let angleText else { return nil }
+        guard let supplementValueText else { return angleText }
+        return "\(angleText) / \(supplementValueText)"
+    }
+
     var primaryText: String {
         if hasAngle, let angleText { return angleText }
         return valueText
@@ -163,7 +191,14 @@ struct MeasurementRecord: Identifiable, Equatable {
 
     var secondaryText: String? {
         if hasAngle {
-            return value > 0.005 ? L10n.format("Gap %@", valueText) : nil
+            var parts: [String] = []
+            if value > 0.005 {
+                parts.append(L10n.format("Gap %@", valueText))
+            }
+            if let supplementText {
+                parts.append(supplementText)
+            }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
         if let angleText { return L10n.format("Angle %@", angleText) }
         return nil
@@ -479,13 +514,14 @@ final class AppModel {
     func exportHistoryCSV() -> URL? {
         guard !measurementHistory.isEmpty else { return nil }
         let formatter = ISO8601DateFormatter()
-        var output = "Type,Value,Unit,Angle,Exact,Timestamp\n"
+        var output = "Type,Value,Unit,Angle,Supplement,Exact,Timestamp\n"
         for record in measurementHistory {
             let fields = [
                 record.title,
                 String(format: "%.6f", record.value),
                 record.unit,
                 record.angle.map { String(format: "%.6f", $0) } ?? "",
+                record.supplementAngle.map { String(format: "%.6f", $0) } ?? "",
                 record.exact ? "Exact" : "Approx",
                 formatter.string(from: record.date)
             ]
@@ -555,6 +591,7 @@ final class AppModel {
             value: measurement.value,
             unit: measurement.unit,
             angle: measurement.angle,
+            supplementAngle: measurement.supplementAngle,
             exact: measurement.displayExact,
             date: .now
         )
@@ -1257,6 +1294,7 @@ final class AppModel {
                         exact: object["exact"] as? Bool ?? true,
                         angle: object["angle"] as? Double,
                         angleExact: object["angleExact"] as? Bool,
+                        supplementAngle: object["supplement"] as? Double,
                         mode: mode
                     )
                     self.measurement = result
@@ -1314,6 +1352,7 @@ final class AppModel {
                         unit: object["unit"] as? String ?? "mm",
                         exact: object["exact"] as? Bool ?? true,
                         angle: object["angle"] as? Double,
+                        supplementAngle: object["supplement"] as? Double,
                         mode: mode
                     )
                     self.measurement = result

@@ -1308,6 +1308,9 @@ char* av_document_entity_measure_json(av_document* document,
             json << ",\"angle\":" << angleDegrees;
             json << ",\"angleKind\":\"" << angleKind << "\"";
             json << ",\"angleExact\":" << (angleExact ? "true" : "false");
+            if (angleKind != "edge-face") {
+                json << ",\"supplement\":" << (180.0 - angleDegrees);
+            }
         }
         json << "}";
 
@@ -1387,6 +1390,7 @@ char* av_document_measure_json(av_document* document,
              << p2.X() << "," << p2.Y() << "," << p2.Z() << "]]";
         if (hasAngle) {
             json << ",\"angle\":" << angleDegrees;
+            json << ",\"supplement\":" << (180.0 - angleDegrees);
         }
         json << "}";
         const std::string value = json.str();

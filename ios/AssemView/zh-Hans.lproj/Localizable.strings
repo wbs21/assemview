@@ -153,3 +153,5 @@
 "Section set from B-Rep face" = "已按 B-Rep 面设置剖切";
 "Section set from mesh face" = "已按网格面设置剖切";
 "Section face has no plane" = "该面没有可用平面";
+
+"Supplement %@" = "补角 %@";

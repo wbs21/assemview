@@ -207,7 +207,7 @@ enum MeasurementReport {
         let values: [String] = [
             record.title,
             record.primaryText,
-            record.angleText ?? "—",
+            record.angleColumnText ?? "—",
             record.exact ? L10n.text("Exact") : L10n.text("Approx"),
             record.date.formatted(date: .omitted, time: .shortened)
         ]

@@ -153,3 +153,5 @@
 "Section set from B-Rep face" = "Section set from B-Rep face";
 "Section set from mesh face" = "Section set from mesh face";
 "Section face has no plane" = "Section face has no plane";
+
+"Supplement %@" = "Supplement %@";

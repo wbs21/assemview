@@ -84,3 +84,9 @@
 "Loading" = "Loading";
 
 "Loading cached meshes…" = "Loading cached meshes…";
+
+/* Section face pick */
+"Pick Face" = "Pick Face";
+"Tap a face to set the section plane" = "Tap a face to set the section plane";
+"Section set from face" = "Section set from face";
+"Face plane" = "Face plane";

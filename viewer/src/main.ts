@@ -23,6 +23,7 @@ const T = {
   post: (index: number) => text(`Post ${index}`, `立柱 ${index}`),
   hint: text('Drag to orbit · Pinch to zoom', '单指旋转 · 双指缩放/平移'),
   measureHint: text('Tap two points to measure', '点选两个点测量距离'),
+  sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
   startPoint: text('Start', '起点'),
   pickSecond: text('Pick the second point', '选择第二个点'),
   meshNote: text(
@@ -147,12 +148,24 @@ const allParts: PartRecord[] = [];
 let modelDiagonal = 1;
 
 type SectionAxis = 'x' | 'y' | 'z';
-const sectionState: { enabled: boolean; axis: SectionAxis; offset: number; flipped: boolean } = {
+const sectionState: {
+  enabled: boolean;
+  axis: SectionAxis;
+  offset: number;
+  flipped: boolean;
+  custom: boolean;
+  customNormal: THREE.Vector3;
+  customPoint: THREE.Vector3;
+} = {
   enabled: false,
   axis: 'x',
   offset: 0.5,
   flipped: false,
+  custom: false,
+  customNormal: new THREE.Vector3(1, 0, 0),
+  customPoint: new THREE.Vector3(),
 };
+let sectionPickMode = false;
 const sectionBox = new THREE.Box3();
 const sectionPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
 let sectionHelper: THREE.PlaneHelper | null = null;
@@ -444,18 +457,24 @@ function updateSectionPlane(): void {
     return;
   }
 
-  const min = sectionBox.min;
-  const max = sectionBox.max;
-  const point = sectionBox.getCenter(new THREE.Vector3());
-  if (sectionState.axis === 'x') point.x = min.x + (max.x - min.x) * sectionState.offset;
-  if (sectionState.axis === 'y') point.y = min.y + (max.y - min.y) * sectionState.offset;
-  if (sectionState.axis === 'z') point.z = min.z + (max.z - min.z) * sectionState.offset;
-
-  const normal = new THREE.Vector3(
-    sectionState.axis === 'x' ? 1 : 0,
-    sectionState.axis === 'y' ? 1 : 0,
-    sectionState.axis === 'z' ? 1 : 0,
-  );
+  const point = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  if (sectionState.custom) {
+    point.copy(sectionState.customPoint);
+    normal.copy(sectionState.customNormal);
+  } else {
+    const min = sectionBox.min;
+    const max = sectionBox.max;
+    point.copy(sectionBox.getCenter(new THREE.Vector3()));
+    if (sectionState.axis === 'x') point.x = min.x + (max.x - min.x) * sectionState.offset;
+    if (sectionState.axis === 'y') point.y = min.y + (max.y - min.y) * sectionState.offset;
+    if (sectionState.axis === 'z') point.z = min.z + (max.z - min.z) * sectionState.offset;
+    normal.set(
+      sectionState.axis === 'x' ? 1 : 0,
+      sectionState.axis === 'y' ? 1 : 0,
+      sectionState.axis === 'z' ? 1 : 0,
+    );
+  }
   if (sectionState.flipped) normal.negate();
   sectionPlane.setFromNormalAndCoplanarPoint(normal, point);
   applySectionToParts();
@@ -525,7 +544,27 @@ function setSection(enabled: boolean, axis: string, offset: number, flipped: boo
   sectionState.axis = axis === 'y' || axis === 'z' ? axis : 'x';
   sectionState.offset = Math.max(0, Math.min(1, offset));
   sectionState.flipped = flipped;
+  sectionState.custom = false;
   updateSectionPlane();
+}
+
+function setSectionFromFace(point: THREE.Vector3, normal: THREE.Vector3): void {
+  sectionState.custom = true;
+  sectionState.customPoint.copy(point);
+  sectionState.customNormal.copy(normal.normalize());
+  sectionState.enabled = true;
+  sectionState.flipped = false;
+  updateSectionPlane();
+}
+
+function setSectionPickMode(enabled: boolean): void {
+  sectionPickMode = enabled;
+  if (enabled) {
+    measureMode = false;
+  }
+  crosshairEl.classList.toggle('on', enabled || measureMode);
+  hintEl.textContent = enabled ? T.sectionPickHint : T.hint;
+  hintEl.classList.toggle('hidden', enabled || measureMode);
 }
 
 // --- Selection ----------------------------------------------------------
@@ -730,6 +769,11 @@ function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex:
   pendingDot = null;
 }
 
+function debugSectionFace(): void {
+  setSectionFromFace(new THREE.Vector3(0, 700, 0), new THREE.Vector3(0, 1, 0));
+  post('sectionFace', {});
+}
+
 function debugInspect(): void {
   post('inspectRequest', {
     a: { nodeId: 'root/0/0', faceIndex: 3 },
@@ -775,7 +819,12 @@ const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pointerDownAt: { x: number; y: number } | null = null;
 
-function pick(clientX: number, clientY: number): { point: THREE.Vector3; partId: string; faceIndex: number } | null {
+function pick(clientX: number, clientY: number): {
+  point: THREE.Vector3;
+  partId: string;
+  faceIndex: number;
+  normal: THREE.Vector3 | null;
+} | null {
   const rect = renderer.domElement.getBoundingClientRect();
   pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -798,7 +847,10 @@ function pick(clientX: number, clientY: number): { point: THREE.Vector3; partId:
         }
       }
     }
-    return { point: hit.point.clone(), partId, faceIndex };
+    const normal = hit.face && hit.object
+      ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize()
+      : null;
+    return { point: hit.point.clone(), partId, faceIndex, normal };
   }
   return null;
 }
@@ -814,6 +866,14 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   if (moved > 6) return;
 
   const hit = pick(event.clientX, event.clientY);
+  if (sectionPickMode) {
+    if (hit && hit.normal) {
+      setSectionFromFace(hit.point, hit.normal);
+      setSectionPickMode(false);
+      post('sectionFace', {});
+    }
+    return;
+  }
   if (!hit) {
     if (!measureMode) selectPart(null);
     return;
@@ -1216,7 +1276,9 @@ const api = {
   showMeasurement,
   debugMeasure,
   debugInspect,
+  debugSectionFace,
   setSection,
+  setSectionPickMode,
 };
 
 declare global {

@@ -17,6 +17,17 @@ struct SectionPanel: View {
                 }
 
                 Section {
+                    Button {
+                        model.beginSectionFacePick()
+                    } label: {
+                        Label("Pick Face", systemImage: "scope")
+                    }
+
+                    if model.sectionIsCustom {
+                        Label("Face plane", systemImage: "checkmark.circle")
+                            .foregroundStyle(.secondary)
+                    }
+
                     Picker("Axis", selection: Binding(
                         get: { model.sectionAxis },
                         set: { model.setSectionAxis($0) }

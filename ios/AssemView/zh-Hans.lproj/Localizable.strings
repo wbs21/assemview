@@ -84,3 +84,9 @@
 "Loading" = "加载中";
 
 "Loading cached meshes…" = "正在加载缓存网格…";
+
+/* Section face pick */
+"Pick Face" = "拾取面";
+"Tap a face to set the section plane" = "点选一个面设置剖切平面";
+"Section set from face" = "已按面设置剖切";
+"Face plane" = "面剖切";

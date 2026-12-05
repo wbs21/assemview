@@ -126,6 +126,8 @@ final class AppModel {
     var sectionOffset: Double = 0.5
     var sectionFlipped = false
     var isSectionPanelPresented = false
+    var isPickingSectionFace = false
+    var sectionIsCustom = false
     var isLoading = false
     var loadProgress: Double = 0
     var loadStatus = ""
@@ -188,6 +190,12 @@ final class AppModel {
 
         case "inspectRequest":
             handleInspectRequest(message)
+
+        case "sectionFace":
+            isPickingSectionFace = false
+            sectionIsCustom = true
+            isSectionEnabled = true
+            status = L10n.text("Section set from face")
 
         case "measureRequest":
             handleMeasureRequest(message)
@@ -302,21 +310,25 @@ final class AppModel {
 
     func setSectionEnabled(_ enabled: Bool) {
         isSectionEnabled = enabled
+        sectionIsCustom = false
         applySection()
     }
 
     func setSectionAxis(_ axis: SectionAxis) {
         sectionAxis = axis
+        sectionIsCustom = false
         applySection()
     }
 
     func setSectionOffset(_ value: Double) {
         sectionOffset = min(max(value, 0), 1)
+        sectionIsCustom = false
         applySection()
     }
 
     func flipSection() {
         sectionFlipped.toggle()
+        sectionIsCustom = false
         applySection()
     }
 
@@ -325,7 +337,23 @@ final class AppModel {
         sectionAxis = .x
         sectionOffset = 0.5
         sectionFlipped = false
+        sectionIsCustom = false
+        isPickingSectionFace = false
         applySection()
+    }
+
+    func beginSectionFacePick() {
+        isSectionPanelPresented = false
+        isPickingSectionFace = true
+        isSectionEnabled = true
+        bridge.setSectionPickMode(true)
+        status = L10n.text("Tap a face to set the section plane")
+    }
+
+    func cancelSectionFacePick() {
+        isPickingSectionFace = false
+        bridge.setSectionPickMode(false)
+        status = L10n.text("Model loaded")
     }
 
     private func applySection() {

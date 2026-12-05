@@ -95,6 +95,11 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-OpenSectionPanel") {
                 model.isSectionPanelPresented = true
             }
+            if ProcessInfo.processInfo.arguments.contains("-DemoSectionFace") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    model.bridge.debugSectionFace()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-CancelLoad") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                     model.cancelLoading()

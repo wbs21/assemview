@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import UIKit
+import CoreText
 
 enum DisplayMode: String, CaseIterable, Identifiable {
     case shadedEdges
@@ -50,6 +51,7 @@ enum ReportHeaderFont: String, CaseIterable, Identifiable, Codable {
     case serif
     case rounded
     case monospaced
+    case custom
 
     var id: String { rawValue }
 
@@ -59,6 +61,27 @@ enum ReportHeaderFont: String, CaseIterable, Identifiable, Codable {
         case .serif: L10n.text("Serif")
         case .rounded: L10n.text("Rounded")
         case .monospaced: L10n.text("Monospaced")
+        case .custom: L10n.text("Custom Font")
+        }
+    }
+}
+
+enum ReportLogoPosition: String, CaseIterable, Identifiable, Codable {
+    case automatic
+    case left
+    case right
+    case center
+    case hidden
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: L10n.text("Automatic")
+        case .left: L10n.text("Left")
+        case .right: L10n.text("Right")
+        case .center: L10n.text("Center")
+        case .hidden: L10n.text("Hidden")
         }
     }
 }
@@ -332,6 +355,9 @@ struct ReportTemplate: Codable, Identifiable, Equatable {
     var sectionTolerance: Double
     var headerFont: ReportHeaderFont?
     var headerTitleSize: Double?
+    var headerColor: String?
+    var logoPosition: ReportLogoPosition?
+    var customFontName: String?
     var updatedAt: Date?
 
     var effectiveHeaderFont: ReportHeaderFont { headerFont ?? .system }
@@ -344,16 +370,123 @@ struct ReportTemplateDocument: Codable, Equatable {
     var templates: [ReportTemplate]
 }
 
+enum TemplateImportStrategy: String, CaseIterable, Identifiable {
+    case keepNewest
+    case replaceAll
+    case keepLocal
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .keepNewest: L10n.text("Keep Newest")
+        case .replaceAll: L10n.text("Replace All")
+        case .keepLocal: L10n.text("Keep Local")
+        }
+    }
+}
+
+struct TemplateImportResult: Equatable {
+    let added: Int
+    let updated: Int
+    let kept: Int
+
+    var conflicts: Int { updated + kept }
+}
+
 struct FeatureNominal: Codable, Equatable {
     var nominal: Double
     var upperTolerance: Double
     var lowerTolerance: Double
 }
 
+enum GDTFrameType: String, CaseIterable, Identifiable, Codable {
+    case position
+    case profile
+    case flatness
+    case straightness
+    case circularity
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .position: L10n.text("Position")
+        case .profile: L10n.text("Profile")
+        case .flatness: L10n.text("Flatness")
+        case .straightness: L10n.text("Straightness")
+        case .circularity: L10n.text("Circularity")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .position: "⌖"
+        case .profile: "⌓"
+        case .flatness: "⏥"
+        case .straightness: "⏤"
+        case .circularity: "○"
+        }
+    }
+}
+
+enum GDTMaterialModifier: String, CaseIterable, Identifiable, Codable {
+    case rfs
+    case mmc
+    case lmc
+
+    var id: String { rawValue }
+
+    var symbol: String {
+        switch self {
+        case .rfs: ""
+        case .mmc: "Ⓜ"
+        case .lmc: "Ⓛ"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .rfs: L10n.text("RFS")
+        case .mmc: L10n.text("MMC")
+        case .lmc: L10n.text("LMC")
+        }
+    }
+}
+
+struct GDTDatum: Codable, Identifiable, Equatable {
+    var label: String
+    var x: Double
+    var y: Double
+    var angle: Double
+
+    var id: String { label }
+}
+
+struct FeatureGDT: Codable, Equatable {
+    var type: GDTFrameType
+    var tolerance: Double
+    var modifier: GDTMaterialModifier
+    var datumA: String
+    var datumB: String
+    var datumC: String
+    var nominalX: Double
+    var nominalY: Double
+}
+
+struct GDTPositionResult: Equatable {
+    let actualX: Double
+    let actualY: Double
+    let deviation: Double
+    let truePosition: Double
+    let passed: Bool
+}
+
 enum FeatureToleranceStatus: Equatable {
     case pass
     case geometricFail
     case nominalFail
+    case gdtFail
     case unchecked
 
     var title: String {
@@ -361,6 +494,7 @@ enum FeatureToleranceStatus: Equatable {
         case .pass: L10n.text("PASS")
         case .geometricFail: L10n.text("GEOM FAIL")
         case .nominalFail: L10n.text("NOM FAIL")
+        case .gdtFail: L10n.text("GDT FAIL")
         case .unchecked: "—"
         }
     }
@@ -378,6 +512,24 @@ struct BOMOverrideRow: Codable, Identifiable, Equatable {
     var id: String { nodeID }
 }
 
+struct BOMCSVColumnMapping: Equatable {
+    var nodeID: Int?
+    var name: Int?
+    var path: Int?
+    var quantity: Int?
+    var material: Int?
+    var materialID: Int?
+    var density: Int?
+}
+
+struct BOMCSVDocument: Identifiable, Equatable {
+    let id = UUID()
+    let headers: [String]
+    let rows: [[String]]
+    let hasHeader: Bool
+    let suggestedMapping: BOMCSVColumnMapping
+}
+
 struct BOMOverrideDocument: Codable, Equatable {
     var version: Int
     var modelHash: String?
@@ -391,6 +543,18 @@ enum ReportTemplateImportError: LocalizedError {
 
     var errorDescription: String? {
         L10n.text("The selected file is not a valid report template file.")
+    }
+}
+
+enum CustomFontImportError: LocalizedError {
+    case invalidFont
+    case copyFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidFont: L10n.text("The selected file is not a valid OpenType or TrueType font.")
+        case .copyFailed: L10n.text("The font file could not be stored.")
+        }
     }
 }
 
@@ -418,6 +582,9 @@ struct SectionFeature: Identifiable, Equatable {
     let deviation: Double?
     let nominal: FeatureNominal?
     let nominalDeviation: Double?
+    let gdt: FeatureGDT?
+    let gdtPosition: GDTPositionResult?
+    let gdtFrameText: String?
     let status: FeatureToleranceStatus
 
     var passed: Bool { status == .pass || status == .unchecked }
@@ -451,6 +618,11 @@ struct SectionFeature: Identifiable, Equatable {
         return String(format: "%+.3f", nominalDeviation)
     }
 
+    var truePositionText: String {
+        guard let gdtPosition else { return "—" }
+        return String(format: "⌀%.3f", gdtPosition.truePosition)
+    }
+
     var statusText: String { status.title }
 }
 
@@ -464,13 +636,16 @@ struct SectionAnalysis: Equatable {
     let geometricFailedCount: Int
     let nominalCheckedCount: Int
     let nominalFailedCount: Int
+    let gdtCheckedCount: Int
+    let gdtFailedCount: Int
 
     var passed: Bool { failedCount == 0 }
 
     var worstStatus: FeatureToleranceStatus {
+        if gdtFailedCount > 0 { return .gdtFail }
         if nominalFailedCount > 0 { return .nominalFail }
         if geometricFailedCount > 0 { return .geometricFail }
-        if checkedCount > 0 || nominalCheckedCount > 0 { return .pass }
+        if checkedCount > 0 || nominalCheckedCount > 0 || gdtCheckedCount > 0 { return .pass }
         return .unchecked
     }
 }
@@ -617,6 +792,23 @@ final class AppModel {
            let decoded = try? JSONDecoder().decode([String: FeatureNominal].self, from: data) {
             featureNominals = decoded
         }
+        if let data = UserDefaults.standard.data(forKey: "gdtFrames"),
+           let decoded = try? JSONDecoder().decode([String: FeatureGDT].self, from: data) {
+            gdtFrames = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: "gdtDatums"),
+           let decoded = try? JSONDecoder().decode([String: GDTDatum].self, from: data) {
+            gdtDatums = decoded
+        }
+        if let legacyLogo = UserDefaults.standard.data(forKey: "reportLogoPNG") {
+            if reportLogoFileName == nil {
+                reportLogoFileName = saveLogoData(legacyLogo)
+            }
+            UserDefaults.standard.removeObject(forKey: "reportLogoPNG")
+        }
+        if let file = customHeaderFontFile {
+            registerCustomFont(named: file)
+        }
     }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
@@ -646,12 +838,33 @@ final class AppModel {
     ) ?? .classic {
         didSet { UserDefaults.standard.set(reportHeaderTemplate.rawValue, forKey: "reportHeaderTemplate") }
     }
-    var reportLogoPNG: Data? = UserDefaults.standard.data(forKey: "reportLogoPNG") {
-        didSet { UserDefaults.standard.set(reportLogoPNG, forKey: "reportLogoPNG") }
+    var reportLogoFileName: String? = UserDefaults.standard.string(forKey: "reportLogoFileName") {
+        didSet { UserDefaults.standard.set(reportLogoFileName, forKey: "reportLogoFileName") }
+    }
+    var reportLogoPNG: Data? {
+        guard let reportLogoFileName else { return nil }
+        return try? Data(contentsOf: reportLogoURL(reportLogoFileName))
     }
     var reportLogoImage: UIImage? {
         guard let reportLogoPNG else { return nil }
         return UIImage(data: reportLogoPNG)
+    }
+    var reportHeaderColorHex: String = UserDefaults.standard.string(forKey: "reportHeaderColorHex") ?? "#FF8A3D" {
+        didSet { UserDefaults.standard.set(reportHeaderColorHex, forKey: "reportHeaderColorHex") }
+    }
+    var reportLogoPosition: ReportLogoPosition = ReportLogoPosition(
+        rawValue: UserDefaults.standard.string(forKey: "reportLogoPosition") ?? ""
+    ) ?? .automatic {
+        didSet { UserDefaults.standard.set(reportLogoPosition.rawValue, forKey: "reportLogoPosition") }
+    }
+    var customHeaderFontName: String? = UserDefaults.standard.string(forKey: "customHeaderFontName") {
+        didSet { UserDefaults.standard.set(customHeaderFontName, forKey: "customHeaderFontName") }
+    }
+    var customHeaderFontFile: String? = UserDefaults.standard.string(forKey: "customHeaderFontFile") {
+        didSet { UserDefaults.standard.set(customHeaderFontFile, forKey: "customHeaderFontFile") }
+    }
+    var customHeaderFontDisplayName: String? = UserDefaults.standard.string(forKey: "customHeaderFontDisplayName") {
+        didSet { UserDefaults.standard.set(customHeaderFontDisplayName, forKey: "customHeaderFontDisplayName") }
     }
     var materialEntries: [MaterialEntry] = []
     var materialOverrides: [String: String] = [:]
@@ -669,6 +882,8 @@ final class AppModel {
         didSet { UserDefaults.standard.set(reportHeaderTitleSize, forKey: "reportHeaderTitleSize") }
     }
     var featureNominals: [String: FeatureNominal] = [:]
+    var gdtFrames: [String: FeatureGDT] = [:]
+    var gdtDatums: [String: GDTDatum] = [:]
     var lastFileHash: String?
     var isDemo = true
     var lastFileName: String?
@@ -1347,6 +1562,9 @@ final class AppModel {
             headerTemplate: reportHeaderTemplate,
             headerFont: reportHeaderFont,
             headerTitleSize: reportHeaderTitleSize,
+            customFontName: reportHeaderFont == .custom ? customHeaderFontName : nil,
+            headerColorHex: reportHeaderColorHex,
+            logoPosition: reportLogoPosition,
             sectionFeatures: analysis?.features ?? [],
             sectionTolerance: sectionTolerance
         ) else {
@@ -1493,6 +1711,80 @@ final class AppModel {
             UserDefaults.standard.set(data, forKey: "featureNominals")
         }
     }
+
+    private func gdtKey(featureID: Int) -> String {
+        "\(lastFileHash ?? "demo"):\(featureID)"
+    }
+
+    func gdtFrame(featureID: Int) -> FeatureGDT? {
+        gdtFrames[gdtKey(featureID: featureID)]
+    }
+
+    func setGDTFrame(featureID: Int, frame: FeatureGDT) {
+        gdtFrames[gdtKey(featureID: featureID)] = frame
+        saveGDT()
+    }
+
+    func clearGDTFrame(featureID: Int) {
+        gdtFrames.removeValue(forKey: gdtKey(featureID: featureID))
+        saveGDT()
+    }
+
+    func gdtDatum(_ label: String) -> GDTDatum {
+        gdtDatums[label] ?? GDTDatum(label: label, x: 0, y: 0, angle: 0)
+    }
+
+    func setGDTDatum(_ datum: GDTDatum) {
+        gdtDatums[datum.label] = datum
+        saveGDT()
+    }
+
+    func resetGDTDatums() {
+        gdtDatums = [:]
+        saveGDT()
+    }
+
+    private func saveGDT() {
+        if let data = try? JSONEncoder().encode(gdtFrames) {
+            UserDefaults.standard.set(data, forKey: "gdtFrames")
+        }
+        if let data = try? JSONEncoder().encode(gdtDatums) {
+            UserDefaults.standard.set(data, forKey: "gdtDatums")
+        }
+    }
+
+    func datumCoordinates(for center: [Double]) -> (x: Double, y: Double) {
+        datumCoordinates(center)
+    }
+
+    private func datumCoordinates(_ center: [Double]) -> (x: Double, y: Double) {
+        guard center.count >= 2 else { return (0, 0) }
+        let a = gdtDatum("A")
+        let b = gdtDatum("B")
+        let dx = center[0] - a.x
+        let dy = center[1] - a.y
+        let radians = -(b.angle) * .pi / 180
+        return (
+            dx * cos(radians) - dy * sin(radians),
+            dx * sin(radians) + dy * cos(radians)
+        )
+    }
+
+    private func gdtFrameText(_ frame: FeatureGDT) -> String {
+        var components: [String] = [frame.type.symbol]
+        let tolerance: String
+        if frame.type == .position {
+            tolerance = String(format: "⌀%.3f%@", frame.tolerance, frame.modifier.symbol)
+        } else {
+            tolerance = String(format: "%.3f%@", frame.tolerance, frame.modifier.symbol)
+        }
+        components.append(tolerance)
+        for datum in [frame.datumA, frame.datumB, frame.datumC] where !datum.isEmpty {
+            components.append(datum)
+        }
+        return components.joined(separator: " | ")
+    }
+
 
     func allPartNodes() -> [AssemblyNode] {
         var result: [AssemblyNode] = []
@@ -1738,81 +2030,137 @@ final class AppModel {
         }
     }
 
-    @discardableResult
-    func importBOMOverridesCSV(from url: URL) throws -> (quantities: Int, materials: Int, created: Int) {
-        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-            throw BOMOverrideImportError.invalidDocument
+    func bomCSVDocument(from text: String) -> BOMCSVDocument? {
+        let delimiter: Character
+        if text.first(where: { $0 == "\n" || $0 == "\r" }) != nil, text.contains("\t") {
+            delimiter = "\t"
+        } else if text.contains(";") && !text.contains(",") {
+            delimiter = ";"
+        } else {
+            delimiter = ","
         }
-        let rows = parseCSV(text)
-        guard rows.count >= 2 else { throw BOMOverrideImportError.invalidDocument }
-        let header = rows[0].map {
-            $0.replacingOccurrences(of: "\u{FEFF}", with: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-                .lowercased()
-        }
+        let parsed = parseDelimited(text, delimiter: delimiter)
+        guard !parsed.isEmpty else { return nil }
+        let firstRow = parsed[0].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let headerText = firstRow.joined(separator: "|").lowercased()
+        let hasHeader = headerText.contains("quantity") || headerText.contains("qty")
+            || headerText.contains("nodeid") || headerText.contains("material")
+            || headerText.contains("part") || headerText.contains("name")
+            || headerText.contains("path") || headerText.contains("density")
+        let headers = hasHeader ? firstRow : ["Name", "Quantity", "Material"]
+        let rows = hasHeader ? Array(parsed.dropFirst()) : parsed
+        guard !rows.isEmpty else { return nil }
+
         func column(_ names: [String]) -> Int? {
+            let normalized = headers.map { $0.lowercased() }
             for name in names {
-                if let index = header.firstIndex(of: name) { return index }
+                if let index = normalized.firstIndex(of: name) { return index }
             }
             return nil
         }
-        guard let quantityColumn = column(["quantity", "qty"]) else {
+        var mapping = BOMCSVColumnMapping(
+            nodeID: column(["nodeid", "node id", "id"]),
+            name: column(["name", "part"]),
+            path: column(["path"]),
+            quantity: column(["quantity", "qty", "count"]),
+            material: column(["material"]),
+            materialID: column(["materialid", "material id"]),
+            density: column(["density"])
+        )
+        if !hasHeader {
+            mapping = BOMCSVColumnMapping(
+                nodeID: nil,
+                name: 0,
+                path: nil,
+                quantity: 1,
+                material: parsed[0].count > 2 ? 2 : nil,
+                materialID: nil,
+                density: nil
+            )
+        }
+        return BOMCSVDocument(
+            headers: headers,
+            rows: rows,
+            hasHeader: hasHeader,
+            suggestedMapping: mapping
+        )
+    }
+
+    func bomCSVDocument(from url: URL) throws -> BOMCSVDocument {
+        guard let text = try? String(contentsOf: url, encoding: .utf8),
+              let document = bomCSVDocument(from: text) else {
             throw BOMOverrideImportError.invalidDocument
         }
-        let nodeIDColumn = column(["nodeid", "node id", "id"])
-        let nameColumn = column(["name", "part"])
-        let pathColumn = column(["path"])
-        let materialColumn = column(["material"])
-        let materialIDColumn = column(["materialid", "material id"])
-        let densityColumn = column(["density"])
+        return document
+    }
 
+    @discardableResult
+    func importBOMOverridesCSV(
+        document: BOMCSVDocument,
+        mapping: BOMCSVColumnMapping
+    ) -> (quantities: Int, materials: Int, created: Int) {
         var quantityUpdates = 0
         var materialUpdates = 0
         var createdMaterials = 0
+        let parts = allPartNodes()
 
-        for row in rows.dropFirst() where !row.isEmpty {
+        for row in document.rows where !row.isEmpty {
             func value(_ index: Int?) -> String {
                 guard let index, index < row.count else { return "" }
                 return row[index].trimmingCharacters(in: .whitespacesAndNewlines)
             }
-            var nodeID = value(nodeIDColumn)
+            var nodeID = value(mapping.nodeID)
             if nodeID.isEmpty {
-                let name = value(nameColumn)
-                let path = value(pathColumn)
-                let parts = allPartNodes()
+                let name = value(mapping.name)
+                let path = value(mapping.path)
                 let match = parts.first { $0.name == name && bomPath(for: $0) == path }
                     ?? parts.first { $0.name == name }
                 nodeID = match?.id ?? ""
             }
-            let quantityText = value(quantityColumn)
+            guard !nodeID.isEmpty else { continue }
+            let quantityText = value(mapping.quantity)
             let quantity: Int
-            if let integer = Int(quantityText) {
+            if quantityText.isEmpty {
+                quantity = 1
+            } else if let integer = Int(quantityText) {
                 quantity = integer
             } else if let number = Double(quantityText) {
                 quantity = Int(number.rounded())
             } else {
                 continue
             }
-            guard !nodeID.isEmpty else { continue }
-            let materialID = value(materialIDColumn)
-            let density = Double(value(densityColumn))
+            let materialID = value(mapping.materialID)
+            let density = Double(value(mapping.density))
             let result = applyBOMOverride(
                 nodeID: nodeID,
                 quantity: quantity,
                 materialID: materialID.isEmpty ? nil : materialID,
-                materialName: value(materialColumn).isEmpty ? nil : value(materialColumn),
+                materialName: value(mapping.material).isEmpty ? nil : value(mapping.material),
                 density: density
             )
             if result.quantityUpdated { quantityUpdates += 1 }
             if result.materialUpdated { materialUpdates += 1 }
             if result.created { createdMaterials += 1 }
         }
-
         saveBOMOverrides()
         return (quantityUpdates, materialUpdates, createdMaterials)
     }
 
-    private func parseCSV(_ text: String) -> [[String]] {
+    @discardableResult
+    func importBOMOverridesCSV(from url: URL) throws -> (quantities: Int, materials: Int, created: Int) {
+        let document = try bomCSVDocument(from: url)
+        return importBOMOverridesCSV(document: document, mapping: document.suggestedMapping)
+    }
+
+    @discardableResult
+    func importBOMOverridesPasted(text: String) throws -> (quantities: Int, materials: Int, created: Int) {
+        guard let document = bomCSVDocument(from: text) else {
+            throw BOMOverrideImportError.invalidDocument
+        }
+        return importBOMOverridesCSV(document: document, mapping: document.suggestedMapping)
+    }
+
+    private func parseDelimited(_ text: String, delimiter: Character) -> [[String]] {
         var rows: [[String]] = []
         var row: [String] = []
         var field = ""
@@ -1833,20 +2181,17 @@ final class AppModel {
                     field.append(character)
                 }
             } else {
-                switch character {
-                case "\"":
+                if character == "\"" {
                     inQuotes = true
-                case ",":
+                } else if character == delimiter {
                     row.append(field)
                     field = ""
-                case "\n":
+                } else if character == "\n" {
                     row.append(field)
                     rows.append(row)
                     row = []
                     field = ""
-                case "\r":
-                    break
-                default:
+                } else if character != "\r" {
                     field.append(character)
                 }
             }
@@ -1905,6 +2250,9 @@ final class AppModel {
             sectionTolerance: sectionTolerance,
             headerFont: reportHeaderFont,
             headerTitleSize: reportHeaderTitleSize,
+            headerColor: reportHeaderColorHex,
+            logoPosition: reportLogoPosition,
+            customFontName: reportHeaderFont == .custom ? customHeaderFontName : nil,
             updatedAt: .now
         )
         reportTemplates.removeAll { $0.name.caseInsensitiveCompare(finalName) == .orderedSame }
@@ -1930,7 +2278,7 @@ final class AppModel {
     func applyReportTemplate(_ template: ReportTemplate) {
         reportTitle = template.title
         reportCompany = template.company
-        reportLogoPNG = template.logoPNG
+        setReportLogoPNG(template.logoPNG)
         reportHeaderTemplate = template.headerTemplate
         reportIncludesModelInfo = template.includesModelInfo
         reportIncludesBOM = template.includesBOM
@@ -1938,8 +2286,18 @@ final class AppModel {
         bomHierarchical = template.hierarchicalBOM
         modelDefaultDensity = template.defaultDensity
         sectionTolerance = template.sectionTolerance
-        reportHeaderFont = template.effectiveHeaderFont
+        let font = template.effectiveHeaderFont
+        if font == .custom,
+           let name = template.customFontName,
+           UIFont(name: name, size: 12) != nil {
+            reportHeaderFont = .custom
+            customHeaderFontName = name
+        } else {
+            reportHeaderFont = font == .custom ? .system : font
+        }
         reportHeaderTitleSize = template.effectiveHeaderTitleSize
+        reportHeaderColorHex = template.headerColor ?? "#FF8A3D"
+        reportLogoPosition = template.logoPosition ?? .automatic
     }
 
     func deleteReportTemplate(id: String) {
@@ -1968,22 +2326,49 @@ final class AppModel {
     }
 
     @discardableResult
-    func importReportTemplates(from url: URL) throws -> Int {
+    func importReportTemplates(
+        from url: URL,
+        strategy: TemplateImportStrategy = .keepNewest
+    ) throws -> TemplateImportResult {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         guard let data = try? Data(contentsOf: url),
               let document = try? decoder.decode(ReportTemplateDocument.self, from: data) else {
             throw ReportTemplateImportError.invalidDocument
         }
+        var added = 0
+        var updated = 0
+        var kept = 0
         for template in document.templates {
-            reportTemplates.removeAll {
+            let localIndex = reportTemplates.firstIndex {
                 $0.id == template.id || $0.name.caseInsensitiveCompare(template.name) == .orderedSame
             }
-            reportTemplates.append(template)
+            if let localIndex {
+                let local = reportTemplates[localIndex]
+                let shouldReplace: Bool
+                switch strategy {
+                case .replaceAll:
+                    shouldReplace = true
+                case .keepLocal:
+                    shouldReplace = false
+                case .keepNewest:
+                    shouldReplace = (template.updatedAt ?? .distantPast) >= (local.updatedAt ?? .distantPast)
+                }
+                if shouldReplace {
+                    reportTemplates.remove(at: localIndex)
+                    reportTemplates.append(template)
+                    updated += 1
+                } else {
+                    kept += 1
+                }
+            } else {
+                reportTemplates.append(template)
+                added += 1
+            }
         }
         reportTemplates.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         saveReportTemplates()
-        return document.templates.count
+        return TemplateImportResult(added: added, updated: updated, kept: kept)
     }
 
     func resetReportSettings() {
@@ -1994,11 +2379,13 @@ final class AppModel {
         reportTitle = L10n.text("AssemView Inspection Report")
         reportCompany = ""
         reportHeaderTemplate = .classic
-        reportLogoPNG = nil
+        setReportLogo(nil)
         modelDefaultDensity = 0
         sectionTolerance = 0.5
         reportHeaderFont = .system
         reportHeaderTitleSize = 22
+        reportHeaderColorHex = "#FF8A3D"
+        reportLogoPosition = .automatic
     }
 
     func makeReportPreviewPDF() -> Data? {
@@ -2030,6 +2417,9 @@ final class AppModel {
             headerTemplate: reportHeaderTemplate,
             headerFont: reportHeaderFont,
             headerTitleSize: reportHeaderTitleSize,
+            customFontName: reportHeaderFont == .custom ? customHeaderFontName : nil,
+            headerColorHex: reportHeaderColorHex,
+            logoPosition: reportLogoPosition,
             sectionFeatures: analysis?.features ?? [],
             sectionTolerance: sectionTolerance
         )
@@ -2058,8 +2448,28 @@ final class AppModel {
                     nominalFailed = nil
                 }
                 let geometricFailed = deviation.map { $0 > sectionTolerance } ?? false
+                let gdt = gdtFrame(featureID: featureID)
+                let gdtPosition: GDTPositionResult?
+                if let gdt, gdt.type == .position, let center = info.center, center.count >= 2 {
+                    let actual = datumCoordinates(center)
+                    let dx = actual.x - gdt.nominalX
+                    let dy = actual.y - gdt.nominalY
+                    let radial = hypot(dx, dy)
+                    let truePosition = radial * 2
+                    gdtPosition = GDTPositionResult(
+                        actualX: actual.x,
+                        actualY: actual.y,
+                        deviation: radial,
+                        truePosition: truePosition,
+                        passed: truePosition <= gdt.tolerance + 1e-9
+                    )
+                } else {
+                    gdtPosition = nil
+                }
                 let status: FeatureToleranceStatus
-                if let nominalFailed {
+                if let gdtPosition {
+                    status = gdtPosition.passed ? .pass : .gdtFail
+                } else if let nominalFailed {
                     status = nominalFailed ? .nominalFail : .pass
                 } else if deviation != nil {
                     status = geometricFailed ? .geometricFail : .pass
@@ -2077,6 +2487,9 @@ final class AppModel {
                         deviation: deviation,
                         nominal: nominal,
                         nominalDeviation: nominalDeviation,
+                        gdt: gdt,
+                        gdtPosition: gdtPosition,
+                        gdtFrameText: gdt.map { gdtFrameText($0) },
                         status: status
                     )
                 )
@@ -2085,6 +2498,8 @@ final class AppModel {
         let nominalChecked = features.filter { $0.nominalDeviation != nil }
         let nominalFailed = nominalChecked.filter { $0.status == .nominalFail }.count
         let geometricFailed = features.filter { $0.status == .geometricFail }.count
+        let gdtChecked = features.filter { $0.gdtPosition != nil }
+        let gdtFailed = features.filter { $0.status == .gdtFail }.count
         let checked = features.filter { $0.status != .unchecked }
         return SectionAnalysis(
             tolerance: sectionTolerance,
@@ -2092,10 +2507,12 @@ final class AppModel {
             maxDeviation: features.compactMap(\.deviation).max(),
             maxNominalDeviation: nominalChecked.compactMap(\.nominalDeviation).map(abs).max(),
             checkedCount: checked.count,
-            failedCount: nominalFailed + geometricFailed,
+            failedCount: nominalFailed + geometricFailed + gdtFailed,
             geometricFailedCount: geometricFailed,
             nominalCheckedCount: nominalChecked.count,
-            nominalFailedCount: nominalFailed
+            nominalFailedCount: nominalFailed,
+            gdtCheckedCount: gdtChecked.count,
+            gdtFailedCount: gdtFailed
         )
     }
 
@@ -2251,7 +2668,7 @@ final class AppModel {
     func exportSectionFeaturesCSV() -> URL? {
         guard let profile = sectionProfile else { return nil }
         let analysis = analyzeSection(profile)
-        var csv = "No.,Loop,Type,Size,Measured mm,Nominal mm,Upper Tol mm,Lower Tol mm,Nominal Deviation mm,Geometric Deviation mm,Tolerance mm,Center X,Center Y,Status\n"
+        var csv = "No.,Loop,Type,Size,Measured mm,Nominal mm,Upper Tol mm,Lower Tol mm,Nominal Deviation mm,Geometric Deviation mm,Tolerance mm,Center X,Center Y,GDT Frame,True Position mm,GDT Result,Status\n"
         for (index, feature) in analysis.features.enumerated() {
             let centerX = feature.center?.first.map { String(format: "%.4f", $0) } ?? ""
             let centerY = feature.center?.dropFirst().first.map { String(format: "%.4f", $0) } ?? ""
@@ -2275,6 +2692,9 @@ final class AppModel {
                 String(format: "%.4f", analysis.tolerance),
                 centerX,
                 centerY,
+                feature.gdtFrameText ?? "",
+                feature.gdtPosition.map { String(format: "%.4f", $0.truePosition) } ?? "",
+                feature.gdtPosition.map { $0.passed ? "PASS" : "GDT_FAIL" } ?? "",
                 csvToleranceStatus(feature.status)
             ].map(csvField).joined(separator: ",") + "\n"
         }
@@ -2293,6 +2713,7 @@ final class AppModel {
         case .pass: "PASS"
         case .geometricFail: "GEOM_FAIL"
         case .nominalFail: "NOM_FAIL"
+        case .gdtFail: "GDT_FAIL"
         case .unchecked: ""
         }
     }
@@ -2304,9 +2725,37 @@ final class AppModel {
         return value
     }
 
+    private var logoDirectoryURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("AssemView/ReportLogos", isDirectory: true)
+    }
+
+    private var fontDirectoryURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("AssemView/Fonts", isDirectory: true)
+    }
+
+    private func reportLogoURL(_ fileName: String) -> URL {
+        logoDirectoryURL.appendingPathComponent(fileName)
+    }
+
+    private func saveLogoData(_ data: Data) -> String? {
+        do {
+            try FileManager.default.createDirectory(at: logoDirectoryURL, withIntermediateDirectories: true)
+            let name = UUID().uuidString + ".png"
+            try data.write(to: reportLogoURL(name), options: .atomic)
+            return name
+        } catch {
+            return nil
+        }
+    }
+
     func setReportLogo(_ image: UIImage?) {
         guard let image else {
-            reportLogoPNG = nil
+            if let old = reportLogoFileName {
+                try? FileManager.default.removeItem(at: reportLogoURL(old))
+            }
+            reportLogoFileName = nil
             return
         }
         let maxDimension: CGFloat = 512
@@ -2319,7 +2768,99 @@ final class AppModel {
         let resized = UIGraphicsImageRenderer(size: target).image { _ in
             image.draw(in: CGRect(origin: .zero, size: target))
         }
-        reportLogoPNG = resized.pngData()
+        guard let data = resized.pngData(), let name = saveLogoData(data) else { return }
+        if let old = reportLogoFileName {
+            try? FileManager.default.removeItem(at: reportLogoURL(old))
+        }
+        reportLogoFileName = name
+    }
+
+    func setReportLogoPNG(_ data: Data?) {
+        guard let data, let image = UIImage(data: data) else {
+            setReportLogo(nil)
+            return
+        }
+        setReportLogo(image)
+    }
+
+    func importCustomHeaderFont(from url: URL) throws {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed { url.stopAccessingSecurityScopedResource() }
+        }
+        guard let data = try? Data(contentsOf: url) else {
+            throw CustomFontImportError.copyFailed
+        }
+        do {
+            try FileManager.default.createDirectory(at: fontDirectoryURL, withIntermediateDirectories: true)
+        } catch {
+            throw CustomFontImportError.copyFailed
+        }
+        let ext = url.pathExtension.isEmpty ? "ttf" : url.pathExtension
+        let file = UUID().uuidString + "." + ext
+        let destination = fontDirectoryURL.appendingPathComponent(file)
+        do {
+            try data.write(to: destination, options: .atomic)
+        } catch {
+            throw CustomFontImportError.copyFailed
+        }
+        guard registerCustomFont(at: destination) else {
+            try? FileManager.default.removeItem(at: destination)
+            throw CustomFontImportError.invalidFont
+        }
+        if let old = customHeaderFontFile {
+            try? FileManager.default.removeItem(at: fontDirectoryURL.appendingPathComponent(old))
+        }
+        customHeaderFontFile = file
+        customHeaderFontName = postScriptName(for: destination)
+        customHeaderFontDisplayName = url.deletingPathExtension().lastPathComponent
+    }
+
+    func removeCustomHeaderFont() {
+        if let file = customHeaderFontFile {
+            let url = fontDirectoryURL.appendingPathComponent(file)
+            CTFontManagerUnregisterFontsForURL(url as CFURL, .process, nil)
+            try? FileManager.default.removeItem(at: url)
+        }
+        customHeaderFontFile = nil
+        customHeaderFontName = nil
+        customHeaderFontDisplayName = nil
+        if reportHeaderFont == .custom {
+            reportHeaderFont = .system
+        }
+    }
+
+    @discardableResult
+    private func registerCustomFont(named fileName: String) -> Bool {
+        registerCustomFont(at: fontDirectoryURL.appendingPathComponent(fileName))
+    }
+
+    @discardableResult
+    private func registerCustomFont(at url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        var error: Unmanaged<CFError>?
+        let registered = CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)
+        if !registered, let error {
+            let nsError = error.takeRetainedValue() as NSError
+            NSLog(
+                "[AssemView] font register failed domain=%@ code=%ld message=%@",
+                nsError.domain,
+                nsError.code,
+                nsError.localizedDescription
+            )
+            if let name = postScriptName(for: url), UIFont(name: name, size: 12) != nil {
+                return true
+            }
+            return false
+        }
+        return true
+    }
+
+    private func postScriptName(for url: URL) -> String? {
+        guard let provider = CGDataProvider(url: url as CFURL),
+              let font = CGFont(provider),
+              let name = font.postScriptName else { return nil }
+        return name as String
     }
 
     private func effectiveMaterial(_ node: AssemblyNode) -> String? {

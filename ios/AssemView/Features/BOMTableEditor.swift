@@ -1,9 +1,11 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct BOMTableEditor: View {
     @Bindable var model: AppModel
     @State private var showImporter = false
+    @State private var csvDocument: BOMCSVDocument?
     @State private var statusMessage: String?
 
     var body: some View {
@@ -58,6 +60,16 @@ struct BOMTableEditor: View {
                     } label: {
                         Label("Import Overrides", systemImage: "square.and.arrow.down")
                     }
+                    Button {
+                        guard let text = UIPasteboard.general.string,
+                              let document = model.bomCSVDocument(from: text) else {
+                            statusMessage = L10n.text("The clipboard does not contain a valid BOM table.")
+                            return
+                        }
+                        csvDocument = document
+                    } label: {
+                        Label("Paste Clipboard", systemImage: "doc.on.clipboard")
+                    }
                     if let json = model.exportBOMOverrides() {
                         ShareLink(item: json) {
                             Label("Export JSON", systemImage: "doc.text")
@@ -73,6 +85,11 @@ struct BOMTableEditor: View {
                 }
             }
         }
+        .sheet(item: $csvDocument) { document in
+            BOMCSVImportPanel(model: model, document: document)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [.json, .commaSeparatedText]
@@ -84,12 +101,11 @@ struct BOMTableEditor: View {
                     if accessed { url.stopAccessingSecurityScopedResource() }
                 }
                 do {
-                    let summary: (quantities: Int, materials: Int, created: Int)
                     if url.pathExtension.lowercased() == "csv" {
-                        summary = try model.importBOMOverridesCSV(from: url)
-                    } else {
-                        summary = try model.importBOMOverrides(from: url)
+                        csvDocument = try model.bomCSVDocument(from: url)
+                        return
                     }
+                    let summary = try model.importBOMOverrides(from: url)
                     var message = L10n.format(
                         "Updated %d quantities and %d materials.",
                         summary.quantities,

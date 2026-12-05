@@ -4,6 +4,7 @@ struct SectionPanel: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var editingFeature: SectionFeature?
+    @State private var editingDatum: GDTDatum?
 
     var body: some View {
         NavigationStack {
@@ -100,6 +101,40 @@ struct SectionPanel: View {
                     Text("The section plane is shown in orange. Use Flip to keep the other side of the model.")
                 }
 
+                if model.sectionProfile != nil {
+                    Section("Datum Reference Frame") {
+                        ForEach(["A", "B", "C"], id: \.self) { label in
+                            let datum = model.gdtDatum(label)
+                            Button {
+                                editingDatum = datum
+                            } label: {
+                                HStack {
+                                    Text("Datum \(label)")
+                                    Spacer()
+                                    Text(
+                                        String(
+                                            format: "X %.2f  Y %.2f  ∠ %.1f°",
+                                            datum.x,
+                                            datum.y,
+                                            datum.angle
+                                        )
+                                    )
+                                    .font(.system(size: 10, weight: .regular))
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Button("Reset Datums", role: .destructive) {
+                            model.resetGDTDatums()
+                        }
+                        Text("Datum A sets the position origin; datum B sets the rotation. Frames reference A/B/C by label.")
+                            .font(.system(size: 10, weight: .regular))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
                 if let profile = model.sectionProfile {
                     let analysis = model.analyzeSection(profile)
                     Section("Feature Dimensions") {
@@ -158,6 +193,17 @@ struct SectionPanel: View {
                                             .font(.system(size: 9, weight: .regular))
                                             .foregroundStyle(.tertiary)
                                             .monospacedDigit()
+                                        if let frame = feature.gdtFrameText {
+                                            Text(frame)
+                                                .font(.system(size: 9, weight: .medium, design: .monospaced))
+                                                .foregroundStyle(feature.status == .gdtFail ? Color.red : Color.secondary)
+                                        }
+                                        if feature.gdtPosition != nil {
+                                            Text("True Position \(feature.truePositionText)")
+                                                .font(.system(size: 9, weight: .medium))
+                                                .foregroundStyle(statusColor(feature.status))
+                                                .monospacedDigit()
+                                        }
                                     }
                                     Spacer(minLength: 4)
                                     VStack(alignment: .trailing, spacing: 2) {
@@ -195,6 +241,11 @@ struct SectionPanel: View {
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }
+            .sheet(item: $editingDatum) { datum in
+                GDTDatumPanel(model: model, datum: datum)
+                    .presentationDetents([.medium])
+                    .presentationDragIndicator(.visible)
+            }
         }
     }
 
@@ -203,6 +254,7 @@ struct SectionPanel: View {
         case .pass: .green
         case .geometricFail: .orange
         case .nominalFail: .red
+        case .gdtFail: .red
         case .unchecked: .secondary
         }
     }

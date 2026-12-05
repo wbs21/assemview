@@ -15,7 +15,10 @@ struct MeasurementHistoryPanel: View {
     @State private var templateName = ""
     @State private var renamingTemplateID: String?
     @State private var showTemplateImporter = false
+    @State private var showFontImporter = false
     @State private var templateStatus: String?
+    @State private var fontStatus: String?
+    @State private var importStrategy: TemplateImportStrategy = .keepNewest
 
     var body: some View {
         NavigationStack {
@@ -73,6 +76,22 @@ struct MeasurementHistoryPanel: View {
                 )
             }
             .fileImporter(
+                isPresented: $showFontImporter,
+                allowedContentTypes: fontContentTypes
+            ) { result in
+                switch result {
+                case .success(let url):
+                    do {
+                        try model.importCustomHeaderFont(from: url)
+                        fontStatus = nil
+                    } catch {
+                        fontStatus = error.localizedDescription
+                    }
+                case .failure(let error):
+                    fontStatus = error.localizedDescription
+                }
+            }
+            .fileImporter(
                 isPresented: $showTemplateImporter,
                 allowedContentTypes: [.json]
             ) { result in
@@ -83,8 +102,13 @@ struct MeasurementHistoryPanel: View {
                         if accessed { url.stopAccessingSecurityScopedResource() }
                     }
                     do {
-                        let count = try model.importReportTemplates(from: url)
-                        templateStatus = L10n.format("Imported %d templates.", count)
+                        let result = try model.importReportTemplates(from: url, strategy: importStrategy)
+                        templateStatus = L10n.format(
+                            "Added %d, updated %d, kept %d.",
+                            result.added,
+                            result.updated,
+                            result.kept
+                        )
                     } catch {
                         templateStatus = error.localizedDescription
                     }
@@ -171,10 +195,46 @@ struct MeasurementHistoryPanel: View {
                 }
             }
             Picker("Header Font", selection: $model.reportHeaderFont) {
-                ForEach(ReportHeaderFont.allCases) { font in
+                ForEach(ReportHeaderFont.allCases.filter { $0 != .custom || model.customHeaderFontName != nil }) { font in
                     Text(font.title).tag(font)
                 }
             }
+            if let displayName = model.customHeaderFontDisplayName {
+                HStack {
+                    Text("Custom Font")
+                    Spacer()
+                    Text(displayName)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Button("Remove Custom Font", role: .destructive) {
+                    model.removeCustomHeaderFont()
+                    fontStatus = nil
+                }
+            }
+            Button {
+                showFontImporter = true
+            } label: {
+                Label("Import Font File", systemImage: "textformat")
+            }
+            if let fontStatus {
+                Text(fontStatus)
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundStyle(.secondary)
+            }
+            Picker("Logo Position", selection: $model.reportLogoPosition) {
+                ForEach(ReportLogoPosition.allCases) { position in
+                    Text(position.title).tag(position)
+                }
+            }
+            ColorPicker(
+                "Header Color",
+                selection: Binding(
+                    get: { Color(hex: model.reportHeaderColorHex) },
+                    set: { model.reportHeaderColorHex = $0.hexString }
+                ),
+                supportsOpacity: false
+            )
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text("Title Size")
@@ -234,6 +294,11 @@ struct MeasurementHistoryPanel: View {
                 showTemplatePrompt = true
             } label: {
                 Label("Save Current as Template", systemImage: "plus")
+            }
+            Picker("Import Conflict", selection: $importStrategy) {
+                ForEach(TemplateImportStrategy.allCases) { strategy in
+                    Text(strategy.title).tag(strategy)
+                }
             }
             Button {
                 showTemplateImporter = true
@@ -406,6 +471,13 @@ struct MeasurementHistoryPanel: View {
             && template.sectionTolerance == model.sectionTolerance
             && template.effectiveHeaderFont == model.reportHeaderFont
             && abs(template.effectiveHeaderTitleSize - model.reportHeaderTitleSize) < 0.01
+            && (template.headerColor ?? "#FF8A3D") == model.reportHeaderColorHex
+            && (template.logoPosition ?? .automatic) == model.reportLogoPosition
+            && (template.effectiveHeaderFont != .custom || template.customFontName == model.customHeaderFontName)
+    }
+
+    private var fontContentTypes: [UTType] {
+        [UTType(filenameExtension: "ttf"), UTType(filenameExtension: "otf")].compactMap { $0 }
     }
 
     private var hasReportContent: Bool {
@@ -465,5 +537,36 @@ private enum ActiveSheet: Identifiable {
         case .share(let url): "share-\(url.path)"
         case .preview: "preview"
         }
+    }
+}
+
+private extension Color {
+    init(hex: String) {
+        let cleaned = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#")).uppercased()
+        let value = UInt64(cleaned, radix: 16) ?? 0xFF8A3D
+        self.init(
+            .sRGB,
+            red: Double((value >> 16) & 0xFF) / 255,
+            green: Double((value >> 8) & 0xFF) / 255,
+            blue: Double(value & 0xFF) / 255,
+            opacity: 1
+        )
+    }
+
+    var hexString: String {
+        let color = UIColor(self)
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        var alpha: CGFloat = 0
+        guard color.getRed(&red, green: &green, blue: &blue, alpha: &alpha) else {
+            return "#FF8A3D"
+        }
+        return String(
+            format: "#%02X%02X%02X",
+            Int(round(red * 255)),
+            Int(round(green * 255)),
+            Int(round(blue * 255))
+        )
     }
 }

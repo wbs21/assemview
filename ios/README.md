@@ -49,7 +49,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Smart mode previews both B-Rep vertices and edges: vertex priority with an on-canvas Vertex/Edge type chip, edge preview when no vertex is within tolerance
 - Tapping a history record focuses the camera on its annotation with a short eased move
 - One-tap viewport screenshot via the camera button; captures the current model, section plane, explode state and CSS annotation labels, then opens the system share sheet
-- PDF inspection report: model information cards (parts, assemblies, display, section, explode, units, app version, bounds, SHA-256, default density), structured measurement table (#, type, value, angle, supplement, directed, accuracy, time), optional grouped or hierarchical BOM (quantity, material, volume, weight, hierarchy path), section feature dimensions with geometric and nominal/GD&T tolerance validation, editable report title/company, logo, classic/centered/minimal layouts and system/serif/rounded/monospaced headers with adjustable title size repeated on continuation pages, importable/exportable report templates, PDF preview, and a full-page current-viewport snapshot
+- PDF inspection report: model information cards (parts, assemblies, display, section, explode, units, app version, bounds, SHA-256, default density), structured measurement table (#, type, value, angle, supplement, directed, accuracy, time), optional grouped or hierarchical BOM (quantity, material, volume, weight, hierarchy path), section feature dimensions with geometric, size-nominal and GD&T position validation, datum A/B/C frames, true-position results, editable report title/company, logo files, configurable logo position and header color, classic/centered/minimal layouts, system/serif/rounded/monospaced or imported custom-font headers with adjustable title size repeated on continuation pages, conflict-aware importable/exportable report templates, PDF preview, and a full-page current-viewport snapshot
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
@@ -72,7 +72,20 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-ApplyFirstPreset` — apply the first saved full angle preset after loading the sample
 - `-TestPresetMerge` — merge a simulated cloud preset and open the manager
 - `-ReportBranding` — set a custom report title/company, default density and hierarchical BOM before exporting
-- `-ReportLogo` — apply a generated demo logo with the centered header template\n- `-TestBOMExport` / `-TestBOMImport` — export or import BOM quantity and material overrides\n- `-TestReportTemplate` — save, mutate and re-apply a report template\n- `-TestReportPreview` — write a report preview PDF to the app temp directory\n- `-TestSectionFeatures` — log section feature count, max deviation and tolerance result; write the feature CSV\n- `-TestLongReport` — append 36 synthetic measurements to test multi-page continuation headers\n- `-TestNominal` — set a deliberately out-of-tolerance nominal on the first section feature and log/write the feature CSV and PDF\n- `-TestHeaderFont` — switch the report header to Serif 27 pt\n- `-TestTemplateRoundTrip` — save, export, rename and re-import a report template\n- `-TestBOMCSV` — export the BOM override CSV and import it back\n- `-TestReportReset` — save a template, reset report settings and log the restored defaults
+- `-ReportLogo` — apply a generated demo logo with the centered header template
+- `-TestBOMExport` / `-TestBOMImport` — export or import BOM quantity and material overrides
+- `-TestReportTemplate` — save, mutate and re-apply a report template
+- `-TestReportPreview` — write a report preview PDF to the app temp directory
+- `-TestSectionFeatures` — log section feature count, max deviation and tolerance result; write the feature CSV
+- `-TestLongReport` — append 36 synthetic measurements to test multi-page continuation headers
+- `-TestNominal` — set a deliberately out-of-tolerance nominal on the first section feature and log/write the feature CSV and PDF
+- `-TestHeaderFont` — switch the report header to Serif 27 pt
+- `-TestTemplateRoundTrip` — save, export, rename and re-import a report template
+- `-TestBOMCSV` — export the BOM override CSV and import it back
+- `-TestGDT` — create an out-of-tolerance position frame, write the feature CSV and GD&T preview PDF
+- `-TestHeaderStyle` — apply a blue left-logo rounded header at 26 pt
+- `-TestCustomFont` — import `Documents/TestFont.ttf`, register it and render a custom-font PDF
+- `-TestReportReset` — save a template, reset report settings and log the restored defaults
 - `-DemoDiameterSection` — open a cylinder sample and create a Z-section for diameter DIMENSION regression
 - `-TestInspect` — open the sample and show face type/area/radius
 - `-TestEdge` — open the sample and show an exact edge length
@@ -101,9 +114,9 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
 - The PDF BOM can be grouped or hierarchical; grouped rows show the first hierarchy path. Assembly rows aggregate quantity, volume and weight across their descendants. Material/weight come from XCAF material data, a per-part material override, or the manual default density when density is absent. Volume is converted from mm³ to cm³. The BOM Hierarchy screen uses an expandable assembly outline and lets a part choose a material from the density table.
-- Report settings (title, company, logo, header layout/font/title size, default density, tolerance, grouped/hierarchical BOM, model info/BOM/snapshot toggles) persist in `UserDefaults`; the report can be exported with zero measurements. Named report templates store the full settings set, support apply/save/rename/delete/import/export, and the preview renders the actual PDF (including the viewport snapshot when enabled). Reset restores defaults but keeps saved templates.
-- BOM quantity/material overrides export to hash-tagged JSON or CSV and can be imported back; mismatched JSON model hashes are rejected, unknown materials are created from the file density, and quantity overrides flow into grouped and hierarchical BOM totals. The **BOM Table** screen supports batch quantity/material editing and resetting all overrides for the current model.
-- Section feature analysis lists each line/arc/circle/ellipse/polyline primitive with its dimension, center, geometric deviation and optional nominal dimension/upper/lower tolerance. Nominal checks take precedence over geometric checks and are shown in red, geometric failures in orange, and passes in green across the UI, CSV and PDF. Nominals are stored per model hash and feature index. Splines are listed but not tolerance-checked.
+- Report settings (title, company, logo file, logo position, header color, header layout/font/title size, default density, tolerance, grouped/hierarchical BOM, model info/BOM/snapshot toggles) persist in `UserDefaults`; the report can be exported with zero measurements. Logos are stored as PNG files under Application Support instead of `UserDefaults`; templates embed their logo for portability. Named report templates store the full settings set and support apply/save/rename/delete/import/export; import resolves conflicts by Keep Newest, Replace All or Keep Local. The preview renders the actual PDF (including the viewport snapshot when enabled). Reset restores defaults but keeps saved templates. Custom `.ttf`/`.otf` fonts are copied into Application Support and registered with CoreText; template export stores the PostScript name but not the font file.
+- BOM quantity/material overrides export to hash-tagged JSON or CSV and can be imported back; mismatched JSON model hashes are rejected, unknown materials are created from the file density, and quantity overrides flow into grouped and hierarchical BOM totals. The **BOM Table** screen supports batch quantity/material editing, clipboard paste (TSV/CSV), and resetting all overrides for the current model. CSV import shows a column-mapping sheet with source preview and optional Node ID/Name/Path/Quantity/Material/Material ID/Density columns.
+- Section feature analysis lists each line/arc/circle/ellipse/polyline primitive with its dimension, center, geometric deviation, optional size nominal/upper/lower tolerance, and optional GD&T feature-control frame. Position frames use datum A as origin and datum B as rotation; true position is compared with the frame tolerance under RFS/MMC/LMC modifiers. Position failures are red, size nominal failures red, geometric failures orange, and passes green across the UI, CSV and PDF. A dedicated PDF GD&T Frames page draws each frame. Datums A/B/C are editable in the Section panel. Nominals/frames are stored per model hash and feature index. Only position is evaluated numerically; profile/flatness/straightness/circularity frames are displayed for documentation.
 - Circle features export as DXF diameter `DIMENSION` entities (type 35) and arcs as radius `DIMENSION` entities (type 36); the bundled `diameter_sample.stp` covers the diameter path.
 - Annotation labels use a simple vertical stacking pass; dense clusters can still push labels far from their geometry or off-screen.
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
@@ -130,5 +143,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 1. Full measurement presets for distance/edge/face modes and model-hash validation.
 2. Section profile import into other tools and DXF arc entities.
-3. True GD&T frames (flatness/position/datum) and spline/Bezier nominal checks.
-4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.
+3. Numeric evaluation for profile/flatness/straightness/circularity and datum C.
+4. Embedded custom-font files in template export and multi-file cache LRU.
+5. TestFlight, privacy manifest, App Store signing.

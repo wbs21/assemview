@@ -299,6 +299,105 @@ struct ViewportView: View {
                     model.bridge.debugEdgeMeasure()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestGDT") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+                    guard let profile = model.sectionProfile else { return }
+                    let analysis = model.analyzeSection(profile)
+                    guard let feature = analysis.features.first(where: { $0.center != nil }),
+                          let center = feature.center else { return }
+                    let actual = model.datumCoordinates(for: center)
+                    model.setGDTFrame(
+                        featureID: feature.id,
+                        frame: FeatureGDT(
+                            type: .position,
+                            tolerance: 0.05,
+                            modifier: .mmc,
+                            datumA: "A",
+                            datumB: "B",
+                            datumC: "",
+                            nominalX: actual.x + 0.05,
+                            nominalY: actual.y
+                        )
+                    )
+                    let after = model.analyzeSection(profile)
+                    let updated = after.features.first(where: { $0.id == feature.id })
+                    NSLog(
+                        "[AssemView] gdt frame=%@ truePosition=%@ status=%@ failed=%d",
+                        updated?.gdtFrameText ?? "nil",
+                        updated?.truePositionText ?? "nil",
+                        updated?.statusText ?? "nil",
+                        after.failedCount
+                    )
+                    NSLog("[AssemView] gdt CSV: %@", model.exportSectionFeaturesCSV()?.path ?? "nil")
+                    if let data = model.makeReportPreviewPDF() {
+                        let url = FileManager.default.temporaryDirectory
+                            .appendingPathComponent("assemview-gdt-preview.pdf")
+                        try? data.write(to: url)
+                        NSLog("[AssemView] gdt preview: %@", url.path)
+                    }
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestCustomFont") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                        .appendingPathComponent("TestFont.ttf")
+                    do {
+                        try model.importCustomHeaderFont(from: url)
+                        model.reportHeaderFont = .custom
+                        model.reportTitle = "Custom Font Report"
+                        model.reportCompany = "Font File QA"
+                        if let data = model.makeReportPreviewPDF() {
+                            let preview = FileManager.default.temporaryDirectory
+                                .appendingPathComponent("assemview-custom-font.pdf")
+                            try? data.write(to: preview)
+                            NSLog("[AssemView] custom font preview: %@", preview.path)
+                        }
+                        NSLog(
+                            "[AssemView] custom font=%@ display=%@ file=%@",
+                            model.customHeaderFontName ?? "nil",
+                            model.customHeaderFontDisplayName ?? "nil",
+                            model.customHeaderFontFile ?? "nil"
+                        )
+                    } catch {
+                        NSLog("[AssemView] custom font error: %@", error.localizedDescription)
+                    }
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestHeaderStyle") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    model.reportHeaderColorHex = "#1565C0"
+                    model.reportLogoPosition = .left
+                    model.reportHeaderFont = .rounded
+                    model.reportHeaderTitleSize = 26
+                    model.reportTitle = "Styled Header Report"
+                    model.reportCompany = "Style QA"
+                    NSLog(
+                        "[AssemView] header style color=%@ logo=%@ font=%@ size=%.0f",
+                        model.reportHeaderColorHex,
+                        model.reportLogoPosition.rawValue,
+                        model.reportHeaderFont.rawValue,
+                        model.reportHeaderTitleSize
+                    )
+                }
+            }
+            if ProcessInfo.processInfo.arguments.contains("-TestBOMCSVMapping") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
+                    let text = "Part;Qty;Material;NodeID\nPLATE;6;Brass;root/0/0\nBOLT;2;Steel;root/0/1/1/0\n"
+                    guard let document = model.bomCSVDocument(from: text) else { return }
+                    let result = model.importBOMOverridesCSV(
+                        document: document,
+                        mapping: document.suggestedMapping
+                    )
+                    NSLog(
+                        "[AssemView] bom mapping header=%d qtyCol=%@ nameCol=%@ q=%d m=%d",
+                        document.hasHeader ? 1 : 0,
+                        document.suggestedMapping.quantity.map(String.init) ?? "nil",
+                        document.suggestedMapping.name.map(String.init) ?? "nil",
+                        result.quantities,
+                        result.materials
+                    )
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestNominal") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
                     guard let profile = model.sectionProfile else { return }
@@ -353,14 +452,16 @@ struct ViewportView: View {
                     if let template = model.reportTemplates.first(where: { $0.name == "Round Trip" }) {
                         model.renameReportTemplate(id: template.id, name: "Renamed Template")
                     }
-                    var imported = 0
+                    var importResult: TemplateImportResult?
                     if let url {
-                        imported = (try? model.importReportTemplates(from: url)) ?? 0
+                        importResult = try? model.importReportTemplates(from: url, strategy: .replaceAll)
                     }
                     NSLog(
-                        "[AssemView] templates export=%@ imported=%d count=%d names=%@",
+                        "[AssemView] templates export=%@ added=%d updated=%d kept=%d count=%d names=%@",
                         url?.lastPathComponent ?? "nil",
-                        imported,
+                        importResult?.added ?? -1,
+                        importResult?.updated ?? -1,
+                        importResult?.kept ?? -1,
                         model.reportTemplates.count,
                         model.reportTemplates.map(\.name).joined(separator: "|")
                     )
@@ -886,6 +987,7 @@ struct ViewportView: View {
         case .pass: .green
         case .geometricFail: .orange
         case .nominalFail: .red
+        case .gdtFail: .red
         case .unchecked: .secondary
         }
     }

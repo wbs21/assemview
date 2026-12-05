@@ -11,6 +11,7 @@ struct ModelReportInfo {
     let appVersion: String
     let modelBounds: String?
     let fileHash: String?
+    let defaultDensity: Double?
 }
 
 struct BOMRow {
@@ -21,6 +22,8 @@ struct BOMRow {
     let material: String?
     let volumeCM3: Double?
     let massGrams: Double?
+    let level: Int
+    let isAssembly: Bool
 }
 
 @MainActor
@@ -41,13 +44,15 @@ enum MeasurementReport {
         documentName: String?,
         modelInfo: ModelReportInfo? = nil,
         bom: [BOMRow] = [],
-        snapshot: UIImage? = nil
+        snapshot: UIImage? = nil,
+        title: String = "AssemView Inspection Report",
+        company: String = ""
     ) -> Data? {
         guard !records.isEmpty || modelInfo != nil || !bom.isEmpty else { return nil }
 
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [
-            kCGPDFContextTitle as String: L10n.text("AssemView Measurement Report"),
+            kCGPDFContextTitle as String: title,
             kCGPDFContextCreator as String: "AssemView"
         ]
         let renderer = UIGraphicsPDFRenderer(bounds: pageRect, format: format)
@@ -59,7 +64,7 @@ enum MeasurementReport {
             fillPage(context.cgContext)
 
             var y = margin
-            y = drawHeader(documentName: documentName, y: y)
+            y = drawHeader(documentName: documentName, title: title, company: company, y: y)
             if let modelInfo {
                 y = drawModelInfo(modelInfo, y: y)
             }
@@ -128,14 +133,23 @@ enum MeasurementReport {
         context.fill(pageRect)
     }
 
-    private static func drawHeader(documentName: String?, y: CGFloat) -> CGFloat {
+    private static func drawHeader(documentName: String?, title: String, company: String, y: CGFloat) -> CGFloat {
         drawText(
-            L10n.text("AssemView Measurement Report"),
+            title.isEmpty ? L10n.text("AssemView Inspection Report") : title,
             in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 30),
             font: .systemFont(ofSize: 22, weight: .bold),
             color: titleColor
         )
         var cursor = y + 36
+        if !company.isEmpty {
+            drawText(
+                company,
+                in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 16),
+                font: .systemFont(ofSize: 10, weight: .medium),
+                color: secondaryColor
+            )
+            cursor += 16
+        }
         drawText(
             "\(L10n.text("Document")): \(documentName ?? "AssemView")",
             in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 18),
@@ -165,7 +179,8 @@ enum MeasurementReport {
             (L10n.text("Explode"), "\(info.explodePercent)%"),
             (L10n.text("Units"), info.units),
             (L10n.text("App Version"), info.appVersion),
-            (L10n.text("Bounds"), info.modelBounds ?? "—")
+            (L10n.text("Bounds"), info.modelBounds ?? "—"),
+            (L10n.text("Default Density"), info.defaultDensity.map { String(format: "%.3f g/cm³", $0) } ?? "—")
         ]
         let columns = 2
         let rows = (items.count + columns - 1) / columns
@@ -307,8 +322,9 @@ enum MeasurementReport {
             color: titleColor
         )
         cursor += 24
+        let partRows = bom.filter { !$0.isAssembly }
         drawText(
-            "\(L10n.text("Document")): \(documentName ?? "AssemView")  ·  \(L10n.text("Total Parts")): \(bom.reduce(0) { $0 + $1.quantity })  ·  \(L10n.text("Unique Parts")): \(bom.count)",
+            "\(L10n.text("Document")): \(documentName ?? "AssemView")  ·  \(L10n.text("Total Parts")): \(partRows.reduce(0) { $0 + $1.quantity })  ·  \(L10n.text("Unique Parts")): \(partRows.count)",
             in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 14),
             font: .systemFont(ofSize: 8.5, weight: .regular),
             color: secondaryColor
@@ -337,10 +353,11 @@ enum MeasurementReport {
         }
         let volume = row.volumeCM3.map { String(format: "%.1f", $0) } ?? "—"
         let weight = row.massGrams.map { String(format: "%.1f", $0) } ?? "—"
+        let indent = String(repeating: "  ", count: row.level)
         let values: [String] = [
-            "\(index + 1)",
-            row.name,
-            "\(row.quantity)",
+            row.isAssembly ? "" : "\(index + 1)",
+            indent + row.name,
+            row.isAssembly ? "—" : "\(row.quantity)",
             row.material ?? "—",
             volume,
             weight,
@@ -350,7 +367,10 @@ enum MeasurementReport {
             drawText(
                 values[columnIndex],
                 in: CGRect(x: column.x, y: y + 4, width: column.width, height: 14),
-                font: .systemFont(ofSize: columnIndex == 1 ? 8.5 : 7.5, weight: columnIndex == 1 ? .medium : .regular),
+                font: .systemFont(
+                    ofSize: columnIndex == 1 ? 8.5 : 7.5,
+                    weight: row.isAssembly && columnIndex == 1 ? .bold : (columnIndex == 1 ? .medium : .regular)
+                ),
                 color: columnIndex == 6 ? secondaryColor : titleColor
             )
         }

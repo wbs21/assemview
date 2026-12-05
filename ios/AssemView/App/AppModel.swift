@@ -403,6 +403,18 @@ final class AppModel {
     var reportIncludesSnapshot: Bool = UserDefaults.standard.object(forKey: "reportIncludesSnapshot") as? Bool ?? true {
         didSet { UserDefaults.standard.set(reportIncludesSnapshot, forKey: "reportIncludesSnapshot") }
     }
+    var bomHierarchical: Bool = UserDefaults.standard.object(forKey: "bomHierarchical") as? Bool ?? false {
+        didSet { UserDefaults.standard.set(bomHierarchical, forKey: "bomHierarchical") }
+    }
+    var reportTitle: String = UserDefaults.standard.string(forKey: "reportTitle") ?? L10n.text("AssemView Inspection Report") {
+        didSet { UserDefaults.standard.set(reportTitle, forKey: "reportTitle") }
+    }
+    var reportCompany: String = UserDefaults.standard.string(forKey: "reportCompany") ?? "" {
+        didSet { UserDefaults.standard.set(reportCompany, forKey: "reportCompany") }
+    }
+    var modelDefaultDensity: Double = UserDefaults.standard.object(forKey: "modelDefaultDensity") as? Double ?? 0 {
+        didSet { UserDefaults.standard.set(modelDefaultDensity, forKey: "modelDefaultDensity") }
+    }
     var lastFileHash: String?
     var isDemo = true
     var lastFileName: String?
@@ -1073,7 +1085,9 @@ final class AppModel {
             documentName: lastFileName,
             modelInfo: reportIncludesModelInfo ? buildModelReportInfo() : nil,
             bom: reportIncludesBOM ? buildBOM() : [],
-            snapshot: snapshot
+            snapshot: snapshot,
+            title: reportTitle,
+            company: reportCompany
         ) else {
             return nil
         }
@@ -1141,11 +1155,71 @@ final class AppModel {
             units: "mm",
             appVersion: "\(version) (\(build))",
             modelBounds: modelBounds,
-            fileHash: lastFileHash
+            fileHash: lastFileHash,
+            defaultDensity: modelDefaultDensity > 0 ? modelDefaultDensity : nil
         )
     }
 
+    private func effectiveMass(_ node: AssemblyNode) -> Double? {
+        if let mass = node.mass { return mass }
+        guard let volume = node.volume, modelDefaultDensity > 0 else { return nil }
+        return volume / 1000.0 * modelDefaultDensity
+    }
+
+    func bomMass(for node: AssemblyNode) -> Double? {
+        effectiveMass(node)
+    }
+
+    func bomMaterial(for node: AssemblyNode) -> String? {
+        effectiveMaterial(node)
+    }
+
+    private func effectiveMaterial(_ node: AssemblyNode) -> String? {
+        if let material = node.material, !material.isEmpty { return material }
+        return modelDefaultDensity > 0 ? L10n.text("Manual") : nil
+    }
+
     private func buildBOM() -> [BOMRow] {
+        if bomHierarchical {
+            var rows: [BOMRow] = []
+            func walk(_ node: AssemblyNode, level: Int, path: [String]) {
+                if node.isPart {
+                    let name = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    rows.append(
+                        BOMRow(
+                            name: name.isEmpty ? node.id : name,
+                            quantity: 1,
+                            nodeIDs: [node.id],
+                            path: (path + [node.name]).joined(separator: " / "),
+                            material: effectiveMaterial(node),
+                            volumeCM3: node.volume.map { $0 / 1000.0 },
+                            massGrams: effectiveMass(node),
+                            level: level,
+                            isAssembly: false
+                        )
+                    )
+                } else {
+                    rows.append(
+                        BOMRow(
+                            name: node.name,
+                            quantity: 1,
+                            nodeIDs: [node.id],
+                            path: path.joined(separator: " / "),
+                            material: nil,
+                            volumeCM3: nil,
+                            massGrams: nil,
+                            level: level,
+                            isAssembly: true
+                        )
+                    )
+                    let nextPath = path + [node.name]
+                    node.children?.forEach { walk($0, level: level + 1, path: nextPath) }
+                }
+            }
+            roots.forEach { walk($0, level: 0, path: []) }
+            return rows
+        }
+
         struct Group {
             var quantity = 0
             var nodes: [String] = []
@@ -1169,7 +1243,7 @@ final class AppModel {
                 }
                 group.quantity += 1
                 group.nodes.append(node.id)
-                if let material = node.material, !material.isEmpty {
+                if let material = effectiveMaterial(node) {
                     if group.material == nil {
                         group.material = material
                     } else if group.material != material {
@@ -1185,7 +1259,7 @@ final class AppModel {
                     }
                 }
                 if group.massKnown {
-                    if let mass = node.mass {
+                    if let mass = effectiveMass(node) {
                         group.mass = (group.mass ?? 0) + mass
                     } else {
                         group.massKnown = false
@@ -1208,7 +1282,9 @@ final class AppModel {
                 path: value.path,
                 material: value.mixedMaterial ? L10n.text("Mixed") : value.material,
                 volumeCM3: value.volume,
-                massGrams: value.mass
+                massGrams: value.mass,
+                level: 0,
+                isAssembly: false
             )
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -1350,7 +1426,7 @@ final class AppModel {
 
         var pathParts: [String] = []
         var circles: [String] = []
-        var featureAnnotations: [(center: [Double], radius: Double, label: String)] = []
+        var featureAnnotations: [(center: [Double], radius: Double, label: String, isDiameter: Bool)] = []
         var seenFeatures: Set<String> = []
         func featureKey(_ center: [Double], _ radius: Double) -> String {
             String(format: "%.2f_%.2f_%.2f", center[0], center[1], radius)
@@ -1383,7 +1459,7 @@ final class AppModel {
                         guard center.count == 2, radius > 0 else { continue }
                         let key = featureKey(center, radius)
                         if seenFeatures.insert(key).inserted {
-                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
+                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius), false))
                         }
                         var sweep = end - start
                         if sweep < 0 { sweep += 360 }
@@ -1407,7 +1483,7 @@ final class AppModel {
                         )
                         let key = featureKey(center, radius)
                         if seenFeatures.insert(key).inserted {
-                            featureAnnotations.append((center, radius, String(format: "Ø %.2f", radius * 2)))
+                            featureAnnotations.append((center, radius, String(format: "Ø %.2f", radius * 2), true))
                         }
                     case let .polyline(points):
                         guard points.count >= 2 else { continue }
@@ -1717,8 +1793,77 @@ final class AppModel {
             return entity
         }
 
+        func featureDimensionBlock(
+            name: String,
+            centerX: Double,
+            centerY: Double,
+            radius: Double,
+            isDiameter: Bool,
+            textX: Double,
+            textY: Double,
+            textHeight: Double,
+            label: String
+        ) -> String {
+            let diagonal = radius * 0.70710678118
+            let pointX = centerX + diagonal
+            let pointY = centerY + diagonal
+            let oppositeX = centerX - diagonal
+            let oppositeY = centerY - diagonal
+            let mark = max(radius * 0.08, 1.0)
+            let arrow = max(radius * 0.12, 1.5)
+            var block = "0\nBLOCK\n8\n0\n2\n\(name)\n70\n1\n10\n0\n20\n0\n30\n0\n3\n\(name)\n1\n\n"
+            if isDiameter {
+                block += line(oppositeX, oppositeY, pointX, pointY, layer: "FEATURE_DIMENSIONS")
+            } else {
+                block += line(centerX, centerY, pointX, pointY, layer: "FEATURE_DIMENSIONS")
+            }
+            block += line(pointX, pointY, textX, pointY, layer: "FEATURE_DIMENSIONS")
+            block += line(pointX, pointY, pointX + arrow, pointY + arrow / 2, layer: "FEATURE_DIMENSIONS")
+            block += line(pointX, pointY, pointX + arrow, pointY - arrow / 2, layer: "FEATURE_DIMENSIONS")
+            block += line(centerX - mark, centerY, centerX + mark, centerY, layer: "FEATURE_DIMENSIONS")
+            block += line(centerX, centerY - mark, centerX, centerY + mark, layer: "FEATURE_DIMENSIONS")
+            block += text(
+                label,
+                x: textX + textHeight * 0.4,
+                y: textY - textHeight * 0.3,
+                height: textHeight,
+                layer: "FEATURE_DIMENSIONS"
+            )
+            block += "0\nENDBLK\n8\n0\n"
+            return block
+        }
+
+        func featureDimensionEntity(
+            block: String,
+            centerX: Double,
+            centerY: Double,
+            radius: Double,
+            isDiameter: Bool,
+            textX: Double,
+            textY: Double,
+            label: String
+        ) -> String {
+            let diagonal = radius * 0.70710678118
+            let pointX = centerX + diagonal
+            let pointY = centerY + diagonal
+            let oppositeX = centerX - diagonal
+            let oppositeY = centerY - diagonal
+            let definitionX = isDiameter ? pointX : centerX
+            let definitionY = isDiameter ? pointY : centerY
+            let secondX = isDiameter ? oppositeX : pointX
+            let secondY = isDiameter ? oppositeY : pointY
+            let dimensionType = isDiameter ? 35 : 36
+            var entity = "0\nDIMENSION\n8\nDIMENSIONS\n2\n\(block)\n3\nSTANDARD\n"
+            entity += "10\n\(number(definitionX))\n20\n\(number(definitionY))\n30\n0\n"
+            entity += "11\n\(number(textX))\n21\n\(number(textY))\n31\n0\n"
+            entity += "70\n\(dimensionType)\n1\n\(label)\n"
+            entity += "15\n\(number(secondX))\n25\n\(number(secondY))\n35\n0\n"
+            entity += "42\n\(number(isDiameter ? radius * 2 : radius))\n"
+            return entity
+        }
+
         var entities = ""
-        var featureAnnotations: [(center: [Double], radius: Double, label: String)] = []
+        var featureAnnotations: [(center: [Double], radius: Double, label: String, isDiameter: Bool)] = []
         var seenFeatures: Set<String> = []
         func featureKey(_ center: [Double], _ radius: Double) -> String {
             String(format: "%.2f_%.2f_%.2f", center[0], center[1], radius)
@@ -1736,13 +1881,13 @@ final class AppModel {
                         entities += "0\nCIRCLE\n8\nSECTION_CIRCLE\n10\n\(number(center[0]))\n20\n\(number(center[1]))\n30\n0\n40\n\(number(radius))\n"
                         let key = featureKey(center, radius)
                         if seenFeatures.insert(key).inserted {
-                            featureAnnotations.append((center, radius, String(format: "%%c%.2f", radius * 2)))
+                            featureAnnotations.append((center, radius, String(format: "%%c%.2f", radius * 2), true))
                         }
                     case let .arc(center, radius, start, end):
                         guard center.count == 2 else { continue }
                         let key = featureKey(center, radius)
                         if seenFeatures.insert(key).inserted {
-                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius)))
+                            featureAnnotations.append((center, radius, String(format: "R %.2f", radius), false))
                         }
                         let sweep = max(0, end - start)
                         var normalizedStart = start.truncatingRemainder(dividingBy: 360)
@@ -1878,23 +2023,37 @@ final class AppModel {
             entities += text("LOOPS \(profile.loops)", x: minX, y: annotationY, height: textHeight, layer: "ANNOTATION")
 
             let featureTextHeight = max(textHeight * 0.75, 2)
+            var featureBlockCounter = 3
             for feature in featureAnnotations where feature.radius > extent * 0.01 {
                 let centerX = feature.center[0]
                 let centerY = feature.center[1]
                 let radius = feature.radius
                 let diagonal = radius * 0.70710678118
                 let tail = max(radius * 0.5, extent * 0.03)
-                let mark = max(radius * 0.08, extent * 0.004)
-                entities += line(centerX, centerY, centerX + diagonal, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
-                entities += line(centerX + diagonal, centerY + diagonal, centerX + diagonal + tail, centerY + diagonal, layer: "FEATURE_DIMENSIONS")
-                entities += line(centerX - mark, centerY, centerX + mark, centerY, layer: "FEATURE_DIMENSIONS")
-                entities += line(centerX, centerY - mark, centerX, centerY + mark, layer: "FEATURE_DIMENSIONS")
-                entities += text(
-                    feature.label,
-                    x: centerX + diagonal + tail * 1.1,
-                    y: centerY + diagonal - featureTextHeight * 0.3,
-                    height: featureTextHeight,
-                    layer: "FEATURE_DIMENSIONS"
+                let textX = centerX + diagonal + tail * 1.1
+                let textY = centerY + diagonal
+                let blockName = "*D\(featureBlockCounter)"
+                featureBlockCounter += 1
+                blocks += featureDimensionBlock(
+                    name: blockName,
+                    centerX: centerX,
+                    centerY: centerY,
+                    radius: radius,
+                    isDiameter: feature.isDiameter,
+                    textX: centerX + diagonal + tail,
+                    textY: textY,
+                    textHeight: featureTextHeight,
+                    label: feature.label
+                )
+                entities += featureDimensionEntity(
+                    block: blockName,
+                    centerX: centerX,
+                    centerY: centerY,
+                    radius: radius,
+                    isDiameter: feature.isDiameter,
+                    textX: textX,
+                    textY: textY,
+                    label: feature.label
                 )
             }
         }

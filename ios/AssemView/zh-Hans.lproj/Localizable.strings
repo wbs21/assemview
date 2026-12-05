@@ -248,3 +248,17 @@
 
 "Inspection Report" = "检验报告";
 "Viewport Snapshot" = "视口截图";
+
+"Default Density" = "默认密度";
+"Manual" = "手动";
+"Report Settings" = "报告设置";
+"Report Title" = "报告标题";
+"Company" = "公司";
+"Hierarchical BOM" = "层级 BOM";
+"BOM Hierarchy" = "BOM 层级";
+"Assembly" = "装配体";
+"No BOM available" = "暂无 BOM";
+"%d items" = "%d 项";
+"Qty 1" = "数量 1";
+
+"AssemView Inspection Report" = "AssemView 检验报告";

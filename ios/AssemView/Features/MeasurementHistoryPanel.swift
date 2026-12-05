@@ -14,6 +14,32 @@ struct MeasurementHistoryPanel: View {
                     Toggle("Model Information", isOn: $model.reportIncludesModelInfo)
                     Toggle("Bill of Materials", isOn: $model.reportIncludesBOM)
                     Toggle("Viewport Snapshot", isOn: $model.reportIncludesSnapshot)
+                    Toggle("Hierarchical BOM", isOn: $model.bomHierarchical)
+                }
+                Section("Report Settings") {
+                    TextField("Report Title", text: $model.reportTitle)
+                    TextField("Company", text: $model.reportCompany)
+                    HStack {
+                        Text("Default Density")
+                        Spacer()
+                        TextField(
+                            "g/cm³",
+                            value: $model.modelDefaultDensity,
+                            format: .number.precision(.fractionLength(0...3))
+                        )
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .frame(width: 90)
+                    }
+                }
+                if !model.roots.isEmpty {
+                    Section {
+                        NavigationLink {
+                            BOMPanel(model: model)
+                        } label: {
+                            Label("BOM Hierarchy", systemImage: "square.stack.3d.up")
+                        }
+                    }
                 }
                 Section {
                     if !model.measurementHistory.isEmpty,

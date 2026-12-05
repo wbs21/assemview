@@ -116,6 +116,12 @@ struct ViewportView: View {
                     }
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-ReportBranding") {
+                model.reportTitle = "Acme Inspection Report"
+                model.reportCompany = "Acme Engineering"
+                model.modelDefaultDensity = 7.85
+                model.bomHierarchical = true
+            }
             if ProcessInfo.processInfo.arguments.contains("-OpenHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
                     model.isHistoryPresented = true

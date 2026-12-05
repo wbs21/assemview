@@ -248,3 +248,17 @@
 
 "Inspection Report" = "Inspection Report";
 "Viewport Snapshot" = "Viewport Snapshot";
+
+"Default Density" = "Default Density";
+"Manual" = "Manual";
+"Report Settings" = "Report Settings";
+"Report Title" = "Report Title";
+"Company" = "Company";
+"Hierarchical BOM" = "Hierarchical BOM";
+"BOM Hierarchy" = "BOM Hierarchy";
+"Assembly" = "Assembly";
+"No BOM available" = "No BOM available";
+"%d items" = "%d items";
+"Qty 1" = "Qty 1";
+
+"AssemView Inspection Report" = "AssemView Inspection Report";

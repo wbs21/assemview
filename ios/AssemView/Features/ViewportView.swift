@@ -161,6 +161,11 @@ struct ViewportView: View {
                     model.bridge.debugEdgeAnglePick()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestAngleReference") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
+                    model.debugAngleReferencePick()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestInspect") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugInspect()
@@ -451,10 +456,24 @@ struct ViewportView: View {
                             .monospacedDigit()
                     }
                     if let directed = measurement.directedDisplay {
-                        Text("Directed (view) \(directed)")
+                        Text(measurement.directedSource == "reference"
+                            ? "Directed (reference) \(directed)"
+                            : "Directed (view) \(directed)")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
+                    }
+                    if measurement.mode == .angle,
+                       measurement.angle != nil,
+                       model.canPickAngleReference {
+                        Button {
+                            model.beginAngleReferencePick()
+                        } label: {
+                            Label("Pick Reference", systemImage: "scope")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
                     }
                 } else {
                     Text("Distance")

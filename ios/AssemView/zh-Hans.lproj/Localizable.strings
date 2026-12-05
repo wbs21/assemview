@@ -173,3 +173,12 @@
 "Section %d" = "剖面 %d";
 
 "Directed (view) %@" = "有向角（视图）%@";
+
+"Pick Reference" = "选择参考";
+"Tap an edge or face as angle reference" = "点选边或面作为角度参考";
+"Reference direction updated" = "参考方向已更新";
+"Reference direction unavailable" = "无法获取参考方向";
+"Directed (reference) %@" = "有向角（参考）%@";
+
+"Pick a reference edge or face" = "点选参考边或面";
+"Reference updated" = "参考方向已更新";

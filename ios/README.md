@@ -42,7 +42,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane, face-picked/three-point section, exact section profile area/perimeter with SVG/DXF export
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping with hover preview, STEP part colors
 - Unified measurement modes: Smart / Distance / Angle / Edge / Face, with mode-specific hints and picking
-- Angle mode supports face-face, edge-edge and edge-face (planar) measurement through the native entity API; results include the acute 0–90° angle, the 0–180° supplement for face-face/edge-edge, and a directed sign relative to the current camera view
+- Angle mode supports face-face, edge-edge and edge-face (planar) measurement through the native entity API; results include the acute 0–90° angle, the 0–180° supplement for face-face/edge-edge, and a directed sign from the camera view or a picked reference edge/face
 - Adaptive edge picking: view-scale-derived tolerance, touch 26 px / mouse 12–16 px, blue hover preview in Edge mode
 - Persistent measurement annotations with a history sheet: re-select, swipe-delete, clear all, CSV export, up to 100 records
 - Screen-space label de-overlap with dashed leader lines back to the measured geometry
@@ -64,6 +64,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-TestMeasure` — open the sample and request an exact OCCT measurement
 - `-TestAngle` — open the sample, switch to Angle mode, and measure the angle between two faces
 - `-TestEdgeAngle` — open the sample and measure the angle between two B-Rep edges
+- `-TestAngleReference` — after an edge angle, pick a B-Rep face as the directed reference
 - `-TestInspect` — open the sample and show face type/area/radius
 - `-TestEdge` — open the sample and show an exact edge length
 - `-TestVertex` — open the sample and measure between two B-Rep vertices
@@ -89,7 +90,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 - Product assemblies expand through nested XCAF references; assemblies represented only by unnamed SOLID/COMPOUND subshapes are kept as one part.
 - Exact distance/angle, face info (type, area, radius), edge length and vertex snapping are wired through the C ABI; touch picking still needs device QA.
-- Angle mode reports the acute angle (0–90°): face-face uses analytic axes, edge-edge uses edge tangents, edge-face uses the line/plane angle. Face-face and edge-edge also report the supplement (0–180°) and a directed angle (-180°…180°) using the camera view axis as reference; edge-face has neither.
+- Angle mode reports the acute angle (0–90°): face-face uses analytic axes, edge-edge uses edge tangents, edge-face uses the line/plane angle. Face-face and edge-edge also report the supplement (0–180°) and a directed angle (-180°…180°). The directed reference defaults to the camera view; **Pick Reference** lets the user choose an edge/face axis instead.
 - Curved edges use the tangent at the edge midpoint and are marked approximate; edge-face angles are only reported for planar faces.
 - Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
@@ -121,7 +122,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 ## Next
 
-1. True associative DXF DIMENSION entities and a user-picked reference entity for directed angles.
-2. Section PDF exact arc rendering and batch plane presets.
+1. True associative DXF DIMENSION entities and section PDF exact arc rendering.
+2. Named angle references and reusable measurement presets.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

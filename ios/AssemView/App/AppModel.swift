@@ -81,6 +81,7 @@ struct Measurement: Identifiable, Equatable {
     let angleExact: Bool?
     let supplementAngle: Double?
     let directedAngle: Double?
+    let directedSource: String?
     let mode: MeasurementMode
 
     init(
@@ -91,6 +92,7 @@ struct Measurement: Identifiable, Equatable {
         angleExact: Bool? = nil,
         supplementAngle: Double? = nil,
         directedAngle: Double? = nil,
+        directedSource: String? = nil,
         mode: MeasurementMode = .distance
     ) {
         self.value = value
@@ -100,6 +102,7 @@ struct Measurement: Identifiable, Equatable {
         self.angleExact = angleExact
         self.supplementAngle = supplementAngle
         self.directedAngle = directedAngle
+        self.directedSource = directedSource
         self.mode = mode
     }
 
@@ -146,6 +149,7 @@ struct MeasurementRecord: Identifiable, Equatable {
     let angle: Double?
     let supplementAngle: Double?
     let directedAngle: Double?
+    let directedSource: String?
     let exact: Bool
     let date: Date
 
@@ -217,7 +221,8 @@ struct MeasurementRecord: Identifiable, Equatable {
                 parts.append(supplementText)
             }
             if let directedValueText {
-                parts.append(L10n.format("Directed (view) %@", directedValueText))
+                let label = directedSource == "reference" ? "Directed (reference) %@" : "Directed (view) %@"
+                parts.append(L10n.format(label, directedValueText))
             }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
@@ -274,6 +279,13 @@ struct SectionRecord: Identifiable, Equatable {
     let point: [Double]?
 }
 
+private struct AngleRequest {
+    let a: MeasureEntity
+    let b: MeasureEntity
+    let annotationID: String?
+    let mode: MeasurementMode
+}
+
 struct FaceInfo: Equatable {
     let type: String
     let area: Double
@@ -328,6 +340,8 @@ final class AppModel {
     var displayMode: DisplayMode = .shadedEdges
     var isMeasuring = false
     var measurementMode: MeasurementMode = .smart
+    var isPickingAngleReference = false
+    @ObservationIgnored private var lastAngleRequest: AngleRequest?
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
     var isDemo = true
@@ -392,6 +406,9 @@ final class AppModel {
                 mode: mode
             )
             measurement = result
+            if result.mode == .angle, message["pending"] as? Bool == true {
+                lastAngleRequest = nil
+            }
             if !(message["pending"] as? Bool ?? false) {
                 remember(result, id: message["id"] as? String)
             }
@@ -431,6 +448,9 @@ final class AppModel {
 
         case "entityMeasureRequest":
             handleEntityMeasureRequest(message)
+
+        case "angleReferencePick":
+            handleAngleReferencePick(message)
 
         case "measureRequest":
             handleMeasureRequest(message)
@@ -524,6 +544,9 @@ final class AppModel {
             measurement = nil
             faceInfo = nil
             edgeInfo = nil
+            lastAngleRequest = nil
+            isPickingAngleReference = false
+            bridge.setAngleReferencePickMode(false)
         }
     }
 
@@ -534,17 +557,44 @@ final class AppModel {
         }
     }
 
+    var canPickAngleReference: Bool {
+        lastAngleRequest != nil
+    }
+
+    #if DEBUG
+    func debugAngleReferencePick() {
+        handleAngleReferencePick([
+            "nodeId": "root/0/0",
+            "kind": "face",
+            "index": NSNumber(value: 0)
+        ])
+    }
+    #endif
+
+    func beginAngleReferencePick() {
+        guard lastAngleRequest != nil else { return }
+        isPickingAngleReference = true
+        bridge.setAngleReferencePickMode(true)
+        status = L10n.text("Pick a reference edge or face")
+    }
+
     func dismissMeasurement() {
         measurement = nil
         faceInfo = nil
         edgeInfo = nil
+        lastAngleRequest = nil
+        isPickingAngleReference = false
+        bridge.setAngleReferencePickMode(false)
     }
 
     func clearMeasurement() {
         measurement = nil
         faceInfo = nil
         edgeInfo = nil
+        lastAngleRequest = nil
+        isPickingAngleReference = false
         measurementHistory.removeAll()
+        bridge.setAngleReferencePickMode(false)
         bridge.clearMeasurement()
     }
 
@@ -609,6 +659,9 @@ final class AppModel {
     func selectHistoryRecord(_ record: MeasurementRecord) {
         isHistoryPresented = false
         bridge.focusAnnotation(record.id)
+        lastAngleRequest = nil
+        isPickingAngleReference = false
+        bridge.setAngleReferencePickMode(false)
         faceInfo = nil
         switch record.mode {
         case .edge:
@@ -636,6 +689,7 @@ final class AppModel {
             angle: measurement.angle,
             supplementAngle: measurement.supplementAngle,
             directedAngle: measurement.directedAngle,
+            directedSource: measurement.directedSource,
             exact: measurement.displayExact,
             date: .now
         )
@@ -1791,6 +1845,7 @@ final class AppModel {
         let kernel = self.kernel
         let first = MeasureEntity(nodeID: nodeA, kind: kindA, index: indexA)
         let second = MeasureEntity(nodeID: nodeB, kind: kindB, index: indexB)
+        lastAngleRequest = AngleRequest(a: first, b: second, annotationID: annotationID, mode: mode)
 
         Task { [weak self] in
             do {
@@ -1798,37 +1853,97 @@ final class AppModel {
                     try kernel.measureEntities(a: first, b: second, reference: reference)
                 }.value
                 await MainActor.run {
-                    guard let self,
-                          let data = json.data(using: .utf8),
-                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let value = object["value"] as? Double else { return }
-                    let result = Measurement(
-                        value: value,
-                        unit: object["unit"] as? String ?? "mm",
-                        exact: object["exact"] as? Bool ?? true,
-                        angle: object["angle"] as? Double,
-                        angleExact: object["angleExact"] as? Bool,
-                        supplementAngle: object["supplement"] as? Double,
-                        directedAngle: object["directedAngle"] as? Double,
-                        mode: mode
+                    self?.applyEntityMeasurement(
+                        json: json,
+                        annotationID: annotationID,
+                        mode: mode,
+                        directedSource: "view"
                     )
-                    self.measurement = result
-                    self.faceInfo = nil
-                    self.edgeInfo = nil
-                    self.remember(result, id: annotationID)
-                    self.bridge.showMeasurement(json, id: annotationID)
-                    if let angle = result.angle {
-                        self.status = L10n.format(
-                            "Angle measured: %@",
-                            "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
-                        )
-                    }
                 }
             } catch {
                 await MainActor.run {
                     self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
                 }
             }
+        }
+    }
+
+    private func handleAngleReferencePick(_ message: [String: Any]) {
+        if message["cancelled"] as? Bool == true {
+            isPickingAngleReference = false
+            return
+        }
+        guard let nodeID = message["nodeId"] as? String,
+              let kind = entityKind(message["kind"]),
+              let index = (message["index"] as? NSNumber)?.int32Value,
+              let request = lastAngleRequest else { return }
+        isPickingAngleReference = false
+        let kernel = self.kernel
+
+        Task { [weak self] in
+            do {
+                let directionJSON = try await Task.detached(priority: .userInitiated) {
+                    try kernel.entityDirection(nodeID: nodeID, kind: kind, index: index)
+                }.value
+                guard let data = directionJSON.data(using: .utf8),
+                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let direction = object["direction"] as? [Double],
+                      direction.count == 3 else {
+                    await MainActor.run {
+                        self?.status = L10n.text("Reference direction unavailable")
+                    }
+                    return
+                }
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.measureEntities(a: request.a, b: request.b, reference: direction)
+                }.value
+                await MainActor.run {
+                    self?.applyEntityMeasurement(
+                        json: json,
+                        annotationID: request.annotationID,
+                        mode: request.mode,
+                        directedSource: "reference"
+                    )
+                    self?.status = L10n.text("Reference updated")
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func applyEntityMeasurement(
+        json: String,
+        annotationID: String?,
+        mode: MeasurementMode,
+        directedSource: String?
+    ) {
+        guard let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let value = object["value"] as? Double else { return }
+        let result = Measurement(
+            value: value,
+            unit: object["unit"] as? String ?? "mm",
+            exact: object["exact"] as? Bool ?? true,
+            angle: object["angle"] as? Double,
+            angleExact: object["angleExact"] as? Bool,
+            supplementAngle: object["supplement"] as? Double,
+            directedAngle: object["directedAngle"] as? Double,
+            directedSource: directedSource,
+            mode: mode
+        )
+        measurement = result
+        faceInfo = nil
+        edgeInfo = nil
+        remember(result, id: annotationID)
+        bridge.showMeasurement(json, id: annotationID)
+        if let angle = result.angle {
+            status = L10n.format(
+                "Angle measured: %@",
+                "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
+            )
         }
     }
 
@@ -1898,6 +2013,9 @@ final class AppModel {
         faceInfo = nil
         edgeInfo = nil
         measurementHistory.removeAll()
+        lastAngleRequest = nil
+        isPickingAngleReference = false
+        bridge.setAngleReferencePickMode(false)
         sectionHistory.removeAll()
         currentSectionRecordID = nil
         measuredSectionPlane = nil

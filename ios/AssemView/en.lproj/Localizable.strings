@@ -173,3 +173,12 @@
 "Section %d" = "Section %d";
 
 "Directed (view) %@" = "Directed (view) %@";
+
+"Pick Reference" = "Pick Reference";
+"Tap an edge or face as angle reference" = "Tap an edge or face as angle reference";
+"Reference direction updated" = "Reference direction updated";
+"Reference direction unavailable" = "Reference direction unavailable";
+"Directed (reference) %@" = "Directed (reference) %@";
+
+"Pick a reference edge or face" = "Pick a reference edge or face";
+"Reference updated" = "Reference updated";

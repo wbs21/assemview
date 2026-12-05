@@ -262,6 +262,21 @@ final class KernelClient: @unchecked Sendable {
         return String(cString: result)
     }
 
+    func entityDirection(nodeID: String, kind: Int32, index: Int32) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
+        }
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard let result = av_document_entity_direction_json(document, nodeID, kind, index, error) else {
+            throw KernelError(message: errorMessage(error, fallback: "Entity direction failed"))
+        }
+        defer { av_string_free(result) }
+        return String(cString: result)
+    }
+
     func measureEntities(a: MeasureEntity, b: MeasureEntity, reference: [Double]? = nil) throws -> String {
         lock.lock()
         defer { lock.unlock() }

@@ -1412,6 +1412,52 @@ char* av_document_face_normal_json(av_document* document,
     }
 }
 
+char* av_document_entity_direction_json(av_document* document,
+                                        const char* node_id,
+                                        int kind,
+                                        int index,
+                                        av_error* error)
+{
+    if (!document || !node_id || (kind != 1 && kind != 2) || index < 0) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid entity direction arguments");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto shapeIt = document->shapes.find(node_id);
+        if (shapeIt == document->shapes.end()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "entity direction node not found");
+            return nullptr;
+        }
+        const EntityAxis axis = axis_for_entity(shapeIt->second, kind, index);
+        if (!axis.hasAxis) {
+            set_error(error, AV_ERR_MEASURE_FAILED, "entity has no usable direction");
+            return nullptr;
+        }
+        std::ostringstream json;
+        json << std::setprecision(12);
+        json << "{\"kind\":\"" << (kind == 2 ? "edge" : "face") << "\"";
+        json << ",\"direction\":[" << axis.direction.X() << ","
+             << axis.direction.Y() << "," << axis.direction.Z() << "]}";
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate entity direction JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
 char* av_document_entity_measure_json(av_document* document,
                                       const char* node_a,
                                       int kind_a,

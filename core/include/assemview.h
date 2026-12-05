@@ -106,6 +106,17 @@ char* av_document_face_normal_json(av_document* document,
                                    av_error* error);
 
 /*
+ * Direction/axis of one B-Rep entity for angle references.
+ * Entity kinds: 1 = face, 2 = edge.
+ * JSON: { "kind": "edge", "direction": [x,y,z] }.
+ */
+char* av_document_entity_direction_json(av_document* document,
+                                        const char* node_id,
+                                        int kind,
+                                        int index,
+                                        av_error* error);
+
+/*
  * Exact measurement between two B-Rep entities.
  * Entity kinds: 0 = whole part, 1 = face, 2 = edge.
  * Returns JSON like av_document_measure_json, plus "angleKind" and

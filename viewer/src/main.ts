@@ -27,6 +27,7 @@ const T = {
   edgeHint: text('Tap an edge to measure its length', '点选一条边测量长度'),
   faceHint: text('Tap a face to inspect', '点选一个面查看信息'),
   angleHint: text('Tap two faces or edges to measure the angle', '点选两个面或边测量夹角'),
+  angleReferenceHint: text('Tap an edge or face as angle reference', '点选边或面作为角度参考'),
   exactLabel: text('exact', '精确'),
   vertexSnap: text('Vertex', '顶点'),
   edgeSnap: text('Edge', '边'),
@@ -787,6 +788,7 @@ let pendingStartLabel: CSS2DObject | null = null;
 let lastAnnotationLayoutAt = 0;
 let focusAnimationFrame = 0;
 let measureMode = false;
+let angleReferencePickMode = false;
 type MeasureKind = 'smart' | 'distance' | 'angle' | 'edge' | 'face';
 let measureKind: MeasureKind = 'smart';
 const measurePoints: THREE.Vector3[] = [];
@@ -1036,8 +1038,11 @@ function updateEdgePreview(
   suppressed = false,
 ): void {
   if (
-    !measureMode
-    || (measureKind !== 'edge' && measureKind !== 'smart' && measureKind !== 'angle')
+    !angleReferencePickMode
+    && (
+      !measureMode
+      || (measureKind !== 'edge' && measureKind !== 'smart' && measureKind !== 'angle')
+    )
     || suppressed
   ) {
     clearEdgePreview();
@@ -1608,11 +1613,31 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   hideSnapType();
   if (moved > 6) return;
 
-  const edgeRadius = measureMode
-    && (measureKind === 'edge' || measureKind === 'smart' || measureKind === 'angle')
+  const edgeRadius = angleReferencePickMode
     ? (event.pointerType === 'mouse' ? 12 : 26)
-    : 0;
+    : measureMode && (measureKind === 'edge' || measureKind === 'smart' || measureKind === 'angle')
+      ? (event.pointerType === 'mouse' ? 12 : 26)
+      : 0;
   const hit = pick(event.clientX, event.clientY, edgeRadius);
+  if (angleReferencePickMode) {
+    if (hit && hit.edgeIndex !== null) {
+      post('angleReferencePick', {
+        nodeId: hit.partId,
+        kind: 'edge',
+        index: hit.edgeIndex,
+      });
+    } else if (hit && hit.faceIndex >= 0) {
+      post('angleReferencePick', {
+        nodeId: hit.partId,
+        kind: 'face',
+        index: hit.faceIndex,
+      });
+    } else {
+      post('angleReferencePick', { cancelled: true });
+    }
+    setAngleReferencePickMode(false);
+    return;
+  }
   if (sectionPickMode) {
     if (sectionPickMode === 'three') {
       if (hit) addSectionPickPoint(hit.point);
@@ -1751,6 +1776,7 @@ function disposeGroup(group: THREE.Object3D): void {
 }
 
 function clearModel(): void {
+  angleReferencePickMode = false;
   while (root.children.length > 0) {
     const child = root.children[0];
     root.remove(child);
@@ -2134,11 +2160,25 @@ function setMeasureMode(enabled: boolean, mode: string = 'smart'): void {
   }
   hintEl.classList.toggle('hidden', enabled);
   if (!enabled) {
+    angleReferencePickMode = false;
     discardPendingMeasurement();
     clearEdgeHighlight();
     clearEdgePreview();
     snapMarker.visible = false;
     hideSnapType();
+  }
+}
+
+function setAngleReferencePickMode(enabled: boolean): void {
+  angleReferencePickMode = enabled;
+  if (enabled) {
+    crosshairEl.classList.add('on');
+    hintEl.textContent = T.angleReferenceHint;
+    hintEl.classList.remove('hidden');
+    clearEdgePreview();
+    hideSnapType();
+  } else {
+    setMeasureMode(measureMode, measureKind);
   }
 }
 
@@ -2156,6 +2196,7 @@ const api = {
   resetView,
   setDisplayMode,
   setMeasureMode,
+  setAngleReferencePickMode,
   clearMeasurement,
   select: selectPart,
   setHint,

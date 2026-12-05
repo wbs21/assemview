@@ -79,6 +79,10 @@ final class ViewerBridge {
         run("window.assemview?.setMeasureMode(\(enabled ? "true" : "false"), \(quote(mode)));")
     }
 
+    func setAngleReferencePickMode(_ enabled: Bool) {
+        run("window.assemview?.setAngleReferencePickMode(\(enabled ? "true" : "false"));")
+    }
+
     func clearMeasurement() {
         run("window.assemview?.clearMeasurement();")
     }

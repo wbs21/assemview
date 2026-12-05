@@ -75,40 +75,12 @@ final class ViewerBridge {
         run("window.assemview?.setDisplayMode(\(quote(mode)));")
     }
 
-    func setMeasureMode(_ enabled: Bool, mode: String = "smart") {
+    func setMeasureMode(_ enabled: Bool, mode: String = "distance") {
         run("window.assemview?.setMeasureMode(\(enabled ? "true" : "false"), \(quote(mode)));")
-    }
-
-    func setAngleReferencePickMode(_ enabled: Bool) {
-        run("window.assemview?.setAngleReferencePickMode(\(enabled ? "true" : "false"));")
     }
 
     func clearMeasurement() {
         run("window.assemview?.clearMeasurement();")
-    }
-
-    func createMeasurementAnnotation(id: String, json: String, mode: String) {
-        run("window.assemview?.createMeasurementAnnotation(\(quote(id)), \(quote(json)), \(quote(mode)));")
-    }
-
-    func showMeasurement(_ json: String, id: String? = nil) {
-        if let id {
-            run("window.assemview?.showMeasurement(\(quote(json)), \(quote(id)));")
-        } else {
-            run("window.assemview?.showMeasurement(\(quote(json)));")
-        }
-    }
-
-    func showEdgeMeasurement(id: String, nodeID: String, edgeIndex: Int, json: String) {
-        run("window.assemview?.showEdgeMeasurement(\(quote(id)), \(quote(nodeID)), \(edgeIndex), \(quote(json)));")
-    }
-
-    func removeAnnotation(_ id: String) {
-        run("window.assemview?.removeAnnotation(\(quote(id)));")
-    }
-
-    func focusAnnotation(_ id: String) {
-        run("window.assemview?.focusAnnotation(\(quote(id)));")
     }
 
     func debugMeasure() {
@@ -117,14 +89,6 @@ final class ViewerBridge {
 
     func debugInspect() {
         run("window.assemview?.debugInspect();")
-    }
-
-    func debugSectionFace() {
-        run("window.assemview?.debugSectionFace();")
-    }
-
-    func debugSectionThreePoints() {
-        run("window.assemview?.debugSectionThreePoints();")
     }
 
     func debugEdgeMeasure() {
@@ -143,29 +107,8 @@ final class ViewerBridge {
         run("window.assemview?.debugEdgeAnglePick();")
     }
 
-    func measureSection() {
-        run("window.assemview?.measureSection();")
-    }
-
-    func setSectionPickMode(_ enabled: Bool, mode: String = "face") {
-        run("window.assemview?.setSectionPickMode(\(enabled ? "true" : "false"), \(quote(mode)));")
-    }
-
     func setSection(enabled: Bool, axis: String, offset: Double, flipped: Bool) {
         run("window.assemview?.setSection(\(enabled ? "true" : "false"), \(quote(axis)), \(offset), \(flipped ? "true" : "false"));")
-    }
-
-    func setSectionFromFaceExact(point: [Double], normal: [Double]) {
-        guard point.count == 3, normal.count == 3 else { return }
-        run("window.assemview?.setSectionFromFaceExact(\(point[0]), \(point[1]), \(point[2]), \(normal[0]), \(normal[1]), \(normal[2]));")
-    }
-
-    func debugSectionBRepFace() {
-        run("window.assemview?.debugSectionBRepFace();")
-    }
-
-    func debugSectionBRepCurvedFace() {
-        run("window.assemview?.debugSectionBRepCurvedFace();")
     }
 
     func loadMeshFromURL(_ url: String, name: String) {

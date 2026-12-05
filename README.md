@@ -4,9 +4,9 @@ Free, open-source, fully local 3D STEP viewer.
 
 - **iOS first, Android second, no desktop**
 - STEP AP203 / AP214 / AP242 via OpenCascade (OCCT)
-- Assembly tree, hide/isolate, one-tap exploded view, section with caps, face/3-point section, exact section area/perimeter
+- Assembly tree, hide/isolate, one-tap exploded view, XYZ section with caps
 - Progressive, cancellable per-part loading with SHA-256 file cache and model-copy cleanup
-- B-Rep accurate measurement (distance, angle, face type/area/radius, edge length, vertex snapping) with Smart/Distance/Angle/Edge/Face modes
+- B-Rep accurate measurement (distance, angle, face type/area/radius, edge length, vertex snapping) with Distance/Angle/Edge/Face modes
 - STEP part colors
 - Files never leave the device; offline on iPhone / iPad / Android
 - **English is the base language, with Simplified Chinese localization**
@@ -19,8 +19,8 @@ The first iOS milestone is in `ios/`:
 
 - SwiftUI app, Swift 6 strict concurrency, iOS 17+
 - iPhone bottom toolbar + iPad three-column layout
-- WKWebView 3D viewport with Three.js, per-part selection, display modes, tree, explode, section with caps, face/3-point section, exact section area/perimeter
-- Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping with hover preview, unified measurement modes, adaptive edge picking, persistent annotations and history, structured PDF inspection report with model info, grouped/hierarchical BOM with native assembly rollups, viewport snapshot, label de-overlap and leader lines, smart vertex/edge preview, history focus, edge-edge/edge-face angles with supplements, reference-directed signs, one-tap viewport screenshots, exact B-Rep local surface normals for sections)
+- WKWebView 3D viewport with Three.js, per-part selection, Shaded + Edges / Wireframe display, tree, explode, XYZ section with caps
+- Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping, adaptive edge picking, measurement history, simple PDF inspection report with measurement table and basic flat BOM, one-tap viewport screenshots, exact B-Rep local surface normals for sections)
 - English base language, Simplified Chinese localization
 - Custom `assemview://` scheme for bundled assets and native mesh files
 - File picker + STEP/STP document types; bundled sample for debug

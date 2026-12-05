@@ -11,23 +11,6 @@ struct MeasurementHistoryPanel: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Report Contents") {
-                    Toggle("Model Information", isOn: $model.reportIncludesModelInfo)
-                    Toggle("Bill of Materials", isOn: $model.reportIncludesBOM)
-                    Toggle("Viewport Snapshot", isOn: $model.reportIncludesSnapshot)
-                    Toggle("Hierarchical BOM", isOn: $model.bomHierarchical)
-                }
-
-                if !model.roots.isEmpty {
-                    Section {
-                        NavigationLink {
-                            BOMPanel(model: model)
-                        } label: {
-                            Label("BOM Hierarchy", systemImage: "square.stack.3d.up")
-                        }
-                    }
-                }
-
                 Section {
                     Button {
                         Task {
@@ -45,7 +28,7 @@ struct MeasurementHistoryPanel: View {
                             }
                         }
                     }
-                    .disabled(isExportingPDF || !hasReportContent)
+                    .disabled(isExportingPDF || model.measurementHistory.isEmpty)
                 }
 
                 Section("Measurements") {
@@ -72,7 +55,7 @@ struct MeasurementHistoryPanel: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle("Inspection Report")
+            .navigationTitle("Measurements")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $isPDFSharePresented) {
                 if let pdfExportURL {
@@ -93,13 +76,6 @@ struct MeasurementHistoryPanel: View {
                 }
             }
         }
-    }
-
-    private var hasReportContent: Bool {
-        !model.measurementHistory.isEmpty
-            || model.reportIncludesModelInfo
-            || model.reportIncludesBOM
-            || model.reportIncludesSnapshot
     }
 
     private func row(_ record: MeasurementRecord) -> some View {

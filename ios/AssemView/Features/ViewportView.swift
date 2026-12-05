@@ -127,13 +127,6 @@ struct ViewportView: View {
                     model.setExplode(1)
                 }
             }
-            if ProcessInfo.processInfo.arguments.contains("-FocusHistory") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
-                    if let record = model.measurementHistory.first {
-                        model.selectHistoryRecord(record)
-                    }
-                }
-            }
             if ProcessInfo.processInfo.arguments.contains("-ExportHistory") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 12) {
                     Task {
@@ -183,11 +176,6 @@ struct ViewportView: View {
                     model.bridge.debugEdgeAnglePick()
                 }
             }
-            if ProcessInfo.processInfo.arguments.contains("-TestAngleReference") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 11) {
-                    model.debugAngleReferencePick()
-                }
-            }
             if ProcessInfo.processInfo.arguments.contains("-TestInspect") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugInspect()
@@ -209,26 +197,6 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-OpenSectionPanel") {
                 model.isSectionPanelPresented = true
             }
-            if ProcessInfo.processInfo.arguments.contains("-DemoSectionFace") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                    model.bridge.debugSectionFace()
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-DemoSectionBRepFace") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                    model.bridge.debugSectionBRepFace()
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-DemoSectionCurvedFace") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                    model.bridge.debugSectionBRepCurvedFace()
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-DemoSectionThreePoints") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                    model.bridge.debugSectionThreePoints()
-                }
-            }
             if ProcessInfo.processInfo.arguments.contains("-TestVertex") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugVertexMeasure()
@@ -237,34 +205,6 @@ struct ViewportView: View {
             if ProcessInfo.processInfo.arguments.contains("-TestEdge") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugEdgeMeasure()
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-TestLongReport") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
-                    let records = (1...36).map { index in
-                        MeasurementRecord(
-                            id: "long-\(index)",
-                            mode: .distance,
-                            value: Double(index) * 12.34,
-                            unit: "mm",
-                            angle: nil,
-                            supplementAngle: nil,
-                            directedAngle: nil,
-                            directedSource: nil,
-                            exact: true,
-                            date: .now
-                        )
-                    }
-                    model.measurementHistory.append(contentsOf: records)
-                }
-            }
-            if ProcessInfo.processInfo.arguments.contains("-DemoSectionProfile") {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
-                    model.setSectionEnabled(true)
-                    model.setSectionOffset(0.5)
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
-                    model.measureSection()
                 }
             }
             if ProcessInfo.processInfo.arguments.contains("-CancelLoad") {
@@ -414,10 +354,6 @@ struct ViewportView: View {
                 edgeInfoCard(edgeInfo)
             } else if let faceInfo = model.faceInfo {
                 faceInfoCard(faceInfo)
-            } else if let profile = model.sectionProfile {
-                sectionProfileCard(profile)
-            } else if model.sectionPickMode != nil {
-                sectionPickHint
             } else if model.isMeasuring {
                 hintPill
             }
@@ -444,19 +380,6 @@ struct ViewportView: View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
-    private var sectionPickHint: some View {
-        Label(
-            model.sectionPickMode == .three
-                ? "Tap three points to set the section plane"
-                : "Tap a face to set the section plane",
-            systemImage: "scope"
-        )
-        .font(.system(size: 11, weight: .medium))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: Capsule())
-    }
-
     private var hintPill: some View {
         Label(hintText, systemImage: "hand.tap")
             .font(.system(size: 11, weight: .medium))
@@ -467,7 +390,6 @@ struct ViewportView: View {
 
     private var hintText: LocalizedStringKey {
         switch model.measurementMode {
-        case .smart: "Tap an entity to measure"
         case .distance: "Choose two points to measure"
         case .angle: "Tap two faces or edges to measure the angle"
         case .edge: "Tap an edge to measure its length"
@@ -485,42 +407,6 @@ struct ViewportView: View {
                     Text(angleDisplay)
                         .font(.system(size: 20, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                    if measurement.value > 0.005 {
-                        Text("Gap \(measurement.display)")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    if let supplement = measurement.supplementDisplay {
-                        Text("Supplement \(supplement)")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    if let directed = measurement.directedDisplay {
-                        Text(measurement.directedSource == "reference"
-                            ? "Directed (reference) \(directed)"
-                            : "Directed (view) \(directed)")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                    if measurement.mode == .angle,
-                       measurement.angle != nil,
-                       model.canPickAngleReference {
-                        HStack(spacing: 16) {
-                            Button {
-                                model.beginAngleReferencePick()
-                            } label: {
-                                Label("Pick Reference", systemImage: "scope")
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Color.accentColor)
-
-                        }
-                        .font(.system(size: 10, weight: .semibold))
-                        .lineLimit(1)
-                    }
                 } else {
                     Text("Distance")
                         .font(.system(size: 11, weight: .medium))
@@ -592,53 +478,6 @@ struct ViewportView: View {
 
             Button {
                 model.dismissMeasurement()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.08), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Clear"))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 0.5)
-        )
-    }
-
-    private func sectionProfileCard(_ profile: SectionProfile) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Section Profile")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Text(profile.areaText)
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                HStack(spacing: 10) {
-                    Text("Perimeter \(profile.perimeterText)")
-                    Text("Loops \(profile.loops)")
-                }
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-            }
-
-            Spacer(minLength: 8)
-
-            Text("Exact")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.green)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.green.opacity(0.12), in: Capsule())
-
-            Button {
-                model.sectionProfile = nil
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 12, weight: .bold))

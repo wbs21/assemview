@@ -17,31 +17,6 @@ struct SectionPanel: View {
                 }
 
                 Section {
-                    Button {
-                        model.beginSectionFacePick()
-                    } label: {
-                        Label("Pick Face", systemImage: "scope")
-                    }
-
-                    Button {
-                        model.beginSectionThreePointPick()
-                    } label: {
-                        Label("Pick 3 Points", systemImage: "point.3.connected.trianglepath.dotted")
-                    }
-
-                    Button {
-                        model.isSectionPanelPresented = false
-                        model.measureSection()
-                    } label: {
-                        Label("Measure Profile", systemImage: "ruler")
-                    }
-                    .disabled(!model.isSectionEnabled)
-
-                    if model.sectionIsCustom {
-                        Label("Custom plane", systemImage: "checkmark.circle")
-                            .foregroundStyle(.secondary)
-                    }
-
                     Picker("Axis", selection: Binding(
                         get: { model.sectionAxis },
                         set: { model.setSectionAxis($0) }

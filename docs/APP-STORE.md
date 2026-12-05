@@ -16,7 +16,7 @@ AssemView is a native iOS STEP viewer for assemblies. It uses Open CASCADE
 Technology for exact B-Rep geometry, while the Three.js viewport stays fast on
 mobile. Users can inspect the product tree, hide parts, explode the assembly,
 section it, measure exact distance/angle/edge length, snap to vertices, and
-export a PDF inspection report with optional BOM and viewport snapshot.
+export a PDF inspection report with a measurement table and basic BOM.
 
 No account, cloud upload, or analytics is required. Models stay on the device.
 
@@ -33,13 +33,13 @@ AssemView is a free, open-source STEP viewer built for iPhone and iPad.
 
 - Open STEP/STP assemblies with a nested product tree.
 - Hide or isolate parts and animate a one-tap exploded view.
-- Section by X/Y/Z plane, picked face, curved B-Rep face, or three points.
+- Section by X/Y/Z plane with offset and flip.
 - Measure exact B-Rep distance, angle, edge length, face area, radius and
   diameter.
 - Snap to vertices, preview edges, and keep measurements as viewport
   annotations with a history list.
-- Export a paginated PDF inspection report with model information, measurement
-  table, optional BOM and viewport snapshot.
+- Export a paginated PDF inspection report with a measurement table and a basic
+  flat BOM.
 - English and Simplified Chinese.
 
 AssemView runs on-device. No account, no upload, no tracking.
@@ -50,10 +50,10 @@ AssemView 是一款面向 iPhone 和 iPad 的免费开源 STEP 查看器。
 
 - 打开 STEP/STP 装配体，查看嵌套产品结构树。
 - 隐藏/隔离零件，一键爆炸视图。
-- 支持 X/Y/Z 轴向、拾取面、曲面 B-Rep 面或三点剖切。
+- 支持 X/Y/Z 轴向剖切、偏移和翻转。
 - 精确测量 B-Rep 距离、角度、边长、面积、半径和直径。
 - 顶点吸附、边预览，测量结果可保留为视口标注和历史记录。
-- 生成包含模型信息、测量表格、可选分组/层级 BOM 和视口截图的 PDF 检验报告。
+- 生成包含测量表格和基础 BOM 的 PDF 检验报告。
 - 支持英文和简体中文。
 
 所有处理均在设备本地完成，无需账号、不上传模型、不做跟踪。
@@ -95,11 +95,11 @@ networking/WebKit primitives and no custom cryptography.
 3. Test on at least one iPhone and one iPad:
    - open `as1_pe_203.stp`;
    - tree, hide/isolate, explode;
-   - Smart/Distance/Angle/Edge/Face measurement;
+   - Distance/Angle/Edge/Face measurement;
    - vertex and edge snapping;
-   - section by axis/face/curved face/three points;
+   - XYZ section with offset/flip and caps;
    - inspection PDF and share sheet;
-   - grouped/hierarchical BOM and viewport snapshot;
+   - basic flat BOM;
    - English and Simplified Chinese;
    - dark/light system appearance and rotation.
 4. Verify the privacy manifest is present in the archive.

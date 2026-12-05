@@ -3,24 +3,12 @@ import UIKit
 struct ModelReportInfo {
     let partCount: Int
     let assemblyCount: Int
-    let measurementCount: Int
-    let displayMode: String
-    let section: String
-    let explodePercent: Int
-    let units: String
-    let appVersion: String
 }
 
 struct BOMRow {
     let name: String
     let quantity: Int
-    let nodeIDs: [String]
     let path: String
-    let material: String?
-    let volumeCM3: Double?
-    let massGrams: Double?
-    let level: Int
-    let isAssembly: Bool
 }
 
 @MainActor
@@ -40,10 +28,9 @@ enum MeasurementReport {
         records: [MeasurementRecord],
         documentName: String?,
         modelInfo: ModelReportInfo? = nil,
-        bom: [BOMRow] = [],
-        snapshot: UIImage? = nil
+        bom: [BOMRow] = []
     ) -> Data? {
-        guard !records.isEmpty || modelInfo != nil || !bom.isEmpty else { return nil }
+        guard !records.isEmpty else { return nil }
 
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [
@@ -61,7 +48,7 @@ enum MeasurementReport {
             var y = margin
             y = drawHeader(documentName: documentName, y: y)
             if let modelInfo {
-                y = drawModelInfo(modelInfo, y: y)
+                y = drawModelSummary(modelInfo, y: y)
             }
             y = drawSummary(records: records, y: y)
             y = drawMeasurementHeader(y: y)
@@ -76,15 +63,6 @@ enum MeasurementReport {
                     y = drawMeasurementHeader(y: y)
                 }
                 y = drawMeasurementRow(record, index: index, y: y)
-            }
-
-            if records.isEmpty {
-                drawText(
-                    L10n.text("No measurements recorded"),
-                    in: CGRect(x: margin, y: y + 10, width: pageRect.width - margin * 2, height: 20),
-                    font: .systemFont(ofSize: 11, weight: .medium),
-                    color: secondaryColor
-                )
             }
 
             if !bom.isEmpty {
@@ -109,14 +87,6 @@ enum MeasurementReport {
                         fillPage(context.cgContext)
                     }
                 } while index < bom.count
-            }
-
-            if let snapshot {
-                drawFooter(pageNumber: pageNumber)
-                context.beginPage()
-                pageNumber += 1
-                fillPage(context.cgContext)
-                drawSnapshotPage(snapshot, documentName: documentName)
             }
 
             drawFooter(pageNumber: pageNumber)
@@ -155,48 +125,14 @@ enum MeasurementReport {
         return cursor + 14
     }
 
-    private static func drawModelInfo(_ info: ModelReportInfo, y: CGFloat) -> CGFloat {
-        let items: [(String, String)] = [
-            (L10n.text("Parts"), "\(info.partCount)"),
-            (L10n.text("Assemblies"), "\(info.assemblyCount)"),
-            (L10n.text("Measurements"), "\(info.measurementCount)"),
-            (L10n.text("Display"), info.displayMode),
-            (L10n.text("Section"), info.section),
-            (L10n.text("Explode"), "\(info.explodePercent)%"),
-            (L10n.text("Units"), info.units),
-            (L10n.text("App Version"), info.appVersion)
-        ]
-        let columns = 2
-        let rows = (items.count + columns - 1) / columns
-        let gap: CGFloat = 8
-        let cellWidth = (pageRect.width - margin * 2 - gap) / CGFloat(columns)
-        let cellHeight: CGFloat = 34
-
-        for (index, item) in items.enumerated() {
-            let column = index % columns
-            let row = index / columns
-            let frame = CGRect(
-                x: margin + CGFloat(column) * (cellWidth + gap),
-                y: y + CGFloat(row) * (cellHeight + gap),
-                width: cellWidth,
-                height: cellHeight
-            )
-            UIColor(white: 0.96, alpha: 1).setFill()
-            UIBezierPath(roundedRect: frame, cornerRadius: 6).fill()
-            drawText(
-                item.0,
-                in: CGRect(x: frame.minX + 10, y: frame.minY + 5, width: frame.width - 20, height: 12),
-                font: .systemFont(ofSize: 8, weight: .semibold),
-                color: secondaryColor
-            )
-            drawText(
-                item.1,
-                in: CGRect(x: frame.minX + 10, y: frame.minY + 17, width: frame.width - 20, height: 14),
-                font: .systemFont(ofSize: 10, weight: .semibold),
-                color: titleColor
-            )
-        }
-        return y + CGFloat(rows) * (cellHeight + gap) + 8
+    private static func drawModelSummary(_ info: ModelReportInfo, y: CGFloat) -> CGFloat {
+        drawText(
+            "\(L10n.text("Parts")): \(info.partCount)  ·  \(L10n.text("Assemblies")): \(info.assemblyCount)",
+            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 16),
+            font: .systemFont(ofSize: 9, weight: .regular),
+            color: secondaryColor
+        )
+        return y + 20
     }
 
     private static func drawSummary(records: [MeasurementRecord], y: CGFloat) -> CGFloat {
@@ -237,13 +173,11 @@ enum MeasurementReport {
     private static func measurementColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
         [
             ("No.", margin, 24),
-            ("Type", margin + 28, 72),
-            ("Value", margin + 104, 96),
-            ("Angle", margin + 204, 50),
-            ("Suppl.", margin + 258, 50),
-            ("Directed", margin + 312, 60),
-            ("Acc.", margin + 376, 48),
-            ("Time", margin + 428, pageRect.width - margin * 2 - 428)
+            ("Type", margin + 28, 80),
+            ("Value", margin + 112, 120),
+            ("Angle", margin + 236, 70),
+            ("Acc.", margin + 310, 60),
+            ("Time", margin + 374, pageRect.width - margin * 2 - 374)
         ]
     }
 
@@ -268,21 +202,18 @@ enum MeasurementReport {
             UIColor(white: 0.975, alpha: 1).setFill()
             UIBezierPath(rect: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: measurementRowHeight)).fill()
         }
-        let valueText = record.mode == .angle ? record.valueText : record.primaryText
         let values: [String] = [
             "\(index + 1)",
             record.title,
-            valueText,
+            record.valueText,
             record.angleText ?? "—",
-            record.supplementValueText ?? "—",
-            record.directedValueText ?? "—",
             record.exact ? L10n.text("Exact") : L10n.text("Approx"),
             record.date.formatted(date: .omitted, time: .shortened)
         ]
 
         for (columnIndex, column) in columns.enumerated() {
             let color: UIColor
-            if columnIndex == 6 {
+            if columnIndex == 4 {
                 color = record.exact ? exactColor : approximateColor
             } else if columnIndex <= 1 {
                 color = secondaryColor
@@ -302,12 +233,9 @@ enum MeasurementReport {
     private static func bomColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
         [
             ("No.", margin, 24),
-            ("Part", margin + 28, 126),
-            ("Qty", margin + 158, 32),
-            ("Material", margin + 194, 78),
-            ("Volume cm³", margin + 276, 62),
-            ("Weight g", margin + 342, 62),
-            ("Path", margin + 408, pageRect.width - margin * 2 - 408)
+            ("Part", margin + 28, 180),
+            ("Qty", margin + 212, 40),
+            ("Path", margin + 256, pageRect.width - margin * 2 - 256)
         ]
     }
 
@@ -320,9 +248,8 @@ enum MeasurementReport {
             color: titleColor
         )
         cursor += 24
-        let partRows = bom.filter { !$0.isAssembly }
         drawText(
-            "\(L10n.text("Document")): \(documentName ?? "AssemView")  ·  \(L10n.text("Total Parts")): \(partRows.reduce(0) { $0 + $1.quantity })  ·  \(L10n.text("Unique Parts")): \(partRows.count)",
+            "\(L10n.text("Document")): \(documentName ?? "AssemView")  ·  \(L10n.text("Total Parts")): \(bom.reduce(0) { $0 + $1.quantity })  ·  \(L10n.text("Unique Parts")): \(bom.count)",
             in: CGRect(x: margin, y: cursor, width: pageRect.width - margin * 2, height: 14),
             font: .systemFont(ofSize: 8.5, weight: .regular),
             color: secondaryColor
@@ -349,82 +276,21 @@ enum MeasurementReport {
             UIColor(white: 0.975, alpha: 1).setFill()
             UIBezierPath(rect: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: bomRowHeight)).fill()
         }
-        let volume = row.volumeCM3.map { String(format: "%.1f", $0) } ?? "—"
-        let weight = row.massGrams.map { String(format: "%.1f", $0) } ?? "—"
-        let indent = String(repeating: "  ", count: row.level)
         let values: [String] = [
-            row.isAssembly ? "" : "\(index + 1)",
-            indent + row.name,
+            "\(index + 1)",
+            row.name,
             "\(row.quantity)",
-            row.material ?? "—",
-            volume,
-            weight,
             row.path
         ]
         for (columnIndex, column) in columns.enumerated() {
             drawText(
                 values[columnIndex],
                 in: CGRect(x: column.x, y: y + 4, width: column.width, height: 14),
-                font: .systemFont(
-                    ofSize: columnIndex == 1 ? 8.5 : 7.5,
-                    weight: row.isAssembly && columnIndex == 1 ? .bold : (columnIndex == 1 ? .medium : .regular)
-                ),
-                color: columnIndex == 6 ? secondaryColor : titleColor
+                font: .systemFont(ofSize: columnIndex == 1 ? 8.5 : 7.5, weight: columnIndex == 1 ? .medium : .regular),
+                color: columnIndex == 3 ? secondaryColor : titleColor
             )
         }
         return y + bomRowHeight
-    }
-
-    private static func drawSnapshotPage(_ image: UIImage, documentName: String?) {
-        var y = margin
-        drawText(
-            L10n.text("Viewport"),
-            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 26),
-            font: .systemFont(ofSize: 18, weight: .bold),
-            color: titleColor
-        )
-        y += 26
-        drawText(
-            documentName ?? "AssemView",
-            in: CGRect(x: margin, y: y, width: pageRect.width - margin * 2, height: 16),
-            font: .systemFont(ofSize: 10, weight: .medium),
-            color: secondaryColor
-        )
-        y += 28
-
-        let imageArea = CGRect(
-            x: margin,
-            y: y,
-            width: pageRect.width - margin * 2,
-            height: pageRect.maxY - y - 62
-        )
-        UIColor(white: 0.965, alpha: 1).setFill()
-        UIBezierPath(roundedRect: imageArea, cornerRadius: 8).fill()
-
-        let source = resizedImage(image, maxWidth: 1600)
-        let scale = min(imageArea.width / source.size.width, imageArea.height / source.size.height)
-        let drawSize = CGSize(width: source.size.width * scale, height: source.size.height * scale)
-        let drawRect = CGRect(
-            x: imageArea.midX - drawSize.width / 2,
-            y: imageArea.midY - drawSize.height / 2,
-            width: drawSize.width,
-            height: drawSize.height
-        )
-        source.draw(in: drawRect)
-
-        UIColor(white: 0.84, alpha: 1).setStroke()
-        let border = UIBezierPath(roundedRect: drawRect, cornerRadius: 6)
-        border.lineWidth = 1
-        border.stroke()
-    }
-
-    private static func resizedImage(_ image: UIImage, maxWidth: CGFloat) -> UIImage {
-        guard image.size.width > maxWidth else { return image }
-        let scale = maxWidth / image.size.width
-        let size = CGSize(width: maxWidth, height: image.size.height * scale)
-        return UIGraphicsImageRenderer(size: size).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
     }
 
     private static func drawFooter(pageNumber: Int) {

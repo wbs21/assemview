@@ -6,33 +6,26 @@ import CryptoKit
 
 enum DisplayMode: String, CaseIterable, Identifiable {
     case shadedEdges
-    case shaded
     case wireframe
-    case xray
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .shadedEdges: L10n.text("Shaded + Edges")
-        case .shaded: L10n.text("Shaded")
         case .wireframe: L10n.text("Wireframe")
-        case .xray: L10n.text("X-Ray")
         }
     }
 
     var icon: String {
         switch self {
         case .shadedEdges: "cube.fill"
-        case .shaded: "square.fill"
         case .wireframe: "grid"
-        case .xray: "cube.transparent"
         }
     }
 }
 
 enum MeasurementMode: String, CaseIterable, Identifiable {
-    case smart
     case distance
     case angle
     case edge
@@ -41,18 +34,12 @@ enum MeasurementMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .smart: L10n.text("Smart")
         case .distance: L10n.text("Distance")
         case .angle: L10n.text("Angle")
         case .edge: L10n.text("Edge")
         case .face: L10n.text("Face")
         }
     }
-}
-
-enum SectionPickMode: String {
-    case face
-    case three
 }
 
 enum SectionAxis: String, CaseIterable, Identifiable {
@@ -90,11 +77,6 @@ struct Measurement: Identifiable, Equatable {
     let unit: String
     let exact: Bool
     let angle: Double?
-    let angleExact: Bool?
-    let supplementAngle: Double?
-    let directedAngle: Double?
-    let directedSource: String?
-    let referenceDirection: [Double]?
     let mode: MeasurementMode
 
     init(
@@ -102,43 +84,16 @@ struct Measurement: Identifiable, Equatable {
         unit: String,
         exact: Bool,
         angle: Double? = nil,
-        angleExact: Bool? = nil,
-        supplementAngle: Double? = nil,
-        directedAngle: Double? = nil,
-        directedSource: String? = nil,
-        referenceDirection: [Double]? = nil,
         mode: MeasurementMode = .distance
     ) {
         self.value = value
         self.unit = unit
         self.exact = exact
         self.angle = angle
-        self.angleExact = angleExact
-        self.supplementAngle = supplementAngle
-        self.directedAngle = directedAngle
-        self.directedSource = directedSource
-        self.referenceDirection = referenceDirection
         self.mode = mode
     }
 
-    var directedDisplay: String? {
-        guard let directedAngle, abs(directedAngle) > 0.01 else { return nil }
-        let sign = directedAngle > 0 ? "+" : ""
-        return "\(sign)\(directedAngle.formatted(.number.precision(.fractionLength(0...2))))°"
-    }
-
-    var supplementDisplay: String? {
-        guard let supplementAngle, let angle else { return nil }
-        guard abs(supplementAngle - angle) > 0.01 else { return nil }
-        return "\(supplementAngle.formatted(.number.precision(.fractionLength(0...2))))°"
-    }
-
-    var displayExact: Bool {
-        if mode == .angle, angle != nil {
-            return exact && (angleExact ?? true)
-        }
-        return exact
-    }
+    var displayExact: Bool { exact }
 
     var angleDisplay: String? {
         guard let angle else { return nil }
@@ -162,9 +117,6 @@ struct MeasurementRecord: Identifiable, Equatable {
     let value: Double
     let unit: String
     let angle: Double?
-    let supplementAngle: Double?
-    let directedAngle: Double?
-    let directedSource: String?
     let exact: Bool
     let date: Date
 
@@ -195,51 +147,14 @@ struct MeasurementRecord: Identifiable, Equatable {
         return "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
     }
 
-    var supplementValueText: String? {
-        guard let supplementAngle, let angle, abs(supplementAngle - angle) > 0.01 else {
-            return nil
-        }
-        return "\(supplementAngle.formatted(.number.precision(.fractionLength(0...2))))°"
-    }
-
-    var supplementText: String? {
-        guard let supplementValueText else { return nil }
-        return L10n.format("Supplement %@", supplementValueText)
-    }
-
-    var directedValueText: String? {
-        guard let directedAngle, abs(directedAngle) > 0.01 else { return nil }
-        let sign = directedAngle > 0 ? "+" : ""
-        return "\(sign)\(directedAngle.formatted(.number.precision(.fractionLength(0...2))))°"
-    }
-
-    var angleColumnText: String? {
-        guard let angleText else { return nil }
-        var parts = [angleText]
-        if let supplementValueText { parts.append(supplementValueText) }
-        if let directedValueText { parts.append(directedValueText) }
-        return parts.joined(separator: " / ")
-    }
-
     var primaryText: String {
         if hasAngle, let angleText { return angleText }
         return valueText
     }
 
     var secondaryText: String? {
-        if hasAngle {
-            var parts: [String] = []
-            if value > 0.005 {
-                parts.append(L10n.format("Gap %@", valueText))
-            }
-            if let supplementText {
-                parts.append(supplementText)
-            }
-            if let directedValueText {
-                let label = directedSource == "reference" ? "Directed (reference) %@" : "Directed (view) %@"
-                parts.append(L10n.format(label, directedValueText))
-            }
-            return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        if hasAngle, value > 0.005 {
+            return L10n.format("Gap %@", valueText)
         }
         if let angleText { return L10n.format("Angle %@", angleText) }
         return nil
@@ -252,38 +167,6 @@ struct EdgeInfo: Equatable {
     var lengthText: String {
         "\(length.formatted(.number.precision(.fractionLength(2)))) mm"
     }
-}
-
-enum SectionPrimitive: Equatable {
-    case line(a: [Double], b: [Double])
-    case arc(center: [Double], radius: Double, start: Double, end: Double)
-    case circle(center: [Double], radius: Double)
-    case ellipse(center: [Double], major: [Double], majorRadius: Double, ratio: Double, start: Double, end: Double)
-    case spline(degree: Int, rational: Bool, periodic: Bool, closed: Bool, knots: [Double], weights: [Double], poles: [[Double]])
-    case polyline(points: [[Double]])
-}
-
-struct SectionProfile: Equatable {
-    let area: Double
-    let perimeter: Double
-    let loops: Int
-    let profiles: [[[Double]]]
-    let primitives: [[SectionPrimitive]]
-
-    var areaText: String {
-        "\(area.formatted(.number.precision(.fractionLength(0...1)))) mm²"
-    }
-
-    var perimeterText: String {
-        "\(perimeter.formatted(.number.precision(.fractionLength(1)))) mm"
-    }
-}
-
-private struct AngleRequest {
-    let a: MeasureEntity
-    let b: MeasureEntity
-    let annotationID: String?
-    let mode: MeasurementMode
 }
 
 struct FaceInfo: Equatable {
@@ -328,37 +211,21 @@ final class AppModel {
     var selectedNode: AssemblyNode?
     var measurement: Measurement?
     var faceInfo: FaceInfo?
-    var sectionProfile: SectionProfile?
     var edgeInfo: EdgeInfo?
     var screenshotImage: UIImage?
     var isScreenshotPresented = false
-    var isMeasuringSection = false
     var status = L10n.text("Loading 3D viewport…")
     var explode: Double = 0
     var isTreePresented = false
     var hidden: Set<String> = []
     var displayMode: DisplayMode = .shadedEdges
     var isMeasuring = false
-    var measurementMode: MeasurementMode = .smart
-    var isPickingAngleReference = false
-    @ObservationIgnored private var lastAngleRequest: AngleRequest?
+    var measurementMode: MeasurementMode = .distance
 
     init() {
     }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
-    var reportIncludesModelInfo: Bool = UserDefaults.standard.object(forKey: "reportIncludesModelInfo") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(reportIncludesModelInfo, forKey: "reportIncludesModelInfo") }
-    }
-    var reportIncludesBOM: Bool = UserDefaults.standard.object(forKey: "reportIncludesBOM") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(reportIncludesBOM, forKey: "reportIncludesBOM") }
-    }
-    var reportIncludesSnapshot: Bool = UserDefaults.standard.object(forKey: "reportIncludesSnapshot") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(reportIncludesSnapshot, forKey: "reportIncludesSnapshot") }
-    }
-    var bomHierarchical: Bool = UserDefaults.standard.object(forKey: "bomHierarchical") as? Bool ?? false {
-        didSet { UserDefaults.standard.set(bomHierarchical, forKey: "bomHierarchical") }
-    }
     var lastFileHash: String?
     var isDemo = true
     var lastFileName: String?
@@ -367,8 +234,6 @@ final class AppModel {
     var sectionOffset: Double = 0.5
     var sectionFlipped = false
     var isSectionPanelPresented = false
-    var sectionPickMode: SectionPickMode?
-    var sectionIsCustom = false
     var isLoading = false
     var loadProgress: Double = 0
     var loadStatus = ""
@@ -418,9 +283,6 @@ final class AppModel {
                 mode: mode
             )
             measurement = result
-            if result.mode == .angle, message["pending"] as? Bool == true {
-                lastAngleRequest = nil
-            }
             if !(message["pending"] as? Bool ?? false) {
                 remember(result, id: message["id"] as? String)
             }
@@ -441,28 +303,11 @@ final class AppModel {
         case "inspectRequest":
             handleInspectRequest(message)
 
-        case "sectionPlane":
-            handleSectionPlane(message)
-
-        case "sectionFace":
-            sectionPickMode = nil
-            sectionIsCustom = true
-            isSectionEnabled = true
-            status = (message["kind"] as? String) == "three"
-                ? L10n.text("Section set from three points")
-                : L10n.text("Section set from face")
-
-        case "sectionFacePick":
-            handleSectionFacePick(message)
-
         case "edgeMeasureRequest":
             handleEdgeMeasureRequest(message)
 
         case "entityMeasureRequest":
             handleEntityMeasureRequest(message)
-
-        case "angleReferencePick":
-            handleAngleReferencePick(message)
 
         case "measureRequest":
             handleMeasureRequest(message)
@@ -556,9 +401,6 @@ final class AppModel {
             measurement = nil
             faceInfo = nil
             edgeInfo = nil
-            lastAngleRequest = nil
-            isPickingAngleReference = false
-            bridge.setAngleReferencePickMode(false)
         }
     }
 
@@ -569,64 +411,31 @@ final class AppModel {
         }
     }
 
-    var canPickAngleReference: Bool {
-        lastAngleRequest != nil
-    }
-
-    func beginAngleReferencePick() {
-        guard lastAngleRequest != nil else { return }
-        isPickingAngleReference = true
-        bridge.setAngleReferencePickMode(true)
-        status = L10n.text("Pick a reference edge or face")
-    }
-
-    func debugAngleReferencePick() {
-        handleAngleReferencePick([
-            "nodeId": "root/0/0",
-            "kind": "face",
-            "index": NSNumber(value: 0)
-        ])
-    }
-
     func dismissMeasurement() {
         measurement = nil
         faceInfo = nil
         edgeInfo = nil
-        lastAngleRequest = nil
-        isPickingAngleReference = false
-        bridge.setAngleReferencePickMode(false)
     }
 
     func clearMeasurement() {
         measurement = nil
         faceInfo = nil
         edgeInfo = nil
-        lastAngleRequest = nil
-        isPickingAngleReference = false
         measurementHistory.removeAll()
-        bridge.setAngleReferencePickMode(false)
         bridge.clearMeasurement()
     }
 
     func removeHistoryRecord(_ record: MeasurementRecord) {
         measurementHistory.removeAll { $0.id == record.id }
-        bridge.removeAnnotation(record.id)
     }
 
     func exportHistoryPDF() async -> URL? {
-        let snapshot: UIImage? = reportIncludesSnapshot
-            ? await withCheckedContinuation { continuation in
-                bridge.takeSnapshot { image in
-                    continuation.resume(returning: image)
-                }
-            }
-            : nil
+        guard !measurementHistory.isEmpty else { return nil }
         guard let data = MeasurementReport.makePDF(
             records: measurementHistory,
             documentName: lastFileName,
-            modelInfo: reportIncludesModelInfo ? buildModelReportInfo() : nil,
-            bom: reportIncludesBOM ? buildBOM() : [],
-            snapshot: snapshot
+            modelInfo: buildModelReportInfo(),
+            bom: buildBOM()
         ) else {
             return nil
         }
@@ -652,111 +461,12 @@ final class AppModel {
             }
         }
         roots.forEach(walk)
-
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        let section: String
-        if !isSectionEnabled {
-            section = L10n.text("Off")
-        } else if sectionIsCustom {
-            section = L10n.text("Custom plane")
-        } else {
-            section = "\(sectionAxis.rawValue.uppercased()) \(Int((sectionOffset * 100).rounded()))%"
-        }
-
-        return ModelReportInfo(
-            partCount: partCount,
-            assemblyCount: assemblyCount,
-            measurementCount: measurementHistory.count,
-            displayMode: displayMode.title,
-            section: section,
-            explodePercent: Int((explode * 100).rounded()),
-            units: "mm",
-            appVersion: "\(version) (\(build))"
-        )
-    }
-
-    func bomAggregate(for node: AssemblyNode) -> (quantity: Int, volumeCM3: Double?, massGrams: Double?) {
-        if node.isPart {
-            return (1, node.volume.map { $0 / 1000.0 }, node.mass)
-        }
-        var quantity = 0
-        var volume = 0.0
-        var mass = 0.0
-        var volumeKnown = true
-        var massKnown = true
-        for child in node.children ?? [] {
-            let aggregate = bomAggregate(for: child)
-            quantity += aggregate.quantity
-            if volumeKnown {
-                if let childVolume = aggregate.volumeCM3 {
-                    volume += childVolume
-                } else {
-                    volumeKnown = false
-                }
-            }
-            if massKnown {
-                if let childMass = aggregate.massGrams {
-                    mass += childMass
-                } else {
-                    massKnown = false
-                }
-            }
-        }
-        return (quantity, volumeKnown ? volume : nil, massKnown ? mass : nil)
+        return ModelReportInfo(partCount: partCount, assemblyCount: assemblyCount)
     }
 
     private func buildBOM() -> [BOMRow] {
-        if bomHierarchical {
-            var rows: [BOMRow] = []
-            func walk(_ node: AssemblyNode, level: Int, path: [String]) {
-                if node.isPart {
-                    let name = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    rows.append(
-                        BOMRow(
-                            name: name.isEmpty ? node.id : name,
-                            quantity: 1,
-                            nodeIDs: [node.id],
-                            path: (path + [node.name]).joined(separator: " / "),
-                            material: node.material,
-                            volumeCM3: node.volume.map { $0 / 1000.0 },
-                            massGrams: node.mass,
-                            level: level,
-                            isAssembly: false
-                        )
-                    )
-                } else {
-                    let aggregate = bomAggregate(for: node)
-                    rows.append(
-                        BOMRow(
-                            name: node.name,
-                            quantity: aggregate.quantity,
-                            nodeIDs: [node.id],
-                            path: path.joined(separator: " / "),
-                            material: nil,
-                            volumeCM3: aggregate.volumeCM3,
-                            massGrams: aggregate.massGrams,
-                            level: level,
-                            isAssembly: true
-                        )
-                    )
-                    let nextPath = path + [node.name]
-                    node.children?.forEach { walk($0, level: level + 1, path: nextPath) }
-                }
-            }
-            roots.forEach { walk($0, level: 0, path: []) }
-            return rows
-        }
-
         struct Group {
             var quantity = 0
-            var nodes: [String] = []
-            var material: String?
-            var mixedMaterial = false
-            var volume: Double? = 0
-            var mass: Double? = 0
-            var volumeKnown = true
-            var massKnown = true
             var path = ""
         }
         var grouped: [String: Group] = [:]
@@ -770,30 +480,6 @@ final class AppModel {
                     group.path = (path + [name]).joined(separator: " / ")
                 }
                 group.quantity += 1
-                group.nodes.append(node.id)
-                if let material = node.material, !material.isEmpty {
-                    if group.material == nil {
-                        group.material = material
-                    } else if group.material != material {
-                        group.mixedMaterial = true
-                    }
-                }
-                if group.volumeKnown {
-                    if let volume = node.volume {
-                        group.volume = (group.volume ?? 0) + volume / 1000.0
-                    } else {
-                        group.volumeKnown = false
-                        group.volume = nil
-                    }
-                }
-                if group.massKnown {
-                    if let mass = node.mass {
-                        group.mass = (group.mass ?? 0) + mass
-                    } else {
-                        group.massKnown = false
-                        group.mass = nil
-                    }
-                }
                 grouped[key] = group
             } else {
                 let nextPath = path + [node.name]
@@ -803,27 +489,13 @@ final class AppModel {
         roots.forEach { walk($0, path: []) }
 
         return grouped.map { key, value in
-            BOMRow(
-                name: key,
-                quantity: value.quantity,
-                nodeIDs: value.nodes,
-                path: value.path,
-                material: value.mixedMaterial ? L10n.text("Mixed") : value.material,
-                volumeCM3: value.volume,
-                massGrams: value.mass,
-                level: 0,
-                isAssembly: false
-            )
+            BOMRow(name: key, quantity: value.quantity, path: value.path)
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     func selectHistoryRecord(_ record: MeasurementRecord) {
         isHistoryPresented = false
-        bridge.focusAnnotation(record.id)
-        lastAngleRequest = nil
-        isPickingAngleReference = false
-        bridge.setAngleReferencePickMode(false)
         faceInfo = nil
         switch record.mode {
         case .edge:
@@ -842,26 +514,18 @@ final class AppModel {
     }
 
     private func remember(_ measurement: Measurement, id: String?) {
-        guard let id, !id.isEmpty else { return }
         let record = MeasurementRecord(
-            id: id,
+            id: UUID().uuidString,
             mode: measurement.mode,
             value: measurement.value,
             unit: measurement.unit,
             angle: measurement.angle,
-            supplementAngle: measurement.supplementAngle,
-            directedAngle: measurement.directedAngle,
-            directedSource: measurement.directedSource,
             exact: measurement.displayExact,
             date: .now
         )
-        if let index = measurementHistory.firstIndex(where: { $0.id == id }) {
-            measurementHistory[index] = record
-        } else {
-            measurementHistory.insert(record, at: 0)
-            if measurementHistory.count > 100 {
-                measurementHistory.removeLast(measurementHistory.count - 100)
-            }
+        measurementHistory.insert(record, at: 0)
+        if measurementHistory.count > 100 {
+            measurementHistory.removeLast(measurementHistory.count - 100)
         }
     }
 
@@ -878,29 +542,21 @@ final class AppModel {
 
     func setSectionEnabled(_ enabled: Bool) {
         isSectionEnabled = enabled
-        sectionIsCustom = false
-        clearSectionProfile()
         applySection()
     }
 
     func setSectionAxis(_ axis: SectionAxis) {
         sectionAxis = axis
-        sectionIsCustom = false
-        clearSectionProfile()
         applySection()
     }
 
     func setSectionOffset(_ value: Double) {
         sectionOffset = min(max(value, 0), 1)
-        sectionIsCustom = false
-        clearSectionProfile()
         applySection()
     }
 
     func flipSection() {
         sectionFlipped.toggle()
-        sectionIsCustom = false
-        clearSectionProfile()
         applySection()
     }
 
@@ -909,202 +565,7 @@ final class AppModel {
         sectionAxis = .x
         sectionOffset = 0.5
         sectionFlipped = false
-        sectionIsCustom = false
-        sectionPickMode = nil
-        clearSectionProfile()
-        isMeasuringSection = false
-        bridge.setSectionPickMode(false)
         applySection()
-    }
-
-    private func updateSectionProfile(_ profile: SectionProfile) {
-        sectionProfile = profile
-    }
-
-    private func clearSectionProfile() {
-        sectionProfile = nil
-    }
-
-    func measureSection() {
-        guard isSectionEnabled else {
-            status = L10n.text("Section is off")
-            return
-        }
-        isMeasuringSection = true
-        bridge.measureSection()
-    }
-
-    private func handleSectionFacePick(_ message: [String: Any]) {
-        guard let nodeID = message["nodeId"] as? String,
-              let faceIndex = (message["faceIndex"] as? NSNumber)?.int32Value,
-              faceIndex >= 0,
-              let point = message["point"] as? [Double],
-              point.count == 3,
-              let normal = message["normal"] as? [Double],
-              normal.count == 3 else { return }
-        let kernel = self.kernel
-
-        Task { [weak self] in
-            let normalJSON = try? await Task.detached(priority: .userInitiated) {
-                try kernel.faceNormal(
-                    nodeID: nodeID,
-                    faceIndex: faceIndex,
-                    x: point[0],
-                    y: point[1],
-                    z: point[2]
-                )
-            }.value
-
-            var resolvedPoint = point
-            var resolvedNormal = normal
-            var exact = false
-
-            if let normalJSON,
-               let data = normalJSON.data(using: .utf8),
-               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let surfacePoint = (object["point"] as? [NSNumber])?.map(\.doubleValue),
-               surfacePoint.count == 3,
-               let surfaceNormal = (object["normal"] as? [NSNumber])?.map(\.doubleValue),
-               surfaceNormal.count == 3 {
-                resolvedPoint = surfacePoint
-                resolvedNormal = surfaceNormal
-                exact = true
-            }
-
-            await MainActor.run {
-                guard let self else { return }
-                self.bridge.setSectionFromFaceExact(point: resolvedPoint, normal: resolvedNormal)
-                self.sectionPickMode = nil
-                self.sectionIsCustom = true
-                self.isSectionEnabled = true
-                self.clearSectionProfile()
-                self.isMeasuringSection = false
-                self.status = exact
-                    ? L10n.text("Section set from B-Rep face")
-                    : L10n.text("Section set from mesh face")
-            }
-        }
-    }
-
-    private func handleSectionPlane(_ message: [String: Any]) {
-        guard let normal = message["normal"] as? [Double],
-              let point = message["point"] as? [Double],
-              normal.count == 3, point.count == 3 else { return }
-        let kernel = self.kernel
-        Task { [weak self] in
-            do {
-                let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.section(normal: normal, point: point)
-                }.value
-                await MainActor.run {
-                    guard let self,
-                          let data = json.data(using: .utf8),
-                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                          let area = object["area"] as? Double,
-                          let perimeter = object["perimeter"] as? Double,
-                          let loops = object["loops"] as? Int else {
-                        self?.isMeasuringSection = false
-                        return
-                    }
-                    let profiles = (object["profiles"] as? [[[NSNumber]]])?.map {
-                        $0.map { $0.map(\.doubleValue) }
-                    } ?? []
-                    let primitives = (object["primitives"] as? [[[String: Any]]])?.map { loop in
-                        loop.compactMap { primitive -> SectionPrimitive? in
-                            guard let type = primitive["type"] as? String else { return nil }
-                            switch type {
-                            case "line":
-                                guard let a = (primitive["a"] as? [NSNumber])?.map(\.doubleValue),
-                                      let b = (primitive["b"] as? [NSNumber])?.map(\.doubleValue),
-                                      a.count == 2, b.count == 2 else { return nil }
-                                return .line(a: a, b: b)
-                            case "arc":
-                                guard let center = (primitive["center"] as? [NSNumber])?.map(\.doubleValue),
-                                      let radius = (primitive["radius"] as? NSNumber)?.doubleValue,
-                                      let start = (primitive["start"] as? NSNumber)?.doubleValue,
-                                      let end = (primitive["end"] as? NSNumber)?.doubleValue,
-                                      center.count == 2 else { return nil }
-                                return .arc(center: center, radius: radius, start: start, end: end)
-                            case "circle":
-                                guard let center = (primitive["center"] as? [NSNumber])?.map(\.doubleValue),
-                                      let radius = (primitive["radius"] as? NSNumber)?.doubleValue,
-                                      center.count == 2 else { return nil }
-                                return .circle(center: center, radius: radius)
-                            case "ellipse":
-                                guard let center = (primitive["center"] as? [NSNumber])?.map(\.doubleValue),
-                                      let major = (primitive["major"] as? [NSNumber])?.map(\.doubleValue),
-                                      let majorRadius = (primitive["majorRadius"] as? NSNumber)?.doubleValue,
-                                      let ratio = (primitive["ratio"] as? NSNumber)?.doubleValue,
-                                      let start = (primitive["start"] as? NSNumber)?.doubleValue,
-                                      let end = (primitive["end"] as? NSNumber)?.doubleValue,
-                                      center.count == 2, major.count == 2 else { return nil }
-                                return .ellipse(center: center, major: major, majorRadius: majorRadius, ratio: ratio, start: start, end: end)
-                            case "spline":
-                                guard let degree = (primitive["degree"] as? NSNumber)?.intValue,
-                                      let knots = (primitive["knots"] as? [NSNumber])?.map(\.doubleValue),
-                                      let weights = (primitive["weights"] as? [NSNumber])?.map(\.doubleValue),
-                                      let poles = (primitive["poles"] as? [[NSNumber]])?.map({ $0.map(\.doubleValue) }) else {
-                                    return nil
-                                }
-                                return .spline(
-                                    degree: degree,
-                                    rational: primitive["rational"] as? Bool ?? false,
-                                    periodic: primitive["periodic"] as? Bool ?? false,
-                                    closed: primitive["closed"] as? Bool ?? false,
-                                    knots: knots,
-                                    weights: weights,
-                                    poles: poles
-                                )
-                            case "polyline":
-                                guard let points = (primitive["points"] as? [[NSNumber]])?.map({ $0.map(\.doubleValue) }) else {
-                                    return nil
-                                }
-                                return .polyline(points: points)
-                            default:
-                                return nil
-                            }
-                        }
-                    } ?? []
-                    self.updateSectionProfile(
-                        SectionProfile(
-                            area: area,
-                            perimeter: perimeter,
-                            loops: loops,
-                            profiles: profiles,
-                            primitives: primitives
-                        )
-                    )
-                    self.isMeasuringSection = false
-                }
-            } catch {
-                await MainActor.run {
-                    self?.isMeasuringSection = false
-                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    func beginSectionFacePick() {
-        isSectionPanelPresented = false
-        sectionPickMode = .face
-        isSectionEnabled = true
-        bridge.setSectionPickMode(true, mode: "face")
-        status = L10n.text("Tap a face to set the section plane")
-    }
-
-    func beginSectionThreePointPick() {
-        isSectionPanelPresented = false
-        sectionPickMode = .three
-        isSectionEnabled = true
-        bridge.setSectionPickMode(true, mode: "three")
-        status = L10n.text("Tap three points to set the section plane")
-    }
-
-    func cancelSectionPick() {
-        sectionPickMode = nil
-        bridge.setSectionPickMode(false)
-        status = L10n.text("Model loaded")
     }
 
     private func applySection() {
@@ -1405,7 +866,6 @@ final class AppModel {
               let nodeID = a["nodeId"] as? String,
               let edgeIndex = (a["edgeIndex"] as? NSNumber)?.int32Value,
               edgeIndex >= 0 else { return }
-        let annotationID = message["id"] as? String
         let kernel = self.kernel
 
         Task { [weak self] in
@@ -1424,16 +884,8 @@ final class AppModel {
                     self.status = L10n.text("Edge length measured")
                     self.remember(
                         Measurement(value: length, unit: "mm", exact: true, mode: .edge),
-                        id: annotationID
+                        id: nil
                     )
-                    if let annotationID {
-                        self.bridge.showEdgeMeasurement(
-                            id: annotationID,
-                            nodeID: nodeID,
-                            edgeIndex: Int(edgeIndex),
-                            json: json
-                        )
-                    }
                 }
             } catch {
                 await MainActor.run {
@@ -1452,27 +904,18 @@ final class AppModel {
               let indexB = (b["index"] as? NSNumber)?.int32Value,
               let kindA = entityKind(a["kind"]),
               let kindB = entityKind(b["kind"]) else { return }
-        let annotationID = message["id"] as? String
         let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? .angle
-        let reference = message["reference"] as? [Double]
         let kernel = self.kernel
         let first = MeasureEntity(nodeID: nodeA, kind: kindA, index: indexA)
         let second = MeasureEntity(nodeID: nodeB, kind: kindB, index: indexB)
-        lastAngleRequest = AngleRequest(a: first, b: second, annotationID: annotationID, mode: mode)
 
         Task { [weak self] in
             do {
                 let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.measureEntities(a: first, b: second, reference: reference)
+                    try kernel.measureEntities(a: first, b: second)
                 }.value
                 await MainActor.run {
-                    self?.applyEntityMeasurement(
-                        json: json,
-                        annotationID: annotationID,
-                        mode: mode,
-                        directedSource: "view",
-                        referenceDirection: reference
-                    )
+                    self?.applyEntityMeasurement(json: json, mode: mode)
                 }
             } catch {
                 await MainActor.run {
@@ -1482,60 +925,7 @@ final class AppModel {
         }
     }
 
-    private func handleAngleReferencePick(_ message: [String: Any]) {
-        if message["cancelled"] as? Bool == true {
-            isPickingAngleReference = false
-            return
-        }
-        guard let nodeID = message["nodeId"] as? String,
-              let kind = entityKind(message["kind"]),
-              let index = (message["index"] as? NSNumber)?.int32Value,
-              let request = lastAngleRequest else { return }
-        isPickingAngleReference = false
-        let kernel = self.kernel
-
-        Task { [weak self] in
-            do {
-                let directionJSON = try await Task.detached(priority: .userInitiated) {
-                    try kernel.entityDirection(nodeID: nodeID, kind: kind, index: index)
-                }.value
-                guard let data = directionJSON.data(using: .utf8),
-                      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let direction = object["direction"] as? [Double],
-                      direction.count == 3 else {
-                    await MainActor.run {
-                        self?.status = L10n.text("Reference direction unavailable")
-                    }
-                    return
-                }
-                let json = try await Task.detached(priority: .userInitiated) {
-                    try kernel.measureEntities(a: request.a, b: request.b, reference: direction)
-                }.value
-                await MainActor.run {
-                    self?.applyEntityMeasurement(
-                        json: json,
-                        annotationID: request.annotationID,
-                        mode: request.mode,
-                        directedSource: "reference",
-                        referenceDirection: direction
-                    )
-                    self?.status = L10n.text("Reference updated")
-                }
-            } catch {
-                await MainActor.run {
-                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
-                }
-            }
-        }
-    }
-
-    private func applyEntityMeasurement(
-        json: String,
-        annotationID: String?,
-        mode: MeasurementMode,
-        directedSource: String?,
-        referenceDirection: [Double]? = nil
-    ) {
+    private func applyEntityMeasurement(json: String, mode: MeasurementMode) {
         guard let data = json.data(using: .utf8),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let value = object["value"] as? Double else { return }
@@ -1544,18 +934,12 @@ final class AppModel {
             unit: object["unit"] as? String ?? "mm",
             exact: object["exact"] as? Bool ?? true,
             angle: object["angle"] as? Double,
-            angleExact: object["angleExact"] as? Bool,
-            supplementAngle: object["supplement"] as? Double,
-            directedAngle: object["directedAngle"] as? Double,
-            directedSource: directedSource,
-            referenceDirection: referenceDirection,
             mode: mode
         )
         measurement = result
         faceInfo = nil
         edgeInfo = nil
-        remember(result, id: annotationID)
-        bridge.showMeasurement(json, id: annotationID)
+        remember(result, id: nil)
         if let angle = result.angle {
             status = L10n.format(
                 "Angle measured: %@",
@@ -1580,7 +964,6 @@ final class AppModel {
               let nodeB = b["nodeId"] as? String else { return }
         let faceA = (a["faceIndex"] as? NSNumber)?.int32Value ?? -1
         let faceB = (b["faceIndex"] as? NSNumber)?.int32Value ?? -1
-        let annotationID = message["id"] as? String
         let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? measurementMode
         let kernel = self.kernel
 
@@ -1599,14 +982,12 @@ final class AppModel {
                         unit: object["unit"] as? String ?? "mm",
                         exact: object["exact"] as? Bool ?? true,
                         angle: object["angle"] as? Double,
-                        supplementAngle: object["supplement"] as? Double,
                         mode: mode
                     )
                     self.measurement = result
                     self.faceInfo = nil
                     self.edgeInfo = nil
-                    self.remember(result, id: annotationID)
-                    self.bridge.showMeasurement(json, id: annotationID)
+                    self.remember(result, id: nil)
                 }
             } catch {
                 await MainActor.run {
@@ -1630,12 +1011,6 @@ final class AppModel {
         faceInfo = nil
         edgeInfo = nil
         measurementHistory.removeAll()
-        lastAngleRequest = nil
-        isPickingAngleReference = false
-        bridge.setAngleReferencePickMode(false)
-        sectionPickMode = nil
-        clearSectionProfile()
-        isMeasuringSection = false
         explode = 0
         hidden.removeAll()
         isSectionEnabled = false

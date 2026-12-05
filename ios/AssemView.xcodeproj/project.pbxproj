@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0436C7BB22CDF30103919E25 /* BOMPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A02FB111BC84308AC6A14097 /* BOMPanel.swift */; };
 		06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A7E8FBE89765CD664825C8 /* AppModel.swift */; };
 		08FD9F4D0C10E1B622F8A14F /* AssemViewOCCT.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC37539768AEE5C4A8D37252 /* AssemViewOCCT.xcframework */; };
 		0BAF1D3C1C5EF606D87316F4 /* KernelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */; };
@@ -53,7 +52,6 @@
 		721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementHistoryPanel.swift; sourceTree = "<group>"; };
 		781375770020D91E9FC435A6 /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSheet.swift; sourceTree = "<group>"; };
 		87544145D76BB18525CE8559 /* SectionPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionPanel.swift; sourceTree = "<group>"; };
-		A02FB111BC84308AC6A14097 /* BOMPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMPanel.swift; sourceTree = "<group>"; };
 		AA37B06DE9FE61724D3B4E16 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		B10471A3A7317B812CBD929C /* AssemViewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssemViewApp.swift; sourceTree = "<group>"; };
 		CC1F8966076B894433948BF8 /* assemview.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = assemview.cpp; path = ../core/src/assemview.cpp; sourceTree = "<group>"; };
@@ -153,7 +151,6 @@
 		A8B22F4E6DE0C8C655C3789F /* Features */ = {
 			isa = PBXGroup;
 			children = (
-				A02FB111BC84308AC6A14097 /* BOMPanel.swift */,
 				721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */,
 				2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */,
 				87544145D76BB18525CE8559 /* SectionPanel.swift */,
@@ -266,7 +263,6 @@
 			files = (
 				06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */,
 				2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */,
-				0436C7BB22CDF30103919E25 /* BOMPanel.swift in Sources */,
 				3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */,
 				38CF77668204179B653694D6 /* FileTypes.swift in Sources */,
 				0BAF1D3C1C5EF606D87316F4 /* KernelClient.swift in Sources */,

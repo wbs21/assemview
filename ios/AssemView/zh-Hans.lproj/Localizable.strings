@@ -219,3 +219,22 @@
 "Screenshot ready" = "截图已生成";
 
 "Wait for the model to finish loading" = "请等待模型加载完成";
+
+"Parts" = "零件";
+"Assemblies" = "装配体";
+"Units" = "单位";
+"App Version" = "应用版本";
+"Bill of Materials" = "物料清单";
+"Part" = "零件";
+"Qty" = "数量";
+"Node" = "节点";
+"Total Parts" = "零件总数";
+"Unique Parts" = "唯一零件";
+"No measurements recorded" = "暂无测量记录";
+"Off" = "关闭";
+"Model Information" = "模型信息";
+"Report Contents" = "报告内容";
+"Suppl." = "补角";
+"Directed" = "有向";
+"Acc." = "精度";
+"No." = "序号";

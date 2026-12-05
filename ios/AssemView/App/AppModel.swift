@@ -384,6 +384,8 @@ final class AppModel {
     }
     var measurementHistory: [MeasurementRecord] = []
     var isHistoryPresented = false
+    var reportIncludesModelInfo = true
+    var reportIncludesBOM = true
     var isDemo = true
     var lastFileName: String?
     var isSectionEnabled = false
@@ -1049,6 +1051,8 @@ final class AppModel {
         guard let data = MeasurementReport.makePDF(
             records: measurementHistory,
             documentName: lastFileName,
+            modelInfo: reportIncludesModelInfo ? buildModelReportInfo() : nil,
+            bom: reportIncludesBOM ? buildBOM() : [],
             snapshot: snapshot
         ) else {
             return nil
@@ -1061,6 +1065,63 @@ final class AppModel {
         } catch {
             return nil
         }
+    }
+
+    private func buildModelReportInfo() -> ModelReportInfo {
+        var partCount = 0
+        var assemblyCount = 0
+        func walk(_ node: AssemblyNode) {
+            if node.isPart {
+                partCount += 1
+            } else {
+                assemblyCount += 1
+                node.children?.forEach(walk)
+            }
+        }
+        roots.forEach(walk)
+
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let section: String
+        if !isSectionEnabled {
+            section = L10n.text("Off")
+        } else if sectionIsCustom {
+            section = L10n.text("Custom plane")
+        } else {
+            section = "\(sectionAxis.rawValue.uppercased()) \(Int((sectionOffset * 100).rounded()))%"
+        }
+
+        return ModelReportInfo(
+            partCount: partCount,
+            assemblyCount: assemblyCount,
+            measurementCount: measurementHistory.count,
+            displayMode: displayMode.title,
+            section: section,
+            explodePercent: Int((explode * 100).rounded()),
+            units: "mm",
+            appVersion: "\(version) (\(build))"
+        )
+    }
+
+    private func buildBOM() -> [BOMRow] {
+        var grouped: [String: (quantity: Int, nodes: [String])] = [:]
+        func walk(_ node: AssemblyNode) {
+            if node.isPart {
+                let name = node.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let key = name.isEmpty ? node.id : name
+                var entry = grouped[key] ?? (0, [])
+                entry.quantity += 1
+                entry.nodes.append(node.id)
+                grouped[key] = entry
+            } else {
+                node.children?.forEach(walk)
+            }
+        }
+        roots.forEach(walk)
+        return grouped.map { key, value in
+            BOMRow(name: key, quantity: value.quantity, nodeIDs: value.nodes)
+        }
+        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     func selectHistoryRecord(_ record: MeasurementRecord) {

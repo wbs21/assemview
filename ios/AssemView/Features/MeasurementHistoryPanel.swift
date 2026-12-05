@@ -18,6 +18,10 @@ struct MeasurementHistoryPanel: View {
                     )
                 } else {
                     List {
+                        Section("Report Contents") {
+                            Toggle("Model Information", isOn: $model.reportIncludesModelInfo)
+                            Toggle("Bill of Materials", isOn: $model.reportIncludesBOM)
+                        }
                         Section {
                             if let exportURL = model.exportHistoryCSV() {
                                 ShareLink(item: exportURL) {

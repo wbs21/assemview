@@ -219,3 +219,22 @@
 "Screenshot ready" = "Screenshot ready";
 
 "Wait for the model to finish loading" = "Wait for the model to finish loading";
+
+"Parts" = "Parts";
+"Assemblies" = "Assemblies";
+"Units" = "Units";
+"App Version" = "App Version";
+"Bill of Materials" = "Bill of Materials";
+"Part" = "Part";
+"Qty" = "Qty";
+"Node" = "Node";
+"Total Parts" = "Total Parts";
+"Unique Parts" = "Unique Parts";
+"No measurements recorded" = "No measurements recorded";
+"Off" = "Off";
+"Model Information" = "Model Information";
+"Report Contents" = "Report Contents";
+"Suppl." = "Suppl.";
+"Directed" = "Directed";
+"Acc." = "Acc.";
+"No." = "No.";

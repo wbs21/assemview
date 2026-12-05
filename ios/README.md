@@ -49,7 +49,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Smart mode previews both B-Rep vertices and edges: vertex priority with an on-canvas Vertex/Edge type chip, edge preview when no vertex is within tolerance
 - Tapping a history record focuses the camera on its annotation with a short eased move
 - One-tap viewport screenshot via the camera button; captures the current model, section plane, explode state and CSS annotation labels, then opens the system share sheet
-- PDF measurement report: paginated table with document name, totals, exact/approx counts, per-row angle/accuracy/time, plus a full-page current-viewport snapshot
+- PDF inspection report: model information cards (parts, assemblies, display, section, explode, units, app version), structured measurement table (#, type, value, angle, supplement, directed, accuracy, time), optional BOM (grouped by part name with quantities and node IDs), and a full-page current-viewport snapshot
 - File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation
 - Files: document picker, STEP/STP document types, sample STEP for debug
 - English base language; Simplified Chinese follows system/app language
@@ -97,6 +97,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Curved edges use the tangent at the edge midpoint and are marked approximate; edge-face angles are only reported for planar faces.
 - Edge hover preview is throttled to 20 fps and raycasts the visible model; very large assemblies may still feel heavy while hovering.
 - Measurement history and annotations are session-only; they are not persisted across app launches. History is capped at 100 records.
+- The PDF BOM groups leaf parts by name; it does not preserve the full assembly hierarchy or material/weight data.
 - Annotation labels use a simple vertical stacking pass; dense clusters can still push labels far from their geometry or off-screen.
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
@@ -107,7 +108,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Circle/arc features get `R`/`%%c` leader labels and center marks; duplicate split arcs are deduplicated by center+radius.
 - SVG dimensions use line/arrow markers + text, not associative CAD dimensions. DXF feature leaders are also LINE/TEXT, not DIMENSION entities.
 - Polyline primitives are emitted for every unsupported edge, so DXF exports do not drop curve-only loops.
-- CSV/PDF exports use localized type names and timestamps. CSV includes `Angle`, `Supplement` and `Directed` columns; the PDF shows `acute / supplement / directed` in the angle column.
+- CSV/PDF exports use localized type names and timestamps. CSV includes `Angle`, `Supplement` and `Directed` columns; the PDF uses separate angle/supplement/directed columns.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Picking any face now uses the exact local B-Rep surface normal and projected point, including cylindrical/spherical faces; mesh normals remain as a fallback.

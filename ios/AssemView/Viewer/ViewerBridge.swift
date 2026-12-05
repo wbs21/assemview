@@ -1,0 +1,111 @@
+import Foundation
+
+@MainActor
+final class ViewerBridge {
+    private var evaluate: ((String) -> Void)?
+    private var isReady = false
+    private var pending: [String] = []
+
+    func attach(_ evaluate: @escaping (String) -> Void) {
+        self.evaluate = evaluate
+    }
+
+    func detach() {
+        evaluate = nil
+        isReady = false
+        pending.removeAll()
+    }
+
+    func markReady() {
+        isReady = true
+        let scripts = pending
+        pending.removeAll()
+        scripts.forEach { evaluate?($0) }
+    }
+
+    func run(_ script: String) {
+        guard let evaluate else { return }
+        if isReady {
+            evaluate(script)
+        } else {
+            pending.append(script)
+        }
+    }
+
+    func setVisibility(_ id: String, visible: Bool) {
+        run("window.assemview?.setVisibility(\(quote(id)), \(visible ? "true" : "false"));")
+    }
+
+    func select(_ id: String) {
+        run("window.assemview?.select(\(quote(id)));")
+    }
+
+    func isolate(_ id: String) {
+        run("window.assemview?.isolate(\(quote(id)));")
+    }
+
+    func showAll() {
+        run("window.assemview?.showAll();")
+    }
+
+    func setExplode(_ value: Double) {
+        run("window.assemview?.setExplode(\(value));")
+    }
+
+    func animateExplode(_ value: Double) {
+        run("window.assemview?.animateExplode(\(value));")
+    }
+
+    func setDisplayMode(_ mode: String) {
+        run("window.assemview?.setDisplayMode(\(quote(mode)));")
+    }
+
+    func setMeasureMode(_ enabled: Bool) {
+        run("window.assemview?.setMeasureMode(\(enabled ? "true" : "false"));")
+    }
+
+    func clearMeasurement() {
+        run("window.assemview?.clearMeasurement();")
+    }
+
+    func showMeasurement(_ json: String) {
+        run("window.assemview?.showMeasurement(\(quote(json)));")
+    }
+
+    func debugMeasure() {
+        run("window.assemview?.debugMeasure();")
+    }
+
+    func debugInspect() {
+        run("window.assemview?.debugInspect();")
+    }
+
+    func setSection(enabled: Bool, axis: String, offset: Double, flipped: Bool) {
+        run("window.assemview?.setSection(\(enabled ? "true" : "false"), \(quote(axis)), \(offset), \(flipped ? "true" : "false"));")
+    }
+
+    func loadMeshFromURL(_ url: String, name: String) {
+        run("window.assemview?.loadMeshFromURL(\(quote(url)), \(quote(name)));")
+    }
+
+    func loadModel(_ json: String) {
+        run("window.assemview?.loadModel(\(quote(json)));")
+    }
+
+    func frameAll() {
+        run("window.assemview?.frameAll();")
+    }
+
+    func resetView() {
+        run("window.assemview?.resetView();")
+    }
+
+    private func quote(_ value: String) -> String {
+        guard let data = try? JSONSerialization.data(withJSONObject: [value]),
+              let array = String(data: data, encoding: .utf8),
+              array.count >= 2 else {
+            return "\"\""
+        }
+        return String(array.dropFirst().dropLast())
+    }
+}

@@ -1,0 +1,77 @@
+/* App status */
+"Loading 3D viewport…" = "正在加载 3D 视口…";
+"Demo assembly · native OCCT kernel pending" = "示例装配 · 原生 OCCT 内核待接入";
+"Model loaded" = "模型已加载";
+"Isolated: %@" = "已隔离：%@";
+"Selected %@ · connecting native STEP kernel" = "已选择 %@ · 正在接入原生 STEP 内核";
+"Unable to open file: %@" = "无法打开文件：%@";
+"3D viewport error" = "3D 视口发生错误";
+
+/* Tree */
+"Structure Tree" = "结构树";
+"Show All" = "全部显示";
+"Isolate" = "隔离";
+"Loading tree" = "正在加载结构树";
+"3D viewport will sync when ready" = "3D 视口就绪后会自动同步";
+"Focus" = "聚焦";
+"Hide" = "隐藏";
+"Show" = "显示";
+"Hide %@" = "隐藏 %@";
+"Show %@" = "显示 %@";
+
+/* Display modes */
+"Shaded + Edges" = "着色 + 边线";
+"Shaded" = "着色";
+"Wireframe" = "线框";
+"X-Ray" = "X-Ray";
+"Display" = "显示";
+
+/* Viewport toolbar */
+"Open" = "打开";
+"Tree" = "结构树";
+"Measure" = "测量";
+"Stop Measuring" = "结束测量";
+"Fit" = "适配";
+"Explode" = "爆炸";
+"Choose two points to measure" = "点选两个点测量距离";
+"Distance" = "距离";
+"Exact" = "精确";
+"Approx" = "近似";
+"Clear" = "清除";
+
+/* File types */
+"STEP" = "STEP";
+"Open STEP" = "打开 STEP";
+"Cancel" = "取消";
+"Close" = "关闭";
+
+/* Opening */
+"Opening %@…" = "正在打开 %@…";
+
+"Measurement failed: %@" = "测量失败：%@";
+
+/* Section */
+"Section" = "剖切";
+"Enable Section" = "启用剖切";
+"Axis" = "轴向";
+"Offset" = "偏移";
+"Flip" = "翻转";
+"Reset" = "重置";
+"Done" = "完成";
+"X" = "X";
+"Y" = "Y";
+"Z" = "Z";
+"The section plane is shown in orange. Use Flip to keep the other side of the model." = "剖切面以橙色显示，使用“翻转”保留模型的另一侧。";
+
+/* Face info */
+"Face Info" = "面信息";
+"Area" = "面积";
+"Radius" = "半径";
+"Diameter" = "直径";
+"Angle" = "角度";
+"Plane" = "平面";
+"Cylinder" = "圆柱";
+"Sphere" = "球面";
+"Cone" = "圆锥";
+"Torus" = "圆环";
+"Other" = "其他";

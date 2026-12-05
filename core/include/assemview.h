@@ -1,0 +1,108 @@
+#ifndef ASSEMVIEW_H
+#define ASSEMVIEW_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * AssemView native geometry kernel — C ABI.
+ *
+ * The iOS/Android bridges call only these functions. Keep this surface small:
+ * large mesh data is written to a file, not passed through the JS bridge.
+ */
+
+typedef struct av_document av_document;
+
+typedef enum av_status {
+    AV_OK = 0,
+    AV_ERR_INVALID_ARGUMENT = 1,
+    AV_ERR_OPEN_FAILED = 2,
+    AV_ERR_PARSE_FAILED = 3,
+    AV_ERR_OUT_OF_MEMORY = 4,
+    AV_ERR_MEASURE_FAILED = 5,
+    AV_ERR_UNSUPPORTED = 6,
+    AV_ERR_CANCELLED = 7
+} av_status;
+
+typedef struct av_error {
+    av_status status;
+    char message[512];
+} av_error;
+
+typedef struct av_tessellation_options {
+    /* Absolute chordal deflection in model units (mm). */
+    double linear_deflection;
+    /* Angular deflection in radians. */
+    double angular_deflection;
+    /* 1 = allow parallel meshing when the build supports it. */
+    int parallel;
+} av_tessellation_options;
+
+typedef struct av_bounds {
+    double min[3];
+    double max[3];
+} av_bounds;
+
+/* Version of the linked OCCT/AssemView kernel, e.g. "OCCT 8.0.2 / av 0.1". */
+const char* av_version(void);
+
+/*
+ * Opens a STEP file. The returned document owns the OCCT document and must be
+ * closed with av_document_close. Returns NULL on failure and fills `error`.
+ */
+av_document* av_document_open_step(const char* path,
+                                   const av_tessellation_options* options,
+                                   av_error* error);
+
+void av_document_close(av_document* document);
+
+/*
+ * Returns a JSON tree. Caller owns the string and frees it with av_string_free.
+ * Node IDs are stable within this document (e.g. "0/2/1").
+ */
+char* av_document_tree_json(av_document* document, av_error* error);
+
+/*
+ * Tessellates one node to `out_path` in the AssemView binary mesh format:
+ * header + Float32 positions/normals + Uint32 indices + face ranges.
+ * Returns 1 on success, 0 on failure.
+ */
+int av_document_tessellate(av_document* document,
+                           const char* node_id,
+                           const char* out_path,
+                           av_error* error);
+
+/*
+ * Exact B-Rep measurement between two faces. Returns a JSON result:
+ * { "value": 12.345, "unit": "mm", "exact": true, "points": [[...],[...]],
+ *   "angle": 90.0 }.
+ * Caller frees with av_string_free.
+ */
+char* av_document_measure_json(av_document* document,
+                               const char* node_a,
+                               int face_a,
+                               const char* node_b,
+                               int face_b,
+                               av_error* error);
+
+/*
+ * Returns analytic information about one B-Rep face:
+ * type, area, radius/diameter, axis/normal and centroid as JSON.
+ * Caller frees with av_string_free.
+ */
+char* av_document_face_info_json(av_document* document,
+                                 const char* node_id,
+                                 int face_index,
+                                 av_error* error);
+
+void av_string_free(char* string);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ASSEMVIEW_H */

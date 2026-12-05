@@ -1,0 +1,705 @@
+#include "assemview.h"
+
+#include <STEPCAFControl_Reader.hxx>
+#include <TDocStd_Document.hxx>
+#include <XCAFDoc_DocumentTool.hxx>
+#include <XCAFDoc_ShapeTool.hxx>
+#include <XCAFDoc_ColorTool.hxx>
+#include <XCAFDoc_ColorType.hxx>
+#include <Quantity_Color.hxx>
+#include <TDF_Label.hxx>
+#include <TDataStd_Name.hxx>
+#include <TCollection_ExtendedString.hxx>
+#include <TCollection_AsciiString.hxx>
+#include <TopoDS_Shape.hxx>
+#include <TopoDS_Face.hxx>
+#include <TopoDS.hxx>
+#include <TopoDS_Compound.hxx>
+#include <TopExp_Explorer.hxx>
+#include <TopAbs_ShapeEnum.hxx>
+#include <TopAbs_Orientation.hxx>
+#include <TopLoc_Location.hxx>
+#include <BRepMesh_IncrementalMesh.hxx>
+#include <BRep_Builder.hxx>
+#include <BRep_Tool.hxx>
+#include <Poly_Triangulation.hxx>
+#include <BRepExtrema_DistShapeShape.hxx>
+#include <BRepGProp.hxx>
+#include <GProp_GProps.hxx>
+#include <BRepAdaptor_Surface.hxx>
+#include <GeomAbs_SurfaceType.hxx>
+#include <Bnd_Box.hxx>
+#include <BRepBndLib.hxx>
+#include <Standard_VersionInfo.hxx>
+#include <gp_Pnt.hxx>
+#include <gp_Trsf.hxx>
+#include <gp_Dir.hxx>
+#include <cmath>
+#include <IFSelect_ReturnStatus.hxx>
+
+#include <algorithm>
+#include <exception>
+#include <utility>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iomanip>
+#include <mutex>
+#include <sstream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+struct av_document {
+    Handle(TDocStd_Document) document;
+    Handle(XCAFDoc_ShapeTool) shapeTool;
+    std::unordered_map<std::string, TDF_Label> labels;
+    std::unordered_map<std::string, TopoDS_Shape> shapes;
+    std::mutex mutex;
+    std::atomic<bool> cancelled{false};
+    av_tessellation_options options{0.1, 0.5, 1};
+    std::string name;
+};
+
+namespace {
+
+void set_error(av_error* error, av_status status, const std::string& message)
+{
+    if (!error) return;
+    error->status = status;
+    std::snprintf(error->message, sizeof(error->message), "%s", message.c_str());
+}
+
+std::string json_escape(const std::string& input)
+{
+    std::string out;
+    out.reserve(input.size() + 8);
+    for (const unsigned char c : input) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char buf[7];
+                    std::snprintf(buf, sizeof(buf), "\\u%04x", c);
+                    out += buf;
+                } else {
+                    out += static_cast<char>(c);
+                }
+        }
+    }
+    return out;
+}
+
+std::string label_name(const TDF_Label& label)
+{
+    Handle(TDataStd_Name) nameAttribute;
+    if (!label.FindAttribute(TDataStd_Name::GetID(), nameAttribute) || nameAttribute.IsNull()) {
+        return {};
+    }
+    const TCollection_ExtendedString& extended = nameAttribute->Get();
+    const int length = extended.LengthOfCString();
+    if (length <= 0) return {};
+    std::string value(static_cast<size_t>(length), '\0');
+    Standard_PCharacter pointer = value.data();
+    extended.ToUTF8CString(pointer);
+    return value;
+}
+
+std::string fallback_name(const std::string& id, bool assembly)
+{
+    return std::string(assembly ? "Assembly " : "Part ") + id;
+}
+
+bool label_color(const TDF_Label& label, double rgb[3])
+{
+    Quantity_Color color;
+    const XCAFDoc_ColorType types[] = {
+        XCAFDoc_ColorSurf, XCAFDoc_ColorGen, XCAFDoc_ColorCurv
+    };
+    for (const XCAFDoc_ColorType type : types) {
+        if (XCAFDoc_ColorTool::GetColor(label, type, color)) {
+            rgb[0] = color.Red();
+            rgb[1] = color.Green();
+            rgb[2] = color.Blue();
+            return true;
+        }
+    }
+    return false;
+}
+
+bool add_bounds(const TopoDS_Shape& shape, double out[6])
+{
+    if (shape.IsNull()) return false;
+    Bnd_Box box;
+    BRepBndLib::Add(shape, box);
+    if (box.IsVoid()) return false;
+    box.Get(out[0], out[1], out[2], out[3], out[4], out[5]);
+    return true;
+}
+
+std::string build_node_json(av_document* document,
+                            const TDF_Label& displayLabel,
+                            const TopoDS_Shape& nodeShape,
+                            const TopLoc_Location& childParentLoc,
+                            const std::string& id,
+                            int depth,
+                            int& partCount)
+{
+    if (!nodeShape.IsNull()) {
+        document->shapes[id] = nodeShape;
+        document->labels[id] = displayLabel;
+    }
+
+    NCollection_Sequence<TDF_Label> components;
+    if (depth < 64 && XCAFDoc_ShapeTool::IsAssembly(displayLabel) &&
+        !XCAFDoc_ShapeTool::IsSimpleShape(displayLabel)) {
+        NCollection_Sequence<TDF_Label> candidates;
+        XCAFDoc_ShapeTool::GetComponents(displayLabel, candidates, false);
+        bool hasNamedChild = false;
+        for (int i = 1; i <= candidates.Length(); ++i) {
+            const TDF_Label candidate = candidates.Value(i);
+            if (!XCAFDoc_ShapeTool::IsComponent(candidate)) continue;
+
+            std::string childName = label_name(candidate);
+            if (childName.empty() && XCAFDoc_ShapeTool::IsReference(candidate)) {
+                TDF_Label referred;
+                if (XCAFDoc_ShapeTool::GetReferredShape(candidate, referred)) {
+                    childName = label_name(referred);
+                }
+            }
+            const bool productName = !childName.empty() &&
+                                     childName != "SOLID" &&
+                                     childName != "COMPOUND" &&
+                                     childName.rfind("=>", 0) != 0;
+            if (productName) hasNamedChild = true;
+            components.Append(candidate);
+        }
+        // A STEP product can be modeled as a shape with unnamed SOLID/COMPOUND
+        // children. Treat that as one part; only expand assemblies with named
+        // product occurrences.
+        if (!hasNamedChild) {
+            components.Clear();
+        }
+    }
+
+    const bool hasChildren = components.Length() > 0;
+    std::string name = label_name(displayLabel);
+    if (name.empty()) name = fallback_name(id, hasChildren);
+
+    std::ostringstream json;
+    json << "{\"id\":\"" << json_escape(id) << "\",\"name\":\"" << json_escape(name)
+         << "\",\"kind\":\"" << (hasChildren ? "assembly" : "part") << "\"";
+
+    double color[3];
+    if (label_color(displayLabel, color)) {
+        json << ",\"color\":[" << color[0] << "," << color[1] << "," << color[2] << "]";
+    }
+
+    double bounds[6];
+    if (add_bounds(nodeShape, bounds)) {
+        json << ",\"bounds\":{\"min\":[" << bounds[0] << "," << bounds[1] << "," << bounds[2]
+             << "],\"max\":[" << bounds[3] << "," << bounds[4] << "," << bounds[5] << "]}";
+    }
+
+    if (!hasChildren) {
+        ++partCount;
+        json << "}";
+        return json.str();
+    }
+
+    json << ",\"children\":[";
+    for (int i = 1; i <= components.Length(); ++i) {
+        if (i > 1) json << ",";
+        const TDF_Label component = components.Value(i);
+        const std::string childId = id + "/" + std::to_string(i - 1);
+
+        TDF_Label componentDisplay = component;
+        if (XCAFDoc_ShapeTool::IsReference(component)) {
+            TDF_Label referred;
+            if (XCAFDoc_ShapeTool::GetReferredShape(component, referred)) {
+                componentDisplay = referred;
+            }
+        }
+
+        const TopLoc_Location componentLoc = XCAFDoc_ShapeTool::GetLocation(component);
+        const TopoDS_Shape componentLocal = XCAFDoc_ShapeTool::GetShape(component);
+        const TopoDS_Shape componentWorld = componentLocal.Moved(childParentLoc);
+        const TopLoc_Location nextParentLoc = childParentLoc * componentLoc;
+
+        document->shapes[childId] = componentWorld;
+        document->labels[childId] = component;
+
+        json << build_node_json(document,
+                                componentDisplay,
+                                componentWorld,
+                                nextParentLoc,
+                                childId,
+                                depth + 1,
+                                partCount);
+    }
+    json << "]}";
+    return json.str();
+}
+
+TopoDS_Face face_for_index(const TopoDS_Shape& shape, int faceIndex)
+{
+    if (faceIndex < 0) return TopoDS_Face();
+    int index = 0;
+    for (TopExp_Explorer explorer(shape, TopAbs_FACE); explorer.More(); explorer.Next(), ++index) {
+        if (index == faceIndex) return TopoDS::Face(explorer.Current());
+    }
+    return TopoDS_Face();
+}
+
+TopoDS_Shape shape_for_face(const TopoDS_Shape& shape, int faceIndex)
+{
+    if (faceIndex < 0) return shape;
+    const TopoDS_Face face = face_for_index(shape, faceIndex);
+    return face.IsNull() ? shape : face;
+}
+
+struct FaceAnalytic {
+    std::string type = "other";
+    double area = 0.0;
+    bool hasAxis = false;
+    gp_Dir axis;
+    bool hasRadius = false;
+    double radius = 0.0;
+    bool hasSecondaryRadius = false;
+    double secondaryRadius = 0.0;
+    gp_Pnt centroid;
+};
+
+FaceAnalytic analyse_face(const TopoDS_Face& face)
+{
+    FaceAnalytic result;
+    BRepAdaptor_Surface surface(face);
+    switch (surface.GetType()) {
+        case GeomAbs_Plane:
+            result.type = "plane";
+            result.hasAxis = true;
+            result.axis = surface.Plane().Axis().Direction();
+            break;
+        case GeomAbs_Cylinder:
+            result.type = "cylinder";
+            result.hasAxis = true;
+            result.axis = surface.Cylinder().Axis().Direction();
+            result.hasRadius = true;
+            result.radius = surface.Cylinder().Radius();
+            break;
+        case GeomAbs_Sphere:
+            result.type = "sphere";
+            result.hasRadius = true;
+            result.radius = surface.Sphere().Radius();
+            break;
+        case GeomAbs_Cone:
+            result.type = "cone";
+            result.hasAxis = true;
+            result.axis = surface.Cone().Axis().Direction();
+            result.hasRadius = true;
+            result.radius = surface.Cone().RefRadius();
+            break;
+        case GeomAbs_Torus:
+            result.type = "torus";
+            result.hasAxis = true;
+            result.axis = surface.Torus().Axis().Direction();
+            result.hasRadius = true;
+            result.radius = surface.Torus().MajorRadius();
+            result.hasSecondaryRadius = true;
+            result.secondaryRadius = surface.Torus().MinorRadius();
+            break;
+        default:
+            break;
+    }
+
+    GProp_GProps properties;
+    BRepGProp::SurfaceProperties(face, properties);
+    result.area = std::abs(properties.Mass());
+    result.centroid = properties.CentreOfMass();
+    return result;
+}
+
+} // namespace
+
+extern "C" {
+
+const char* av_version(void)
+{
+    static std::string version = std::string("OCCT ") + OCCT_Version_String_Complete() +
+                                 " / assemview 0.1";
+    return version.c_str();
+}
+
+av_document* av_document_open_step(const char* path,
+                                   const av_tessellation_options* options,
+                                   av_error* error)
+{
+    if (!path || !*path) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "empty STEP path");
+        return nullptr;
+    }
+
+    try {
+        STEPCAFControl_Reader reader;
+        reader.SetNameMode(true);
+        reader.SetColorMode(true);
+
+        const IFSelect_ReturnStatus status = reader.ReadFile(path);
+        if (status != IFSelect_RetDone) {
+            set_error(error, AV_ERR_OPEN_FAILED, "STEP reader could not read the file");
+            return nullptr;
+        }
+
+        Handle(TDocStd_Document) document = new TDocStd_Document("XmlXCAF");
+        if (!reader.Transfer(document)) {
+            set_error(error, AV_ERR_PARSE_FAILED, "STEP transfer to XCAF failed");
+            return nullptr;
+        }
+
+        auto* result = new av_document();
+        result->document = document;
+        result->shapeTool = XCAFDoc_DocumentTool::ShapeTool(document->Main());
+        result->name = path;
+        if (options) result->options = *options;
+
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_PARSE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_PARSE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
+void av_document_close(av_document* document)
+{
+    delete document;
+}
+
+char* av_document_tree_json(av_document* document, av_error* error)
+{
+    if (!document) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "null document");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        NCollection_Sequence<TDF_Label> roots;
+        document->shapeTool->GetFreeShapes(roots);
+        if (roots.Length() == 0) {
+            set_error(error, AV_ERR_PARSE_FAILED, "STEP file contains no free shapes");
+            return nullptr;
+        }
+
+        document->shapes.clear();
+        document->labels.clear();
+
+        TopoDS_Compound compound;
+        BRep_Builder builder;
+        builder.MakeCompound(compound);
+        for (int i = 1; i <= roots.Length(); ++i) {
+            const TopoDS_Shape rootShape = XCAFDoc_ShapeTool::GetShape(roots.Value(i));
+            if (!rootShape.IsNull()) builder.Add(compound, rootShape);
+        }
+        document->shapes["root"] = compound;
+
+        int partCount = 0;
+        std::ostringstream json;
+        json << "{\"id\":\"root\",\"name\":\"Model\",\"kind\":\"assembly\",\"children\":[";
+        for (int i = 1; i <= roots.Length(); ++i) {
+            if (i > 1) json << ",";
+            const std::string id = "root/" + std::to_string(i - 1);
+            const TopoDS_Shape rootShape = XCAFDoc_ShapeTool::GetShape(roots.Value(i));
+            json << build_node_json(document,
+                                    roots.Value(i),
+                                    rootShape,
+                                    rootShape.Location(),
+                                    id,
+                                    1,
+                                    partCount);
+        }
+        json << "],\"partCount\":" << partCount << "}";
+
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate tree JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_PARSE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_PARSE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
+int av_document_tessellate(av_document* document,
+                           const char* node_id,
+                           const char* out_path,
+                           av_error* error)
+{
+    if (!document || !node_id || !out_path) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid tessellation arguments");
+        return 0;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto shapeIt = document->shapes.find(node_id);
+        if (shapeIt == document->shapes.end() || shapeIt->second.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "node has no shape");
+            return 0;
+        }
+
+        const TopoDS_Shape& shape = shapeIt->second;
+        BRepMesh_IncrementalMesh mesher(shape,
+                                        document->options.linear_deflection,
+                                        false,
+                                        document->options.angular_deflection,
+                                        document->options.parallel != 0);
+
+        struct FaceRange {
+            uint32_t first;
+            uint32_t count;
+            uint32_t faceIndex;
+        };
+        std::vector<float> positions;
+        std::vector<uint32_t> indices;
+        std::vector<FaceRange> faces;
+        uint32_t vertexOffset = 0;
+        uint32_t faceIndex = 0;
+
+        for (TopExp_Explorer explorer(shape, TopAbs_FACE); explorer.More(); explorer.Next(), ++faceIndex) {
+            if (document->cancelled.load()) {
+                set_error(error, AV_ERR_CANCELLED, "tessellation cancelled");
+                return 0;
+            }
+
+            const TopoDS_Face face = TopoDS::Face(explorer.Current());
+            TopLoc_Location location;
+            const Handle(Poly_Triangulation) triangulation = BRep_Tool::Triangulation(face, location);
+            if (triangulation.IsNull() || triangulation->NbTriangles() == 0) {
+                continue;
+            }
+
+            const gp_Trsf transform = location.Transformation();
+            const int nodeCount = triangulation->NbNodes();
+            positions.reserve(positions.size() + static_cast<size_t>(nodeCount) * 3);
+            for (int i = 1; i <= nodeCount; ++i) {
+                const gp_Pnt point = triangulation->Node(i).Transformed(transform);
+                positions.push_back(static_cast<float>(point.X()));
+                positions.push_back(static_cast<float>(point.Y()));
+                positions.push_back(static_cast<float>(point.Z()));
+            }
+
+            const uint32_t firstTriangle = static_cast<uint32_t>(indices.size() / 3);
+            const bool reversed = (face.Orientation() == TopAbs_REVERSED);
+            for (int i = 1; i <= triangulation->NbTriangles(); ++i) {
+                int n1 = 0, n2 = 0, n3 = 0;
+                triangulation->Triangle(i).Get(n1, n2, n3);
+                if (reversed) std::swap(n2, n3);
+                indices.push_back(vertexOffset + static_cast<uint32_t>(n1 - 1));
+                indices.push_back(vertexOffset + static_cast<uint32_t>(n2 - 1));
+                indices.push_back(vertexOffset + static_cast<uint32_t>(n3 - 1));
+            }
+
+            faces.push_back({firstTriangle,
+                             static_cast<uint32_t>(triangulation->NbTriangles()),
+                             faceIndex});
+            vertexOffset += static_cast<uint32_t>(nodeCount);
+        }
+
+        std::ofstream stream(out_path, std::ios::binary | std::ios::trunc);
+        if (!stream) {
+            set_error(error, AV_ERR_OPEN_FAILED, "cannot create mesh file");
+            return 0;
+        }
+
+        const char magic[4] = {'A', 'V', 'M', '1'};
+        const uint32_t version = 1;
+        const uint32_t vertexCount = static_cast<uint32_t>(positions.size() / 3);
+        const uint32_t indexCount = static_cast<uint32_t>(indices.size());
+        const uint32_t faceCount = static_cast<uint32_t>(faces.size());
+        const uint32_t reserved = 0;
+        stream.write(magic, 4);
+        stream.write(reinterpret_cast<const char*>(&version), sizeof(version));
+        stream.write(reinterpret_cast<const char*>(&vertexCount), sizeof(vertexCount));
+        stream.write(reinterpret_cast<const char*>(&indexCount), sizeof(indexCount));
+        stream.write(reinterpret_cast<const char*>(&faceCount), sizeof(faceCount));
+        stream.write(reinterpret_cast<const char*>(&reserved), sizeof(reserved));
+        stream.write(reinterpret_cast<const char*>(positions.data()),
+                     static_cast<std::streamsize>(positions.size() * sizeof(float)));
+        stream.write(reinterpret_cast<const char*>(indices.data()),
+                     static_cast<std::streamsize>(indices.size() * sizeof(uint32_t)));
+        stream.write(reinterpret_cast<const char*>(faces.data()),
+                     static_cast<std::streamsize>(faces.size() * sizeof(FaceRange)));
+        stream.close();
+
+        set_error(error, AV_OK, "ok");
+        return 1;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_PARSE_FAILED, exception.what());
+        return 0;
+    } catch (...) {
+        set_error(error, AV_ERR_PARSE_FAILED, "unknown OCCT exception");
+        return 0;
+    }
+}
+
+char* av_document_face_info_json(av_document* document,
+                                 const char* node_id,
+                                 int face_index,
+                                 av_error* error)
+{
+    if (!document || !node_id || face_index < 0) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid face info arguments");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto shapeIt = document->shapes.find(node_id);
+        if (shapeIt == document->shapes.end()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "face info node not found");
+            return nullptr;
+        }
+        const TopoDS_Face face = face_for_index(shapeIt->second, face_index);
+        if (face.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "face index out of range");
+            return nullptr;
+        }
+
+        const FaceAnalytic info = analyse_face(face);
+        std::ostringstream json;
+        json << std::setprecision(12);
+        json << "{\"type\":\"" << info.type << "\",\"area\":" << info.area;
+        if (info.hasRadius) {
+            json << ",\"radius\":" << info.radius << ",\"diameter\":" << info.radius * 2.0;
+        }
+        if (info.hasSecondaryRadius) {
+            json << ",\"secondaryRadius\":" << info.secondaryRadius;
+        }
+        if (info.hasAxis) {
+            json << ",\"axis\":[" << info.axis.X() << "," << info.axis.Y() << "," << info.axis.Z() << "]";
+        }
+        json << ",\"centroid\":[" << info.centroid.X() << "," << info.centroid.Y() << ","
+             << info.centroid.Z() << "]}";
+
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate face info JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
+char* av_document_measure_json(av_document* document,
+                               const char* node_a,
+                               int face_a,
+                               const char* node_b,
+                               int face_b,
+                               av_error* error)
+{
+    if (!document || !node_a || !node_b) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid measurement arguments");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto aIt = document->shapes.find(node_a);
+        const auto bIt = document->shapes.find(node_b);
+        if (aIt == document->shapes.end() || bIt == document->shapes.end()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "measurement node not found");
+            return nullptr;
+        }
+
+        const TopoDS_Shape a = shape_for_face(aIt->second, face_a);
+        const TopoDS_Shape b = shape_for_face(bIt->second, face_b);
+
+        BRepExtrema_DistShapeShape distance(a, b);
+        distance.Perform();
+        if (!distance.IsDone() || distance.NbSolution() == 0) {
+            set_error(error, AV_ERR_MEASURE_FAILED, "OCCT could not measure the shapes");
+            return nullptr;
+        }
+
+        const gp_Pnt p1 = distance.PointOnShape1(1);
+        const gp_Pnt p2 = distance.PointOnShape2(1);
+
+        bool hasAngle = false;
+        double angleDegrees = 0.0;
+        if (face_a >= 0 && face_b >= 0) {
+            const TopoDS_Face fa = face_for_index(aIt->second, face_a);
+            const TopoDS_Face fb = face_for_index(bIt->second, face_b);
+            if (!fa.IsNull() && !fb.IsNull()) {
+                const FaceAnalytic ia = analyse_face(fa);
+                const FaceAnalytic ib = analyse_face(fb);
+                if (ia.hasAxis && ib.hasAxis) {
+                    double dot = std::abs(ia.axis.Dot(ib.axis));
+                    dot = std::max(-1.0, std::min(1.0, dot));
+                    angleDegrees = std::acos(dot) * 180.0 / 3.14159265358979323846;
+                    hasAngle = true;
+                }
+            }
+        }
+
+        std::ostringstream json;
+        json << std::setprecision(12);
+        json << "{\"value\":" << distance.Value() << ",\"unit\":\"mm\",\"exact\":true";
+        json << ",\"points\":[[" << p1.X() << "," << p1.Y() << "," << p1.Z() << "],["
+             << p2.X() << "," << p2.Y() << "," << p2.Z() << "]]";
+        if (hasAngle) {
+            json << ",\"angle\":" << angleDegrees;
+        }
+        json << "}";
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate measurement JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
+void av_string_free(char* string)
+{
+    std::free(string);
+}
+
+} // extern "C"

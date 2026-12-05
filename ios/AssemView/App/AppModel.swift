@@ -1,0 +1,544 @@
+import Foundation
+import Observation
+
+enum DisplayMode: String, CaseIterable, Identifiable {
+    case shadedEdges
+    case shaded
+    case wireframe
+    case xray
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .shadedEdges: L10n.text("Shaded + Edges")
+        case .shaded: L10n.text("Shaded")
+        case .wireframe: L10n.text("Wireframe")
+        case .xray: L10n.text("X-Ray")
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .shadedEdges: "cube.fill"
+        case .shaded: "square.fill"
+        case .wireframe: "grid"
+        case .xray: "cube.transparent"
+        }
+    }
+}
+
+enum SectionAxis: String, CaseIterable, Identifiable {
+    case x
+    case y
+    case z
+
+    var id: String { rawValue }
+    var title: String { L10n.text(rawValue.uppercased()) }
+}
+
+struct AssemblyNode: Identifiable, Hashable, Decodable, Sendable {
+    let id: String
+    let name: String
+    let kind: String
+    let children: [AssemblyNode]?
+    let color: [Double]?
+
+    var isPart: Bool { kind == "part" }
+}
+
+struct Measurement: Identifiable, Equatable {
+    let id = UUID()
+    let value: Double
+    let unit: String
+    let exact: Bool
+    let angle: Double?
+
+    init(value: Double, unit: String, exact: Bool, angle: Double? = nil) {
+        self.value = value
+        self.unit = unit
+        self.exact = exact
+        self.angle = angle
+    }
+
+    var display: String {
+        switch unit {
+        case "mm": String(format: "%.2f mm", value)
+        case "cm": String(format: "%.2f cm", value)
+        case "m": String(format: "%.3f m", value)
+        case "in": String(format: "%.2f in", value)
+        default: String(format: "%.2f %@", value, unit)
+        }
+    }
+}
+
+struct FaceInfo: Equatable {
+    let type: String
+    let area: Double
+    let radius: Double?
+    let diameter: Double?
+    let secondaryRadius: Double?
+
+    var typeTitle: String {
+        L10n.text(type.capitalized)
+    }
+
+    var areaText: String {
+        "\(area.formatted(.number.precision(.fractionLength(0...1)))) mm²"
+    }
+
+    var radiusText: String? {
+        guard let radius else { return nil }
+        return "R \(radius.formatted(.number.precision(.fractionLength(2)))) mm"
+    }
+
+    var diameterText: String? {
+        guard let diameter else { return nil }
+        return "Ø \(diameter.formatted(.number.precision(.fractionLength(2)))) mm"
+    }
+}
+
+struct KernelMesh: Sendable {
+    let id: String
+    let name: String
+    let url: String
+    let color: [Double]?
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    var roots: [AssemblyNode] = []
+    var selectedNode: AssemblyNode?
+    var measurement: Measurement?
+    var faceInfo: FaceInfo?
+    var status = L10n.text("Loading 3D viewport…")
+    var explode: Double = 0
+    var isTreePresented = false
+    var hidden: Set<String> = []
+    var displayMode: DisplayMode = .shadedEdges
+    var isMeasuring = false
+    var isDemo = true
+    var lastFileName: String?
+    var isSectionEnabled = false
+    var sectionAxis: SectionAxis = .x
+    var sectionOffset: Double = 0.5
+    var sectionFlipped = false
+    var isSectionPanelPresented = false
+
+    let bridge = ViewerBridge()
+    private let kernel = KernelClient()
+    private let fileManager = FileManager.default
+
+    private var nodeIndex: [String: AssemblyNode] = [:]
+
+    func handle(_ message: [String: Any]) {
+        guard let type = message["type"] as? String else { return }
+
+        switch type {
+        case "ready":
+            bridge.markReady()
+            if !isDemo && !roots.isEmpty {
+                status = L10n.text("Model loaded")
+                return
+            }
+            isDemo = message["demo"] as? Bool ?? false
+            if let raw = message["tree"],
+               let data = try? JSONSerialization.data(withJSONObject: raw),
+               let root = try? JSONDecoder().decode(AssemblyNode.self, from: data) {
+                roots = [root]
+                nodeIndex = [:]
+                index(root)
+            }
+            status = isDemo ? L10n.text("Demo assembly · native OCCT kernel pending") : L10n.text("Model loaded")
+
+        case "selection":
+            if let id = message["id"] as? String, let node = nodeIndex[id] {
+                selectedNode = node
+            } else {
+                selectedNode = nil
+            }
+
+        case "measurement":
+            guard let value = message["value"] as? Double else { return }
+            measurement = Measurement(
+                value: value,
+                unit: message["unit"] as? String ?? "mm",
+                exact: message["exact"] as? Bool ?? false
+            )
+
+        case "explode":
+            if let value = message["value"] as? Double {
+                explode = value
+            }
+
+        case "status":
+            if !isDemo && !roots.isEmpty {
+                return
+            }
+            if let text = message["message"] as? String {
+                status = text
+            }
+
+        case "inspectRequest":
+            handleInspectRequest(message)
+
+        case "measureRequest":
+            handleMeasureRequest(message)
+
+        case "error":
+            status = message["message"] as? String ?? L10n.text("3D viewport error")
+
+        default:
+            break
+        }
+    }
+
+    func index(_ node: AssemblyNode) {
+        nodeIndex[node.id] = node
+        node.children?.forEach(index)
+    }
+
+    func node(id: String) -> AssemblyNode? {
+        nodeIndex[id]
+    }
+
+    func firstPart() -> AssemblyNode? {
+        func find(_ node: AssemblyNode) -> AssemblyNode? {
+            if node.isPart { return node }
+            for child in node.children ?? [] {
+                if let part = find(child) { return part }
+            }
+            return nil
+        }
+        for root in roots {
+            if let part = find(root) { return part }
+        }
+        return nil
+    }
+
+    func toggleVisibility(_ node: AssemblyNode) {
+        let ids = collectIDs(node)
+        let shouldHide = !hidden.contains(node.id)
+        if shouldHide {
+            ids.forEach { hidden.insert($0) }
+            bridge.setVisibility(node.id, visible: false)
+        } else {
+            ids.forEach { hidden.remove($0) }
+            bridge.setVisibility(node.id, visible: true)
+        }
+    }
+
+    func isHidden(_ node: AssemblyNode) -> Bool {
+        hidden.contains(node.id)
+    }
+
+    func select(_ node: AssemblyNode) {
+        selectedNode = node
+        bridge.select(node.id)
+    }
+
+    func showAll() {
+        hidden.removeAll()
+        bridge.showAll()
+    }
+
+    func isolateSelection() {
+        guard let node = selectedNode else { return }
+        let keep = Set(collectIDs(node))
+        let all = Set(nodeIndex.keys)
+        hidden = all.subtracting(keep)
+        bridge.isolate(node.id)
+        status = L10n.format("Isolated: %@", node.name)
+    }
+
+    func setExplode(_ value: Double) {
+        explode = min(max(value, 0), 1)
+        bridge.setExplode(explode)
+    }
+
+    func toggleExplode() {
+        let target: Double = explode > 0.5 ? 0 : 1
+        explode = target
+        bridge.animateExplode(target)
+    }
+
+    func setDisplayMode(_ mode: DisplayMode) {
+        displayMode = mode
+        bridge.setDisplayMode(mode.rawValue)
+    }
+
+    func toggleMeasure() {
+        isMeasuring.toggle()
+        bridge.setMeasureMode(isMeasuring)
+        if !isMeasuring {
+            bridge.clearMeasurement()
+            measurement = nil
+        }
+    }
+
+    func clearMeasurement() {
+        measurement = nil
+        faceInfo = nil
+        bridge.clearMeasurement()
+    }
+
+    func setSectionEnabled(_ enabled: Bool) {
+        isSectionEnabled = enabled
+        applySection()
+    }
+
+    func setSectionAxis(_ axis: SectionAxis) {
+        sectionAxis = axis
+        applySection()
+    }
+
+    func setSectionOffset(_ value: Double) {
+        sectionOffset = min(max(value, 0), 1)
+        applySection()
+    }
+
+    func flipSection() {
+        sectionFlipped.toggle()
+        applySection()
+    }
+
+    func resetSection() {
+        isSectionEnabled = false
+        sectionAxis = .x
+        sectionOffset = 0.5
+        sectionFlipped = false
+        applySection()
+    }
+
+    private func applySection() {
+        bridge.setSection(
+            enabled: isSectionEnabled,
+            axis: sectionAxis.rawValue,
+            offset: sectionOffset,
+            flipped: sectionFlipped
+        )
+    }
+
+    func frameAll() {
+        bridge.frameAll()
+    }
+
+    func resetView() {
+        bridge.resetView()
+    }
+
+    func handlePickedFile(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer {
+                if accessed { url.stopAccessingSecurityScopedResource() }
+            }
+            do {
+                let localURL = try copyToCache(url)
+                lastFileName = url.lastPathComponent
+                status = L10n.format("Opening %@…", url.lastPathComponent)
+                openInKernel(localURL)
+            } catch {
+                status = L10n.format("Unable to open file: %@", error.localizedDescription)
+            }
+        case .failure(let error):
+            status = L10n.format("Unable to open file: %@", error.localizedDescription)
+        }
+    }
+
+    private func openInKernel(_ url: URL) {
+        let kernel = self.kernel
+        Task { [weak self] in
+            do {
+                let treeJSON = try await Task.detached(priority: .userInitiated) {
+                    try kernel.open(path: url.path)
+                }.value
+
+                guard let root = Self.decodeTree(treeJSON) else {
+                    throw KernelError(message: "Could not decode the STEP tree")
+                }
+                let parts = Self.partNodes(in: root)
+                guard !parts.isEmpty else {
+                    throw KernelError(message: "The STEP file contains no parts")
+                }
+
+                let meshes = try await Task.detached(priority: .userInitiated) {
+                    var result: [KernelMesh] = []
+                    for part in parts {
+                        if let file = try? kernel.tessellate(
+                            nodeID: part.id,
+                            fileName: "part-\(UUID().uuidString).bin"
+                        ) {
+                            result.append(KernelMesh(
+                                id: part.id,
+                                name: part.name,
+                                url: "assemview://viewer/mesh/\(file.lastPathComponent)",
+                                color: part.color
+                            ))
+                        }
+                    }
+                    return result
+                }.value
+
+                guard !meshes.isEmpty else {
+                    throw KernelError(message: "No part could be tessellated")
+                }
+
+                await MainActor.run {
+                    guard let self else { return }
+                    self.applyTree(treeJSON)
+                    self.isDemo = false
+                    self.status = L10n.text("Model loaded")
+                    self.sendModel(treeJSON: treeJSON, meshes: meshes)
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Unable to open file: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private nonisolated static func decodeTree(_ json: String) -> AssemblyNode? {
+        guard let data = json.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(AssemblyNode.self, from: data)
+    }
+
+    private nonisolated static func partNodes(in node: AssemblyNode) -> [AssemblyNode] {
+        var result: [AssemblyNode] = []
+        if node.isPart { result.append(node) }
+        node.children?.forEach { result.append(contentsOf: partNodes(in: $0)) }
+        return result
+    }
+
+    private func sendModel(treeJSON: String, meshes: [KernelMesh]) {
+        guard let treeData = treeJSON.data(using: .utf8),
+              let treeObject = try? JSONSerialization.jsonObject(with: treeData) else {
+            status = L10n.text("3D viewport error")
+            return
+        }
+        let meshObjects: [[String: Any]] = meshes.map { mesh in
+            var object: [String: Any] = ["id": mesh.id, "name": mesh.name, "url": mesh.url]
+            if let color = mesh.color, color.count == 3 {
+                object["color"] = color
+            }
+            return object
+        }
+        let payload: [String: Any] = ["tree": treeObject, "meshes": meshObjects]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else {
+            status = L10n.text("3D viewport error")
+            return
+        }
+        bridge.loadModel(json)
+    }
+
+    private func handleInspectRequest(_ message: [String: Any]) {
+        guard let a = message["a"] as? [String: Any],
+              let nodeID = a["nodeId"] as? String,
+              let faceIndex = (a["faceIndex"] as? NSNumber)?.int32Value,
+              faceIndex >= 0 else { return }
+        let kernel = self.kernel
+
+        Task { [weak self] in
+            do {
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.faceInfo(nodeID: nodeID, faceIndex: faceIndex)
+                }.value
+                await MainActor.run {
+                    guard let self,
+                          let data = json.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let type = object["type"] as? String,
+                          let area = object["area"] as? Double else { return }
+                    self.faceInfo = FaceInfo(
+                        type: type,
+                        area: area,
+                        radius: object["radius"] as? Double,
+                        diameter: object["diameter"] as? Double,
+                        secondaryRadius: object["secondaryRadius"] as? Double
+                    )
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func handleMeasureRequest(_ message: [String: Any]) {
+        guard let a = message["a"] as? [String: Any],
+              let b = message["b"] as? [String: Any],
+              let nodeA = a["nodeId"] as? String,
+              let nodeB = b["nodeId"] as? String else { return }
+        let faceA = (a["faceIndex"] as? NSNumber)?.int32Value ?? -1
+        let faceB = (b["faceIndex"] as? NSNumber)?.int32Value ?? -1
+        let kernel = self.kernel
+
+        Task { [weak self] in
+            do {
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.measure(nodeA: nodeA, faceA: faceA, nodeB: nodeB, faceB: faceB)
+                }.value
+                await MainActor.run {
+                    guard let self,
+                          let data = json.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let value = object["value"] as? Double else { return }
+                    self.measurement = Measurement(
+                        value: value,
+                        unit: object["unit"] as? String ?? "mm",
+                        exact: object["exact"] as? Bool ?? true,
+                        angle: object["angle"] as? Double
+                    )
+                    self.faceInfo = nil
+                    self.bridge.showMeasurement(json)
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func applyTree(_ json: String) {
+        guard let data = json.data(using: .utf8),
+              let root = try? JSONDecoder().decode(AssemblyNode.self, from: data) else {
+            status = L10n.text("3D viewport error")
+            return
+        }
+        roots = [root]
+        nodeIndex = [:]
+        index(root)
+        selectedNode = nil
+        measurement = nil
+        faceInfo = nil
+        explode = 0
+        hidden.removeAll()
+        isSectionEnabled = false
+        sectionAxis = .x
+        sectionOffset = 0.5
+        sectionFlipped = false
+        applySection()
+    }
+
+    private func copyToCache(_ url: URL) throws -> URL {
+        let models = fileManager.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Kernel/Models", isDirectory: true)
+        try fileManager.createDirectory(at: models, withIntermediateDirectories: true)
+        let destination = models.appendingPathComponent("\(UUID().uuidString)-\(url.lastPathComponent)")
+        try fileManager.copyItem(at: url, to: destination)
+        return destination
+    }
+
+    private func collectIDs(_ node: AssemblyNode) -> [String] {
+        var ids = [node.id]
+        node.children?.forEach { ids.append(contentsOf: collectIDs($0)) }
+        return ids
+    }
+}

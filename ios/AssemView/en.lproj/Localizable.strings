@@ -1,0 +1,77 @@
+/* App status */
+"Loading 3D viewport…" = "Loading 3D viewport…";
+"Demo assembly · native OCCT kernel pending" = "Demo assembly · native OCCT kernel pending";
+"Model loaded" = "Model loaded";
+"Isolated: %@" = "Isolated: %@";
+"Selected %@ · connecting native STEP kernel" = "Selected %@ · connecting native STEP kernel";
+"Unable to open file: %@" = "Unable to open file: %@";
+"3D viewport error" = "3D viewport error";
+
+/* Tree */
+"Structure Tree" = "Structure Tree";
+"Show All" = "Show All";
+"Isolate" = "Isolate";
+"Loading tree" = "Loading tree";
+"3D viewport will sync when ready" = "3D viewport will sync when ready";
+"Focus" = "Focus";
+"Hide" = "Hide";
+"Show" = "Show";
+"Hide %@" = "Hide %@";
+"Show %@" = "Show %@";
+
+/* Display modes */
+"Shaded + Edges" = "Shaded + Edges";
+"Shaded" = "Shaded";
+"Wireframe" = "Wireframe";
+"X-Ray" = "X-Ray";
+"Display" = "Display";
+
+/* Viewport toolbar */
+"Open" = "Open";
+"Tree" = "Tree";
+"Measure" = "Measure";
+"Stop Measuring" = "Stop Measuring";
+"Fit" = "Fit";
+"Explode" = "Explode";
+"Choose two points to measure" = "Choose two points to measure";
+"Distance" = "Distance";
+"Exact" = "Exact";
+"Approx" = "Approx";
+"Clear" = "Clear";
+
+/* File types */
+"STEP" = "STEP";
+"Open STEP" = "Open STEP";
+"Cancel" = "Cancel";
+"Close" = "Close";
+
+/* Opening */
+"Opening %@…" = "Opening %@…";
+
+"Measurement failed: %@" = "Measurement failed: %@";
+
+/* Section */
+"Section" = "Section";
+"Enable Section" = "Enable Section";
+"Axis" = "Axis";
+"Offset" = "Offset";
+"Flip" = "Flip";
+"Reset" = "Reset";
+"Done" = "Done";
+"X" = "X";
+"Y" = "Y";
+"Z" = "Z";
+"The section plane is shown in orange. Use Flip to keep the other side of the model." = "The section plane is shown in orange. Use Flip to keep the other side of the model.";
+
+/* Face info */
+"Face Info" = "Face Info";
+"Area" = "Area";
+"Radius" = "Radius";
+"Diameter" = "Diameter";
+"Angle" = "Angle";
+"Plane" = "Plane";
+"Cylinder" = "Cylinder";
+"Sphere" = "Sphere";
+"Cone" = "Cone";
+"Torus" = "Torus";
+"Other" = "Other";

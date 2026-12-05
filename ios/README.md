@@ -1,0 +1,73 @@
+# AssemView iOS
+
+SwiftUI app with a WKWebView 3D viewport and a native OCCT 8.0.2 kernel.
+
+## Requirements
+
+- macOS with Xcode 27+
+- `xcodegen` (`brew install xcodegen`)
+- Node 20+ / npm
+- OCCT 8.0.2 source in `../OCCT-8_0_2`
+
+## Build and run
+
+```bash
+# 1. Build the iOS OCCT xcframework (first time only, takes a while)
+./scripts/build-occt-ios.sh
+
+# 2. Build the Three.js viewer and copy it into the app bundle
+./scripts/build-viewer.sh
+
+# 3. Generate the Xcode project and build for the simulator
+./scripts/build-ios.sh
+```
+
+Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
+`DEVELOPMENT_TEAM` for a device build.
+
+## Layout
+
+- `AssemView/App/` — app entry, shell, model, `KernelClient`, localization
+- `AssemView/Features/` — viewport and structure tree
+- `AssemView/Viewer/` — WKWebView host, JS bridge, `assemview://` scheme
+- `AssemView/en.lproj/`, `AssemView/zh-Hans.lproj/` — localization
+- `AssemView/Resources/viewer/` — built Three.js bundle (generated)
+- `project.yml` — XcodeGen spec
+- `../core/` — C++ OCCT kernel, C ABI, xcframework
+
+## Current status
+
+- Swift 6 strict concurrency, iOS 17+, iPhone + iPad
+- SwiftUI shell: iPhone bottom toolbar, iPad sidebar + detail
+- WKWebView + Three.js viewport, selection, display modes, tree, explode slider, section plane
+- Native OCCT: STEP open, nested XCAF product tree, per-part tessellation, exact B-Rep distance/angle + face info, STEP part colors
+- Files: document picker, STEP/STP document types, sample STEP for debug
+- English base language; Simplified Chinese follows system/app language
+- Custom `assemview://viewer/...` scheme for bundled assets and `mesh/...` for native meshes
+
+## Debug launch arguments
+
+- `-OpenSample` — open the bundled `as1_pe_203.stp`
+- `-OpenColoredSample` — open a colored AP214 sample
+- `-OpenTree` — open the tree sheet on iPhone
+- `-DemoExplode` — open the sample and animate the exploded view
+- `-HidePart` — open the sample and hide the first part
+- `-TestMeasure` — open the sample and request an exact OCCT measurement
+- `-TestInspect` — open the sample and show face type/area/radius
+- `-DemoSection` — open the sample with a section plane
+- `-OpenSectionPanel` — open the section controls
+
+## Known limits
+
+- Product assemblies expand through nested XCAF references; assemblies represented only by unnamed SOLID/COMPOUND subshapes are kept as one part.
+- Exact distance/angle and face info (type, area, radius) are wired through the C ABI; edge/vertex picking is next.
+- Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
+- Large-file streaming/cancellation and cache eviction are not implemented yet.
+
+## Next
+
+1. Stream per-part meshes and add cancellation/progress.
+2. Add per-face colors/materials (part-level colors are done).
+3. Extend exact measurement to edges/vertices/radius/angle with snapping.
+4. Section by face / three points, and section profiles.
+5. App Store signing, privacy manifest, TestFlight.

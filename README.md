@@ -1,0 +1,64 @@
+# AssemView
+
+Free, open-source, fully local 3D STEP viewer.
+
+- **iOS first, Android second, no desktop**
+- STEP AP203 / AP214 / AP242 via OpenCascade (OCCT)
+- Assembly tree, hide/isolate, one-tap exploded view, section with caps
+- B-Rep accurate measurement (distance, angle, face type/area/radius)
+- STEP part colors
+- Files never leave the device; offline on iPhone / iPad / Android
+- **English is the base language, with Simplified Chinese localization**
+
+> Planning docs: [PLAN](docs/PLAN.md), [competitor analysis](docs/COMPETITOR-COMPARISON.md), [OCCT availability](docs/OCCT-AVAILABILITY.md), [mobile strategy](docs/MOBILE-STRATEGY.md), [pre-development checklist](docs/PRE-DEVELOPMENT-CHECKLIST.md).
+
+## Current iOS scaffold
+
+The first iOS milestone is in `ios/`:
+
+- SwiftUI app, Swift 6 strict concurrency, iOS 17+
+- iPhone bottom toolbar + iPad three-column layout
+- WKWebView 3D viewport with Three.js, per-part selection, display modes, tree, explode, section with caps
+- Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info bridge
+- English base language, Simplified Chinese localization
+- Custom `assemview://` scheme for bundled assets and native mesh files
+- File picker + STEP/STP document types; bundled sample for debug
+
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| iOS | SwiftUI + WKWebView (3D viewport) |
+| Android | Jetpack Compose + WebView (later) |
+| Geometry | OpenCascade Technology 8.0.2 native C++ (xcframework / .so) |
+| 3D | Three.js + three-mesh-bvh |
+| Native bridge | Swift/ObjC++, Kotlin/JNI |
+| Tests | XCTest + Compose UI Test + Vitest |
+
+## Build
+
+```bash
+# 1. Build the iOS OCCT xcframework (first time only)
+./scripts/build-occt-ios.sh
+
+# 2. Build the Three.js viewer and copy it into the iOS bundle
+./scripts/build-viewer.sh
+
+# 3. Generate the Xcode project
+cd ios
+xcodegen generate
+open AssemView.xcodeproj
+
+# Or build for the simulator from the command line
+./scripts/build-ios.sh
+```
+
+See [ios/README.md](ios/README.md) for details.
+
+## Docs
+
+- [docs/PLAN.md](docs/PLAN.md) — product and technical plan
+- [docs/COMPETITOR-COMPARISON.md](docs/COMPETITOR-COMPARISON.md) — MöbiusCAD vs tegos
+- [docs/OCCT-AVAILABILITY.md](docs/OCCT-AVAILABILITY.md) — OCCT 8.0.2 build check
+- [docs/MOBILE-STRATEGY.md](docs/MOBILE-STRATEGY.md) — iOS-first / Android-second plan
+- [docs/PRE-DEVELOPMENT-CHECKLIST.md](docs/PRE-DEVELOPMENT-CHECKLIST.md) — pre-coding checklist

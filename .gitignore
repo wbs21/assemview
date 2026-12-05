@@ -1,0 +1,26 @@
+# Build / dependencies
+.build/
+node_modules/
+dist/
+target/
+
+# OCCT source and archive (third-party, large)
+OCCT-8_0_2/
+OCCT-8_0_2.zip
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/
+
+# Xcode
+ios/**/xcuserdata/
+ios/**/*.xcuserstate
+ios/**/DerivedData/
+
+# Generated native kernel artifacts
+core/*.xcframework/
+
+# Local multi-megabyte STEP test files (use Git LFS or external storage if needed)
+step/

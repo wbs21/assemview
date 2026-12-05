@@ -26,7 +26,7 @@ const T = {
   measureHint: text('Tap two points to measure', '点选两个点测量距离'),
   edgeHint: text('Tap an edge to measure its length', '点选一条边测量长度'),
   faceHint: text('Tap a face to inspect', '点选一个面查看信息'),
-  angleHint: text('Tap two faces to measure the angle', '点选两个面测量夹角'),
+  angleHint: text('Tap two faces or edges to measure the angle', '点选两个面或边测量夹角'),
   vertexSnap: text('Vertex', '顶点'),
   edgeSnap: text('Edge', '边'),
   sectionPickHint: text('Tap a face to set the section plane', '点选一个面设置剖切平面'),
@@ -780,6 +780,14 @@ let measureKind: MeasureKind = 'smart';
 const measurePoints: THREE.Vector3[] = [];
 const measureRefs: Array<{ nodeId: string; faceIndex: number }> = [];
 const measureKinds: Array<'vertex' | 'face'> = [];
+type AngleEntityKind = 'face' | 'edge';
+interface AngleEntityRef {
+  nodeId: string;
+  kind: AngleEntityKind;
+  index: number;
+}
+const anglePoints: THREE.Vector3[] = [];
+const angleRefs: AngleEntityRef[] = [];
 let pendingDot: THREE.Mesh | null = null;
 let lastMeasureLabel: CSS2DObject | null = null;
 let lastMeasureLine: THREE.Line | null = null;
@@ -930,6 +938,8 @@ function clearMeasurement(): void {
   measurePoints.length = 0;
   measureRefs.length = 0;
   measureKinds.length = 0;
+  anglePoints.length = 0;
+  angleRefs.length = 0;
   lastMeasureLabel = null;
   lastMeasureLine = null;
   pendingDot = null;
@@ -948,6 +958,8 @@ function discardPendingMeasurement(): void {
   measurePoints.length = 0;
   measureRefs.length = 0;
   measureKinds.length = 0;
+  anglePoints.length = 0;
+  angleRefs.length = 0;
   pendingDot = null;
   pendingAnnotationId = null;
   pendingStartLabel = null;
@@ -1011,7 +1023,11 @@ function updateEdgePreview(
   radius: number,
   suppressed = false,
 ): void {
-  if (!measureMode || (measureKind !== 'edge' && measureKind !== 'smart') || suppressed) {
+  if (
+    !measureMode
+    || (measureKind !== 'edge' && measureKind !== 'smart' && measureKind !== 'angle')
+    || suppressed
+  ) {
     clearEdgePreview();
     if (!suppressed) hideSnapType();
     return;
@@ -1239,6 +1255,63 @@ function addMeasurePoint(point: THREE.Vector3, partId: string | null, faceIndex:
   pendingDot = null;
 }
 
+function addAngleEntity(
+  point: THREE.Vector3,
+  partId: string,
+  kind: AngleEntityKind,
+  index: number,
+): void {
+  clearEdgeHighlight();
+  clearEdgePreview();
+  hideSnapType();
+  if (anglePoints.length === 0) {
+    beginAnnotation();
+    anglePoints.push(point.clone());
+    angleRefs.push({ nodeId: partId, kind, index });
+    makeDot(point);
+    pendingStartLabel = makeLabel(point, `${T.startPoint} · ${partId}`.trim());
+    post('status', { message: T.pickSecond });
+    return;
+  }
+
+  anglePoints.push(point.clone());
+  angleRefs.push({ nodeId: partId, kind, index });
+  makeDot(point);
+  const [a, b] = anglePoints as [THREE.Vector3, THREE.Vector3];
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([a, b]),
+    new THREE.LineBasicMaterial({ color: 0xff8a3d, depthTest: false, transparent: true }),
+  );
+  line.renderOrder = 9;
+  measureGroup.add(line);
+  lastMeasureLine = line;
+
+  const midpoint = a.clone().add(b).multiplyScalar(0.5);
+  lastMeasureLabel = makeLabel(midpoint, '—');
+  const annotationId = finishAnnotation('angle');
+  post('measurement', {
+    id: annotationId,
+    mode: 'angle',
+    value: a.distanceTo(b),
+    unit: 'mm',
+    points: [a.toArray(), b.toArray()],
+    exact: false,
+    pending: true,
+  });
+
+  const [refA, refB] = angleRefs;
+  if (refA && refB) {
+    post('entityMeasureRequest', {
+      id: annotationId,
+      mode: 'angle',
+      a: { nodeId: refA.nodeId, kind: refA.kind, index: refA.index },
+      b: { nodeId: refB.nodeId, kind: refB.kind, index: refB.index },
+    });
+  }
+  anglePoints.length = 0;
+  angleRefs.length = 0;
+}
+
 function debugSectionFace(): void {
   setSectionFromFace(new THREE.Vector3(0, 700, 0), new THREE.Vector3(0, 1, 0));
   post('sectionFace', {});
@@ -1270,6 +1343,27 @@ function debugEdgeMeasure(): void {
     id: nextAnnotationId(),
     a: { nodeId: 'root/0/0', edgeIndex: 0 },
   });
+}
+
+function debugEntityAngle(): void {
+  post('entityMeasureRequest', {
+    id: nextAnnotationId(),
+    mode: 'angle',
+    a: { nodeId: 'root/0/0', kind: 'edge', index: 0 },
+    b: { nodeId: 'root/0/0', kind: 'edge', index: 1 },
+  });
+}
+
+function debugEdgeAnglePick(): void {
+  const part = partMap.get('root/0/0');
+  if (!part) return;
+  const first = part.edgePoints.get(0);
+  const second = part.edgePoints.get(1);
+  if (!first || !second || first.length === 0 || second.length === 0) return;
+  const a = first[Math.floor(first.length / 2)] ?? first[0]!;
+  const b = second[Math.floor(second.length / 2)] ?? second[0]!;
+  addAngleEntity(a, part.id, 'edge', 0);
+  addAngleEntity(b, part.id, 'edge', 1);
 }
 
 function debugSectionThreePoints(): void {
@@ -1480,7 +1574,8 @@ renderer.domElement.addEventListener('pointerup', (event) => {
   hideSnapType();
   if (moved > 6) return;
 
-  const edgeRadius = measureMode && (measureKind === 'edge' || measureKind === 'smart')
+  const edgeRadius = measureMode
+    && (measureKind === 'edge' || measureKind === 'smart' || measureKind === 'angle')
     ? (event.pointerType === 'mouse' ? 12 : 26)
     : 0;
   const hit = pick(event.clientX, event.clientY, edgeRadius);
@@ -1527,8 +1622,10 @@ renderer.domElement.addEventListener('pointerup', (event) => {
     }
 
     if (measureKind === 'angle') {
-      if (hit.faceIndex >= 0) {
-        addMeasurePoint(hit.point, hit.partId, hit.faceIndex, hit.partId);
+      if (hit.edgeIndex !== null) {
+        addAngleEntity(hit.point, hit.partId, 'edge', hit.edgeIndex);
+      } else if (hit.faceIndex >= 0) {
+        addAngleEntity(hit.point, hit.partId, 'face', hit.faceIndex);
       }
       return;
     }
@@ -2034,6 +2131,8 @@ const api = {
   debugSectionThreePoints,
   debugEdgeMeasure,
   debugVertexMeasure,
+  debugEntityAngle,
+  debugEdgeAnglePick,
   measureSection,
   setSection,
   setSectionPickMode,

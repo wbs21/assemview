@@ -278,6 +278,27 @@ TopoDS_Shape shape_for_face(const TopoDS_Shape& shape, int faceIndex)
     return face.IsNull() ? shape : face;
 }
 
+TopoDS_Edge edge_for_index(const TopoDS_Shape& shape, int edgeIndex)
+{
+    if (edgeIndex < 0) return TopoDS_Edge();
+    int index = 0;
+    for (TopExp_Explorer explorer(shape, TopAbs_EDGE); explorer.More(); explorer.Next(), ++index) {
+        if (index == edgeIndex) return TopoDS::Edge(explorer.Current());
+    }
+    return TopoDS_Edge();
+}
+
+TopoDS_Shape shape_for_entity(const TopoDS_Shape& shape, int kind, int index)
+{
+    if (kind == 1) return shape_for_face(shape, index);
+    if (kind == 2) {
+        const TopoDS_Edge edge = edge_for_index(shape, index);
+        if (edge.IsNull()) return TopoDS_Shape();
+        return edge;
+    }
+    return shape;
+}
+
 struct FaceAnalytic {
     std::string type = "other";
     double area = 0.0;
@@ -289,6 +310,48 @@ struct FaceAnalytic {
     double secondaryRadius = 0.0;
     gp_Pnt centroid;
 };
+
+FaceAnalytic analyse_face(const TopoDS_Face& face);
+
+struct EntityAxis {
+    bool hasAxis = false;
+    bool linear = false;
+    bool planar = false;
+    gp_Dir direction;
+};
+
+EntityAxis axis_for_entity(const TopoDS_Shape& shape, int kind, int index)
+{
+    EntityAxis result;
+    if (kind == 1) {
+        const TopoDS_Face face = face_for_index(shape, index);
+        if (face.IsNull()) return result;
+        const FaceAnalytic info = analyse_face(face);
+        result.hasAxis = info.hasAxis;
+        result.direction = info.axis;
+        result.planar = info.type == "plane";
+        result.linear = false;
+        return result;
+    }
+    if (kind == 2) {
+        const TopoDS_Edge edge = edge_for_index(shape, index);
+        if (edge.IsNull()) return result;
+        BRepAdaptor_Curve curve(edge);
+        const double first = curve.FirstParameter();
+        const double last = curve.LastParameter();
+        const double middle = first + (last - first) * 0.5;
+        gp_Pnt point;
+        gp_Vec tangent;
+        curve.D1(middle, point, tangent);
+        if (tangent.Magnitude() > 1e-9) {
+            result.hasAxis = true;
+            result.direction = gp_Dir(tangent);
+        }
+        result.linear = curve.GetType() == GeomAbs_Line;
+        result.planar = false;
+    }
+    return result;
+}
 
 FaceAnalytic analyse_face(const TopoDS_Face& face)
 {
@@ -933,6 +996,115 @@ char* av_document_face_info_json(av_document* document,
         char* result = static_cast<char*>(std::malloc(value.size() + 1));
         if (!result) {
             set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate face info JSON");
+            return nullptr;
+        }
+        std::memcpy(result, value.c_str(), value.size() + 1);
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_MEASURE_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_MEASURE_FAILED, "unknown OCCT exception");
+        return nullptr;
+    }
+}
+
+char* av_document_entity_measure_json(av_document* document,
+                                      const char* node_a,
+                                      int kind_a,
+                                      int index_a,
+                                      const char* node_b,
+                                      int kind_b,
+                                      int index_b,
+                                      av_error* error)
+{
+    if (!document || !node_a || !node_b || kind_a < 0 || kind_a > 2 || kind_b < 0 || kind_b > 2) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid entity measurement arguments");
+        return nullptr;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto aIt = document->shapes.find(node_a);
+        const auto bIt = document->shapes.find(node_b);
+        if (aIt == document->shapes.end() || bIt == document->shapes.end()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "entity measurement node not found");
+            return nullptr;
+        }
+
+        const TopoDS_Shape a = shape_for_entity(aIt->second, kind_a, index_a);
+        const TopoDS_Shape b = shape_for_entity(bIt->second, kind_b, index_b);
+        if (a.IsNull() || b.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "entity index out of range");
+            return nullptr;
+        }
+
+        BRepExtrema_DistShapeShape distance(a, b);
+        distance.Perform();
+        if (!distance.IsDone() || distance.NbSolution() == 0) {
+            set_error(error, AV_ERR_MEASURE_FAILED, "OCCT could not measure the entities");
+            return nullptr;
+        }
+
+        const gp_Pnt p1 = distance.PointOnShape1(1);
+        const gp_Pnt p2 = distance.PointOnShape2(1);
+
+        const EntityAxis axisA = axis_for_entity(aIt->second, kind_a, index_a);
+        const EntityAxis axisB = axis_for_entity(bIt->second, kind_b, index_b);
+
+        bool hasAngle = false;
+        bool angleExact = true;
+        std::string angleKind;
+        double angleDegrees = 0.0;
+        const double radiansToDegrees = 180.0 / 3.14159265358979323846;
+
+        if (kind_a == 1 && kind_b == 1) {
+            if (axisA.hasAxis && axisB.hasAxis) {
+                double dot = std::abs(axisA.direction.Dot(axisB.direction));
+                dot = std::max(0.0, std::min(1.0, dot));
+                angleDegrees = std::acos(dot) * radiansToDegrees;
+                hasAngle = true;
+                angleKind = "face-face";
+            }
+        } else if (kind_a == 2 && kind_b == 2) {
+            if (axisA.hasAxis && axisB.hasAxis) {
+                double dot = std::abs(axisA.direction.Dot(axisB.direction));
+                dot = std::max(0.0, std::min(1.0, dot));
+                angleDegrees = std::acos(dot) * radiansToDegrees;
+                hasAngle = true;
+                angleKind = "edge-edge";
+                angleExact = axisA.linear && axisB.linear;
+            }
+        } else if ((kind_a == 2 && kind_b == 1) || (kind_a == 1 && kind_b == 2)) {
+            const EntityAxis& edgeAxis = kind_a == 2 ? axisA : axisB;
+            const EntityAxis& faceAxis = kind_a == 1 ? axisA : axisB;
+            if (edgeAxis.hasAxis && faceAxis.hasAxis && faceAxis.planar) {
+                double dot = std::abs(edgeAxis.direction.Dot(faceAxis.direction));
+                dot = std::max(0.0, std::min(1.0, dot));
+                angleDegrees = std::asin(dot) * radiansToDegrees;
+                hasAngle = true;
+                angleKind = "edge-face";
+                angleExact = edgeAxis.linear;
+            }
+        }
+
+        std::ostringstream json;
+        json << std::setprecision(12);
+        json << "{\"value\":" << distance.Value() << ",\"unit\":\"mm\",\"exact\":true";
+        json << ",\"points\":[[" << p1.X() << "," << p1.Y() << "," << p1.Z() << "],["
+             << p2.X() << "," << p2.Y() << "," << p2.Z() << "]]";
+        if (hasAngle) {
+            json << ",\"angle\":" << angleDegrees;
+            json << ",\"angleKind\":\"" << angleKind << "\"";
+            json << ",\"angleExact\":" << (angleExact ? "true" : "false");
+        }
+        json << "}";
+
+        const std::string value = json.str();
+        char* result = static_cast<char*>(std::malloc(value.size() + 1));
+        if (!result) {
+            set_error(error, AV_ERR_OUT_OF_MEMORY, "cannot allocate entity measurement JSON");
             return nullptr;
         }
         std::memcpy(result, value.c_str(), value.size() + 1);

@@ -144,3 +144,8 @@
 "Export PDF" = "导出 PDF";
 
 "Viewport" = "视口";
+
+"Angle measured: %@" = "已测量角度：%@";
+"Tap two faces or edges to measure the angle" = "点选两个面或边测量夹角";
+
+"Gap %@" = "间距 %@";

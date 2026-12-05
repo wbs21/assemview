@@ -144,3 +144,8 @@
 "Export PDF" = "Export PDF";
 
 "Viewport" = "Viewport";
+
+"Angle measured: %@" = "Angle measured: %@";
+"Tap two faces or edges to measure the angle" = "Tap two faces or edges to measure the angle";
+
+"Gap %@" = "Gap %@";

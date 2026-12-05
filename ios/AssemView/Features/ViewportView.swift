@@ -119,6 +119,15 @@ struct ViewportView: View {
                     model.bridge.debugMeasure()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-TestEdgeAngle") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    model.setMeasurementMode(.angle)
+                    if !model.isMeasuring {
+                        model.toggleMeasure()
+                    }
+                    model.bridge.debugEdgeAnglePick()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-TestInspect") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugInspect()
@@ -370,7 +379,7 @@ struct ViewportView: View {
         switch model.measurementMode {
         case .smart: "Tap an entity to measure"
         case .distance: "Choose two points to measure"
-        case .angle: "Tap two faces to measure the angle"
+        case .angle: "Tap two faces or edges to measure the angle"
         case .edge: "Tap an edge to measure its length"
         case .face: "Tap a face to inspect"
         }
@@ -386,10 +395,12 @@ struct ViewportView: View {
                     Text(angleDisplay)
                         .font(.system(size: 20, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                    Text("Distance \(measurement.display)")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
+                    if measurement.value > 0.005 {
+                        Text("Gap \(measurement.display)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
                 } else {
                     Text("Distance")
                         .font(.system(size: 11, weight: .medium))
@@ -409,13 +420,13 @@ struct ViewportView: View {
 
             Spacer(minLength: 8)
 
-            Text(measurement.exact ? "Exact" : "Approx")
+            Text(measurement.displayExact ? "Exact" : "Approx")
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(measurement.exact ? Color.green : Color.orange)
+                .foregroundStyle(measurement.displayExact ? Color.green : Color.orange)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(
-                    (measurement.exact ? Color.green : Color.orange).opacity(0.12),
+                    (measurement.displayExact ? Color.green : Color.orange).opacity(0.12),
                     in: Capsule()
                 )
 

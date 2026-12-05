@@ -245,6 +245,31 @@ final class KernelClient: @unchecked Sendable {
         return String(cString: result)
     }
 
+    func measureEntities(a: MeasureEntity, b: MeasureEntity) throws -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
+        }
+
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard let result = av_document_entity_measure_json(
+            document,
+            a.nodeID,
+            a.kind,
+            a.index,
+            b.nodeID,
+            b.kind,
+            b.index,
+            error
+        ) else {
+            throw KernelError(message: errorMessage(error, fallback: "Entity measurement failed"))
+        }
+        defer { av_string_free(result) }
+        return String(cString: result)
+    }
+
     func measure(nodeA: String, faceA: Int32, nodeB: String, faceB: Int32) throws -> String {
         lock.lock()
         defer { lock.unlock() }
@@ -315,4 +340,11 @@ final class KernelClient: @unchecked Sendable {
         }
         return "\(fallback): \(message)"
     }
+}
+
+
+struct MeasureEntity: Sendable {
+    let nodeID: String
+    let kind: Int32
+    let index: Int32
 }

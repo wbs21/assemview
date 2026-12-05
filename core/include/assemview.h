@@ -95,6 +95,22 @@ char* av_document_measure_json(av_document* document,
                                av_error* error);
 
 /*
+ * Exact measurement between two B-Rep entities.
+ * Entity kinds: 0 = whole part, 1 = face, 2 = edge.
+ * Returns JSON like av_document_measure_json, plus "angleKind" and
+ * "angleExact" when an angle can be derived. Edge-edge and edge-face angles
+ * are acute (0-90 degrees).
+ */
+char* av_document_entity_measure_json(av_document* document,
+                                      const char* node_a,
+                                      int kind_a,
+                                      int index_a,
+                                      const char* node_b,
+                                      int kind_b,
+                                      int index_b,
+                                      av_error* error);
+
+/*
  * Edge polylines and exact lengths for one part, used for edge picking.
  * JSON: { "edges": [ { "i": 0, "length": 12.3, "points": [[x,y,z],...] } ] }.
  */

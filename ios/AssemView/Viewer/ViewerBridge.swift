@@ -127,6 +127,14 @@ final class ViewerBridge {
         run("window.assemview?.debugVertexMeasure();")
     }
 
+    func debugEntityAngle() {
+        run("window.assemview?.debugEntityAngle();")
+    }
+
+    func debugEdgeAnglePick() {
+        run("window.assemview?.debugEdgeAnglePick();")
+    }
+
     func measureSection() {
         run("window.assemview?.measureSection();")
     }

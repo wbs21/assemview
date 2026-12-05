@@ -78,6 +78,7 @@ struct Measurement: Identifiable, Equatable {
     let unit: String
     let exact: Bool
     let angle: Double?
+    let angleExact: Bool?
     let mode: MeasurementMode
 
     init(
@@ -85,13 +86,22 @@ struct Measurement: Identifiable, Equatable {
         unit: String,
         exact: Bool,
         angle: Double? = nil,
+        angleExact: Bool? = nil,
         mode: MeasurementMode = .distance
     ) {
         self.value = value
         self.unit = unit
         self.exact = exact
         self.angle = angle
+        self.angleExact = angleExact
         self.mode = mode
+    }
+
+    var displayExact: Bool {
+        if mode == .angle, angle != nil {
+            return exact && (angleExact ?? true)
+        }
+        return exact
     }
 
     var angleDisplay: String? {
@@ -152,7 +162,9 @@ struct MeasurementRecord: Identifiable, Equatable {
     }
 
     var secondaryText: String? {
-        if hasAngle { return valueText }
+        if hasAngle {
+            return value > 0.005 ? L10n.format("Gap %@", valueText) : nil
+        }
         if let angleText { return L10n.format("Angle %@", angleText) }
         return nil
     }
@@ -328,6 +340,9 @@ final class AppModel {
 
         case "edgeMeasureRequest":
             handleEdgeMeasureRequest(message)
+
+        case "entityMeasureRequest":
+            handleEntityMeasureRequest(message)
 
         case "measureRequest":
             handleMeasureRequest(message)
@@ -529,7 +544,7 @@ final class AppModel {
             value: measurement.value,
             unit: measurement.unit,
             angle: measurement.angle,
-            exact: measurement.exact,
+            exact: measurement.displayExact,
             date: .now
         )
         if let index = measurementHistory.firstIndex(where: { $0.id == id }) {
@@ -1077,6 +1092,68 @@ final class AppModel {
                     self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
                 }
             }
+        }
+    }
+
+    private func handleEntityMeasureRequest(_ message: [String: Any]) {
+        guard let a = message["a"] as? [String: Any],
+              let b = message["b"] as? [String: Any],
+              let nodeA = a["nodeId"] as? String,
+              let nodeB = b["nodeId"] as? String,
+              let indexA = (a["index"] as? NSNumber)?.int32Value,
+              let indexB = (b["index"] as? NSNumber)?.int32Value,
+              let kindA = entityKind(a["kind"]),
+              let kindB = entityKind(b["kind"]) else { return }
+        let annotationID = message["id"] as? String
+        let mode = (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? .angle
+        let kernel = self.kernel
+        let first = MeasureEntity(nodeID: nodeA, kind: kindA, index: indexA)
+        let second = MeasureEntity(nodeID: nodeB, kind: kindB, index: indexB)
+
+        Task { [weak self] in
+            do {
+                let json = try await Task.detached(priority: .userInitiated) {
+                    try kernel.measureEntities(a: first, b: second)
+                }.value
+                await MainActor.run {
+                    guard let self,
+                          let data = json.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let value = object["value"] as? Double else { return }
+                    let result = Measurement(
+                        value: value,
+                        unit: object["unit"] as? String ?? "mm",
+                        exact: object["exact"] as? Bool ?? true,
+                        angle: object["angle"] as? Double,
+                        angleExact: object["angleExact"] as? Bool,
+                        mode: mode
+                    )
+                    self.measurement = result
+                    self.faceInfo = nil
+                    self.edgeInfo = nil
+                    self.remember(result, id: annotationID)
+                    self.bridge.showMeasurement(json, id: annotationID)
+                    if let angle = result.angle {
+                        self.status = L10n.format(
+                            "Angle measured: %@",
+                            "\(angle.formatted(.number.precision(.fractionLength(0...2))))°"
+                        )
+                    }
+                }
+            } catch {
+                await MainActor.run {
+                    self?.status = L10n.format("Measurement failed: %@", error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func entityKind(_ value: Any?) -> Int32? {
+        guard let raw = value as? String else { return nil }
+        switch raw {
+        case "face": return 1
+        case "edge": return 2
+        default: return nil
         }
     }
 

@@ -147,6 +147,15 @@ final class ViewerBridge {
         run("window.assemview?.setSection(\(enabled ? "true" : "false"), \(quote(axis)), \(offset), \(flipped ? "true" : "false"));")
     }
 
+    func setSectionFromFaceExact(point: [Double], normal: [Double]) {
+        guard point.count == 3, normal.count == 3 else { return }
+        run("window.assemview?.setSectionFromFaceExact(\(point[0]), \(point[1]), \(point[2]), \(normal[0]), \(normal[1]), \(normal[2]));")
+    }
+
+    func debugSectionBRepFace() {
+        run("window.assemview?.debugSectionBRepFace();")
+    }
+
     func loadMeshFromURL(_ url: String, name: String) {
         run("window.assemview?.loadMeshFromURL(\(quote(url)), \(quote(name)));")
     }

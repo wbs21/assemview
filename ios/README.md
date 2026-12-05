@@ -71,7 +71,8 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - `-SlowLoad` — add a delay between parts to inspect the loading UI
 - `-CancelLoad` — cancel a slow load after 1.5 s
 - `-DemoSection` — open the sample with a section plane
-- `-DemoSectionFace` — open the sample with a face-derived section plane
+- `-DemoSectionFace` — open the sample with a mesh face-derived section plane
+- `-DemoSectionBRepFace` — open the sample with a section plane derived from the exact B-Rep face
 - `-DemoSectionThreePoints` — open the sample with a three-point section plane
 - `-DemoSectionProfile` — open the sample, section it, measure the profile, and write SVG/DXF exports
 - `-OpenSectionPanel` — open the section controls
@@ -93,6 +94,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - CSV/PDF exports use localized type names and timestamps. The PDF is text-only and does not include a viewport snapshot yet.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
+- Picking a planar face now uses the exact B-Rep plane normal and centroid; curved/non-planar faces fall back to the mesh triangle normal.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
 - Reopening a file still parses STEP for exact B-Rep measurement, but reuses the cached tessellation.
 - Old cache entries are evicted after a successful load; only the current model copy is kept.
@@ -100,6 +102,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 ## Next
 
 1. Directed 0–180° angles with a user-picked reference direction.
-2. Per-face colors/materials (part-level colors are done).
+2. Exact section planes from curved B-Rep faces and per-face colors/materials.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

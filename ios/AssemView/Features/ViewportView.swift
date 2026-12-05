@@ -154,6 +154,11 @@ struct ViewportView: View {
                     model.bridge.debugSectionFace()
                 }
             }
+            if ProcessInfo.processInfo.arguments.contains("-DemoSectionBRepFace") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                    model.bridge.debugSectionBRepFace()
+                }
+            }
             if ProcessInfo.processInfo.arguments.contains("-DemoSectionThreePoints") {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
                     model.bridge.debugSectionThreePoints()

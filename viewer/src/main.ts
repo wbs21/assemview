@@ -577,6 +577,17 @@ function setSectionFromFace(point: THREE.Vector3, normal: THREE.Vector3): void {
   updateSectionPlane();
 }
 
+function setSectionFromFaceExact(
+  px: number,
+  py: number,
+  pz: number,
+  nx: number,
+  ny: number,
+  nz: number,
+): void {
+  setSectionFromFace(new THREE.Vector3(px, py, pz), new THREE.Vector3(nx, ny, nz));
+}
+
 function clearSectionPickPoints(): void {
   while (sectionPickGroup.children.length > 0) {
     const child = sectionPickGroup.children.pop();
@@ -1317,6 +1328,16 @@ function debugSectionFace(): void {
   post('sectionFace', {});
 }
 
+function debugSectionBRepFace(): void {
+  post('sectionFacePick', {
+    nodeId: 'root/0/0',
+    faceIndex: 0,
+    point: [0, 0, 0],
+    normal: [0, 0, 1],
+  });
+  setSectionPickMode(false);
+}
+
 function measureSection(): void {
   if (!sectionState.enabled) {
     post('error', { message: text('Section is off', '剖切未开启') });
@@ -1585,9 +1606,18 @@ renderer.domElement.addEventListener('pointerup', (event) => {
       return;
     }
     if (hit && hit.normal) {
-      setSectionFromFace(hit.point, hit.normal);
+      if (hit.faceIndex >= 0) {
+        post('sectionFacePick', {
+          nodeId: hit.partId,
+          faceIndex: hit.faceIndex,
+          point: hit.point.toArray(),
+          normal: hit.normal.toArray(),
+        });
+      } else {
+        setSectionFromFace(hit.point, hit.normal);
+        post('sectionFace', { kind: 'face' });
+      }
       setSectionPickMode(false);
-      post('sectionFace', { kind: 'face' });
     }
     return;
   }
@@ -2136,6 +2166,8 @@ const api = {
   measureSection,
   setSection,
   setSectionPickMode,
+  setSectionFromFaceExact,
+  debugSectionBRepFace,
 };
 
 declare global {

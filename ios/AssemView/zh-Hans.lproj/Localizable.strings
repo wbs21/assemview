@@ -149,3 +149,7 @@
 "Tap two faces or edges to measure the angle" = "点选两个面或边测量夹角";
 
 "Gap %@" = "间距 %@";
+
+"Section set from B-Rep face" = "已按 B-Rep 面设置剖切";
+"Section set from mesh face" = "已按网格面设置剖切";
+"Section face has no plane" = "该面没有可用平面";

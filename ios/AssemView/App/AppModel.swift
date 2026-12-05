@@ -338,6 +338,9 @@ final class AppModel {
                 ? L10n.text("Section set from three points")
                 : L10n.text("Section set from face")
 
+        case "sectionFacePick":
+            handleSectionFacePick(message)
+
         case "edgeMeasureRequest":
             handleEdgeMeasureRequest(message)
 
@@ -732,6 +735,54 @@ final class AppModel {
         }
         isMeasuringSection = true
         bridge.measureSection()
+    }
+
+    private func handleSectionFacePick(_ message: [String: Any]) {
+        guard let nodeID = message["nodeId"] as? String,
+              let faceIndex = (message["faceIndex"] as? NSNumber)?.int32Value,
+              faceIndex >= 0,
+              let point = message["point"] as? [Double],
+              point.count == 3,
+              let normal = message["normal"] as? [Double],
+              normal.count == 3 else { return }
+        let kernel = self.kernel
+
+        Task { [weak self] in
+            let infoJSON = try? await Task.detached(priority: .userInitiated) {
+                try kernel.faceInfo(nodeID: nodeID, faceIndex: faceIndex)
+            }.value
+
+            var resolvedPoint = point
+            var resolvedNormal = normal
+            var exact = false
+
+            if let infoJSON,
+               let data = infoJSON.data(using: .utf8),
+               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+               let type = object["type"] as? String,
+               type == "plane",
+               let axis = (object["axis"] as? [NSNumber])?.map(\.doubleValue),
+               axis.count == 3,
+               let centroid = (object["centroid"] as? [NSNumber])?.map(\.doubleValue),
+               centroid.count == 3 {
+                resolvedPoint = centroid
+                resolvedNormal = axis
+                exact = true
+            }
+
+            await MainActor.run {
+                guard let self else { return }
+                self.bridge.setSectionFromFaceExact(point: resolvedPoint, normal: resolvedNormal)
+                self.sectionPickMode = nil
+                self.sectionIsCustom = true
+                self.isSectionEnabled = true
+                self.clearSectionProfile()
+                self.isMeasuringSection = false
+                self.status = exact
+                    ? L10n.text("Section set from B-Rep face")
+                    : L10n.text("Section set from mesh face")
+            }
+        }
     }
 
     private func handleSectionPlane(_ message: [String: Any]) {

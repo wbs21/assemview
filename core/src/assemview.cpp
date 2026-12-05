@@ -42,6 +42,7 @@
 #include <gp_Pln.hxx>
 #include <gp_Vec.hxx>
 #include <GeomAbs_SurfaceType.hxx>
+#include <GeomAbs_CurveType.hxx>
 #include <Bnd_Box.hxx>
 #include <BRepBndLib.hxx>
 #include <Standard_VersionInfo.hxx>
@@ -817,10 +818,29 @@ char* av_document_section_json(av_document* document,
         double area = 0.0;
         double perimeter = 0.0;
         int loops = 0;
+        struct SectionPrimitive {
+            std::string type;
+            std::array<double, 2> a{0.0, 0.0};
+            std::array<double, 2> b{0.0, 0.0};
+            std::array<double, 2> center{0.0, 0.0};
+            double radius = 0.0;
+            double start = 0.0;
+            double end = 0.0;
+            std::vector<std::array<double, 2>> points;
+        };
         std::vector<std::vector<std::array<double, 2>>> profiles;
+        std::vector<std::vector<SectionPrimitive>> primitiveLoops;
         const gp_Pnt planeOrigin = plane.Location();
         const gp_Dir planeX = plane.Position().XDirection();
         const gp_Dir planeY = plane.Position().YDirection();
+
+        auto toPlaneUV = [&](const gp_Pnt& point) {
+            const gp_Vec offset(planeOrigin, point);
+            return std::array<double, 2>{
+                offset.Dot(gp_Vec(planeX)),
+                offset.Dot(gp_Vec(planeY))
+            };
+        };
 
         auto processSolid = [&](const TopoDS_Shape& solid) {
             BRepAlgoAPI_Section section(solid, plane, false);
@@ -863,24 +883,91 @@ char* av_document_section_json(av_document* document,
 
             for (const SectionLoop& loop : sectionLoops) {
                 std::vector<std::array<double, 2>> polyline;
+                std::vector<SectionPrimitive> loopPrimitives;
+
                 for (BRepTools_WireExplorer explorer(loop.wire); explorer.More(); explorer.Next()) {
                     BRepAdaptor_Curve curve(explorer.Current());
+                    const bool reversed = explorer.Orientation() == TopAbs_REVERSED;
+                    const double first = curve.FirstParameter();
+                    const double last = curve.LastParameter();
+
+                    if (curve.GetType() == GeomAbs_Line) {
+                        gp_Pnt start = curve.Value(first);
+                        gp_Pnt end = curve.Value(last);
+                        if (reversed) std::swap(start, end);
+                        const auto uvStart = toPlaneUV(start);
+                        const auto uvEnd = toPlaneUV(end);
+                        const double du = uvStart[0] - uvEnd[0];
+                        const double dv = uvStart[1] - uvEnd[1];
+                        if (std::sqrt(du * du + dv * dv) > 1e-9) {
+                            SectionPrimitive primitive;
+                            primitive.type = "line";
+                            primitive.a = uvStart;
+                            primitive.b = uvEnd;
+                            loopPrimitives.push_back(std::move(primitive));
+                        }
+                    } else if (curve.GetType() == GeomAbs_Circle) {
+                        const gp_Circ circle = curve.Circle();
+                        const gp_Pnt centerPoint = circle.Location();
+                        const auto center = toPlaneUV(centerPoint);
+                        const bool closed = curve.IsClosed() ||
+                            std::abs((last - first) - 2.0 * 3.14159265358979323846) < 1e-6;
+
+                        if (closed) {
+                            SectionPrimitive primitive;
+                            primitive.type = "circle";
+                            primitive.center = center;
+                            primitive.radius = circle.Radius();
+                            loopPrimitives.push_back(std::move(primitive));
+                        } else {
+                            const double middle = first + (last - first) * 0.5;
+                            gp_Pnt start = curve.Value(first);
+                            gp_Pnt mid = curve.Value(middle);
+                            gp_Pnt end = curve.Value(last);
+                            if (reversed) std::swap(start, end);
+                            const auto uvStart = toPlaneUV(start);
+                            const auto uvMid = toPlaneUV(mid);
+                            const auto uvEnd = toPlaneUV(end);
+
+                            double startAngle = std::atan2(
+                                uvStart[1] - center[1], uvStart[0] - center[0]
+                            );
+                            double endAngle = std::atan2(
+                                uvEnd[1] - center[1], uvEnd[0] - center[0]
+                            );
+                            const double cross =
+                                (uvStart[0] - center[0]) * (uvMid[1] - center[1]) -
+                                (uvStart[1] - center[1]) * (uvMid[0] - center[0]);
+                            if (cross < 0.0) {
+                                std::swap(startAngle, endAngle);
+                            }
+                            const double twoPi = 2.0 * 3.14159265358979323846;
+                            while (endAngle < startAngle) endAngle += twoPi;
+                            const double radiansToDegrees = 180.0 / 3.14159265358979323846;
+
+                            SectionPrimitive primitive;
+                            primitive.type = "arc";
+                            primitive.center = center;
+                            primitive.radius = circle.Radius();
+                            primitive.start = startAngle * radiansToDegrees;
+                            primitive.end = endAngle * radiansToDegrees;
+                            loopPrimitives.push_back(std::move(primitive));
+                        }
+                    }
+
                     GCPnts_QuasiUniformDeflection sampler(curve, 0.25);
                     if (!sampler.IsDone()) continue;
-                    const bool reversed = explorer.Orientation() == TopAbs_REVERSED;
                     for (int step = 1; step <= sampler.NbPoints(); ++step) {
                         const int k = reversed ? sampler.NbPoints() - step + 1 : step;
                         const gp_Pnt point = sampler.Value(k);
-                        const gp_Vec offset(planeOrigin, point);
-                        const double u = offset.Dot(gp_Vec(planeX));
-                        const double v = offset.Dot(gp_Vec(planeY));
+                        const auto uv = toPlaneUV(point);
                         if (!polyline.empty()) {
-                            const auto& last = polyline.back();
-                            const double du = last[0] - u;
-                            const double dv = last[1] - v;
+                            const auto& lastPoint = polyline.back();
+                            const double du = lastPoint[0] - uv[0];
+                            const double dv = lastPoint[1] - uv[1];
                             if (std::sqrt(du * du + dv * dv) < 1e-6) continue;
                         }
-                        polyline.push_back({u, v});
+                        polyline.push_back(uv);
                     }
                 }
                 if (polyline.size() >= 2) {
@@ -892,6 +979,7 @@ char* av_document_section_json(av_document* document,
                         polyline.push_back(firstPoint);
                     }
                     profiles.push_back(std::move(polyline));
+                    primitiveLoops.push_back(std::move(loopPrimitives));
                 }
             }
 
@@ -934,6 +1022,30 @@ char* av_document_section_json(av_document* document,
             for (size_t j = 0; j < profiles[i].size(); ++j) {
                 if (j > 0) json << ",";
                 json << "[" << profiles[i][j][0] << "," << profiles[i][j][1] << "]";
+            }
+            json << "]";
+        }
+        json << "],\"primitives\":[";
+        for (size_t i = 0; i < primitiveLoops.size(); ++i) {
+            if (i > 0) json << ",";
+            json << "[";
+            for (size_t j = 0; j < primitiveLoops[i].size(); ++j) {
+                if (j > 0) json << ",";
+                const SectionPrimitive& primitive = primitiveLoops[i][j];
+                json << "{\"type\":\"" << primitive.type << "\"";
+                if (primitive.type == "line") {
+                    json << ",\"a\":[" << primitive.a[0] << "," << primitive.a[1] << "]";
+                    json << ",\"b\":[" << primitive.b[0] << "," << primitive.b[1] << "]";
+                } else if (primitive.type == "arc" || primitive.type == "circle") {
+                    json << ",\"center\":[" << primitive.center[0] << ","
+                         << primitive.center[1] << "]";
+                    json << ",\"radius\":" << primitive.radius;
+                    if (primitive.type == "arc") {
+                        json << ",\"start\":" << primitive.start
+                             << ",\"end\":" << primitive.end;
+                    }
+                }
+                json << "}";
             }
             json << "]";
         }

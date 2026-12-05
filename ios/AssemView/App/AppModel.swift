@@ -178,11 +178,19 @@ struct EdgeInfo: Equatable {
     }
 }
 
+enum SectionPrimitive: Equatable {
+    case line(a: [Double], b: [Double])
+    case arc(center: [Double], radius: Double, start: Double, end: Double)
+    case circle(center: [Double], radius: Double)
+    case polyline(points: [[Double]])
+}
+
 struct SectionProfile: Equatable {
     let area: Double
     let perimeter: Double
     let loops: Int
     let profiles: [[[Double]]]
+    let primitives: [[SectionPrimitive]]
 
     var areaText: String {
         "\(area.formatted(.number.precision(.fractionLength(0...1)))) mm²"
@@ -709,14 +717,43 @@ final class AppModel {
         ENTITIES
 
         """
-        for loop in profile.profiles {
-            guard loop.count >= 2 else { continue }
-            output += "0\nPOLYLINE\n8\nSECTION\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
-            let vertices = loop.last == loop.first ? Array(loop.dropLast()) : loop
-            for point in vertices where point.count == 2 {
-                output += "0\nVERTEX\n8\nSECTION\n10\n\(point[0])\n20\n\(point[1])\n30\n0\n"
+        if !profile.primitives.isEmpty {
+            for loop in profile.primitives {
+                for primitive in loop {
+                    switch primitive {
+                    case let .line(a, b):
+                        guard a.count == 2, b.count == 2 else { continue }
+                        output += "0\nLINE\n8\nSECTION\n10\n\(a[0])\n20\n\(a[1])\n30\n0\n11\n\(b[0])\n21\n\(b[1])\n31\n0\n"
+                    case let .circle(center, radius):
+                        guard center.count == 2 else { continue }
+                        output += "0\nCIRCLE\n8\nSECTION\n10\n\(center[0])\n20\n\(center[1])\n30\n0\n40\n\(radius)\n"
+                    case let .arc(center, radius, start, end):
+                        guard center.count == 2 else { continue }
+                        let sweep = max(0, end - start)
+                        var normalizedStart = start.truncatingRemainder(dividingBy: 360)
+                        if normalizedStart < 0 { normalizedStart += 360 }
+                        let normalizedEnd = normalizedStart + sweep
+                        output += "0\nARC\n8\nSECTION\n10\n\(center[0])\n20\n\(center[1])\n30\n0\n40\n\(radius)\n50\n\(normalizedStart)\n51\n\(normalizedEnd)\n"
+                    case let .polyline(points):
+                        guard points.count >= 2 else { continue }
+                        output += "0\nPOLYLINE\n8\nSECTION\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
+                        for point in points where point.count == 2 {
+                            output += "0\nVERTEX\n8\nSECTION\n10\n\(point[0])\n20\n\(point[1])\n30\n0\n"
+                        }
+                        output += "0\nSEQEND\n8\nSECTION\n"
+                    }
+                }
             }
-            output += "0\nSEQEND\n8\nSECTION\n"
+        } else {
+            for loop in profile.profiles {
+                guard loop.count >= 2 else { continue }
+                output += "0\nPOLYLINE\n8\nSECTION\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n"
+                let vertices = loop.last == loop.first ? Array(loop.dropLast()) : loop
+                for point in vertices where point.count == 2 {
+                    output += "0\nVERTEX\n8\nSECTION\n10\n\(point[0])\n20\n\(point[1])\n30\n0\n"
+                }
+                output += "0\nSEQEND\n8\nSECTION\n"
+            }
         }
         output += "0\nENDSEC\n0\nEOF\n"
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("assemview-section.dxf")
@@ -812,7 +849,46 @@ final class AppModel {
                     let profiles = (object["profiles"] as? [[[NSNumber]]])?.map {
                         $0.map { $0.map(\.doubleValue) }
                     } ?? []
-                    self.updateSectionProfile(SectionProfile(area: area, perimeter: perimeter, loops: loops, profiles: profiles))
+                    let primitives = (object["primitives"] as? [[[String: Any]]])?.map { loop in
+                        loop.compactMap { primitive -> SectionPrimitive? in
+                            guard let type = primitive["type"] as? String else { return nil }
+                            switch type {
+                            case "line":
+                                guard let a = (primitive["a"] as? [NSNumber])?.map(\.doubleValue),
+                                      let b = (primitive["b"] as? [NSNumber])?.map(\.doubleValue),
+                                      a.count == 2, b.count == 2 else { return nil }
+                                return .line(a: a, b: b)
+                            case "arc":
+                                guard let center = (primitive["center"] as? [NSNumber])?.map(\.doubleValue),
+                                      let radius = (primitive["radius"] as? NSNumber)?.doubleValue,
+                                      let start = (primitive["start"] as? NSNumber)?.doubleValue,
+                                      let end = (primitive["end"] as? NSNumber)?.doubleValue,
+                                      center.count == 2 else { return nil }
+                                return .arc(center: center, radius: radius, start: start, end: end)
+                            case "circle":
+                                guard let center = (primitive["center"] as? [NSNumber])?.map(\.doubleValue),
+                                      let radius = (primitive["radius"] as? NSNumber)?.doubleValue,
+                                      center.count == 2 else { return nil }
+                                return .circle(center: center, radius: radius)
+                            case "polyline":
+                                guard let points = (primitive["points"] as? [[NSNumber]])?.map({ $0.map(\.doubleValue) }) else {
+                                    return nil
+                                }
+                                return .polyline(points: points)
+                            default:
+                                return nil
+                            }
+                        }
+                    } ?? []
+                    self.updateSectionProfile(
+                        SectionProfile(
+                            area: area,
+                            perimeter: perimeter,
+                            loops: loops,
+                            profiles: profiles,
+                            primitives: primitives
+                        )
+                    )
                     self.isMeasuringSection = false
                 }
             } catch {

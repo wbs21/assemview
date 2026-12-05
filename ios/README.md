@@ -93,10 +93,12 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - History focus centers the annotation label anchor, not the exact picked point, and pulls the camera back 20% for context.
 - The PDF snapshot captures the current web viewport (including CSS labels) with no automatic reframing; black background bands are expected on portrait snapshots.
 - A curved-face section uses the tangent plane at the projected pick point; it may clip other parts far from the picked face.
-- CSV/PDF exports use localized type names and timestamps. The PDF is text-only and does not include a viewport snapshot yet.
+- DXF arcs/circles cover line and circle section edges; ellipses, splines and other curves are still exported as polyline approximations. SVG remains polyline-only.
+- CSV/PDF exports use localized type names and timestamps.
 - Mixed vertex/face measurements fall back to mesh distance and are marked approximate.
 - Section caps are drawn with a stencil pass; overlapping/complex parts may need refinement.
 - Picking any face now uses the exact local B-Rep surface normal and projected point, including cylindrical/spherical faces; mesh normals remain as a fallback.
+- Section DXF export now emits exact LINE/ARC/CIRCLE entities for linear and circular section edges; other curves fall back to POLYLINE.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is still synchronous.
 - Reopening a file still parses STEP for exact B-Rep measurement, but reuses the cached tessellation.
 - Old cache entries are evicted after a successful load; only the current model copy is kept.
@@ -104,6 +106,6 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 ## Next
 
 1. Directed 0–180° angles with a user-picked reference direction.
-2. Curved-face section profiles and per-face materials.
+2. DXF ellipse/spline entities, dimensions and layered annotations.
 3. Section profile import into other tools and DXF arc entities.
 4. Multi-file cache LRU and TestFlight, privacy manifest, App Store signing.

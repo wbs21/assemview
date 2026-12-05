@@ -21,6 +21,11 @@ struct MeasurementHistoryPanel: View {
                                     Label("Export CSV", systemImage: "square.and.arrow.up")
                                 }
                             }
+                            if let exportPDF = model.exportHistoryPDF() {
+                                ShareLink(item: exportPDF) {
+                                    Label("Export PDF", systemImage: "doc.richtext")
+                                }
+                            }
                         }
                         Section {
                             ForEach(model.measurementHistory) { record in

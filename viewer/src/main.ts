@@ -95,6 +95,9 @@ const labelRenderer = new CSS2DRenderer();
 labelRenderer.domElement.style.position = 'absolute';
 labelRenderer.domElement.style.inset = '0';
 labelRenderer.domElement.style.pointerEvents = 'none';
+const leaderLayer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+leaderLayer.setAttribute('class', 'annotation-leaders');
+app.appendChild(leaderLayer);
 app.appendChild(labelRenderer.domElement);
 
 const hud = document.createElement('div');
@@ -758,6 +761,7 @@ interface MeasurementAnnotation {
   objects: THREE.Object3D[];
   label: CSS2DObject | null;
   line: THREE.Line | null;
+  leader?: SVGLineElement;
 }
 const annotations = new Map<string, MeasurementAnnotation>();
 let annotationCounter = 0;
@@ -804,6 +808,7 @@ function removeAnnotation(id: string): void {
     measureGroup.remove(object);
     disposeMeasurementObject(object);
   }
+  record.leader?.remove();
   annotations.delete(id);
   if (pendingAnnotationId === id) {
     pendingAnnotationId = null;
@@ -818,18 +823,28 @@ function layoutAnnotationLabels(): void {
   lastAnnotationLayoutAt = now;
 
   const rect = renderer.domElement.getBoundingClientRect();
+  leaderLayer.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
+  leaderLayer.setAttribute('width', String(rect.width));
+  leaderLayer.setAttribute('height', String(rect.height));
   const placed: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
-  const entries: Array<{ label: CSS2DObject; x: number; y: number }> = [];
+  const entries: Array<{
+    annotation: MeasurementAnnotation;
+    label: CSS2DObject;
+    x: number;
+    y: number;
+  }> = [];
 
   for (const annotation of annotations.values()) {
     if (!annotation.label) continue;
     const projected = annotation.label.position.clone().project(camera);
     if (projected.z < -1 || projected.z > 1) {
       annotation.label.element.style.visibility = 'hidden';
+      if (annotation.leader) annotation.leader.style.display = 'none';
       continue;
     }
     annotation.label.element.style.visibility = '';
     entries.push({
+      annotation,
       label: annotation.label,
       x: (projected.x * 0.5 + 0.5) * rect.width,
       y: (-projected.y * 0.5 + 0.5) * rect.height,
@@ -877,6 +892,24 @@ function layoutAnnotationLabels(): void {
       -entry.y + height / 2 + 6,
     );
     element.style.translate = `${centerX - entry.x}px ${clampedOffsetY}px`;
+
+    const finalY = entry.y + clampedOffsetY;
+    if (Math.abs(centerX - entry.x) > 2 || Math.abs(finalY - entry.y) > 2) {
+      let leader = entry.annotation.leader;
+      if (!leader) {
+        leader = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        leader.setAttribute('class', 'annotation-leader');
+        leaderLayer.appendChild(leader);
+        entry.annotation.leader = leader;
+      }
+      leader.setAttribute('x1', String(entry.x));
+      leader.setAttribute('y1', String(entry.y));
+      leader.setAttribute('x2', String(centerX));
+      leader.setAttribute('y2', String(finalY));
+      leader.style.display = '';
+    } else if (entry.annotation.leader) {
+      entry.annotation.leader.style.display = 'none';
+    }
   }
 }
 
@@ -888,6 +921,7 @@ function clearMeasurement(): void {
     disposeMeasurementObject(child);
   }
   annotations.clear();
+  leaderLayer.replaceChildren();
   measurePoints.length = 0;
   measureRefs.length = 0;
   measureKinds.length = 0;

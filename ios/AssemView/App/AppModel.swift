@@ -477,6 +477,20 @@ final class AppModel {
         }
     }
 
+    func exportHistoryPDF() -> URL? {
+        guard let data = MeasurementReport.makePDF(records: measurementHistory, documentName: lastFileName) else {
+            return nil
+        }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("assemview-measurements.pdf")
+        do {
+            try data.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
     func selectHistoryRecord(_ record: MeasurementRecord) {
         isHistoryPresented = false
         faceInfo = nil

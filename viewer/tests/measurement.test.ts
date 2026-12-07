@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveMeasurementPick } from '../src/measurement';
+import { edgeIndexForLineHit, resolveMeasurementPick } from '../src/measurement';
 
 describe('resolveMeasurementPick', () => {
   it('prefers a vertex snap for distance measurements', () => {
@@ -37,5 +37,17 @@ describe('resolveMeasurementPick', () => {
       edgeIndex: 3,
       faceIndex: 1,
     })).toBe('edge');
+  });
+});
+
+
+describe('edgeIndexForLineHit', () => {
+  it('maps LineSegments vertex indices to segment indices', () => {
+    const edgeIds = [10, 20, 30];
+    expect(edgeIndexForLineHit(edgeIds, 0)).toBe(10);
+    expect(edgeIndexForLineHit(edgeIds, 2)).toBe(20);
+    expect(edgeIndexForLineHit(edgeIds, 4)).toBe(30);
+    expect(edgeIndexForLineHit(edgeIds, 6)).toBeNull();
+    expect(edgeIndexForLineHit(edgeIds, undefined)).toBeNull();
   });
 });

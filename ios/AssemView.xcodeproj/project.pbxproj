@@ -27,6 +27,7 @@
 		4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */ = {isa = PBXBuildFile; fileRef = 01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */; };
 		47FC79FE7819E1FC25896749 /* BOMBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD2A74A778D4F663BC21598 /* BOMBuilder.swift */; };
 		4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */; };
+		563B3FD4CB1DC557B1367256 /* EdgeDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C756AE37960ED9B24AA210DB /* EdgeDataTests.swift */; };
 		74A2F88354BB55118070D67D /* ViewportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E304AEBAEABAC12563A0BA /* ViewportView.swift */; };
 		817E826289AB3FE78B172398 /* ViewerWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D867FA265066449EDAF71782 /* ViewerWebView.swift */; };
 		89219C006363A362EDC235DE /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0508932AEB6FB5D12C4949 /* PrivacyManifestTests.swift */; };
@@ -111,6 +112,7 @@
 		B10471A3A7317B812CBD929C /* AssemViewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssemViewApp.swift; sourceTree = "<group>"; };
 		BEC2C29F2B6E2D5F10393E89 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
 		BF24F9CE0AAE7838A0963B00 /* AppModelStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelStateTests.swift; sourceTree = "<group>"; };
+		C756AE37960ED9B24AA210DB /* EdgeDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeDataTests.swift; sourceTree = "<group>"; };
 		CAD2A74A778D4F663BC21598 /* BOMBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMBuilder.swift; sourceTree = "<group>"; };
 		CC1F8966076B894433948BF8 /* assemview.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = assemview.cpp; path = ../core/src/assemview.cpp; sourceTree = "<group>"; };
 		CD903693BB44982496D26190 /* OPEN-SOURCE-NOTICES.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OPEN-SOURCE-NOTICES.txt"; sourceTree = "<group>"; };
@@ -200,6 +202,7 @@
 				BF24F9CE0AAE7838A0963B00 /* AppModelStateTests.swift */,
 				E4E31538D9447E38ED1E3A1B /* BOMBuilderTests.swift */,
 				9ACAC6675A5526AB0ED10D2B /* DocumentOpenIntegrationTests.swift */,
+				C756AE37960ED9B24AA210DB /* EdgeDataTests.swift */,
 				00BB5FBF4BA357141027ED39 /* KernelXBFTests.swift */,
 				4F49C79E768C1D2664680C74 /* MeasurementReportTests.swift */,
 				3C61A8E699F9A1E27AB92EE9 /* MeasurementStoreTests.swift */,
@@ -395,6 +398,7 @@
 				E0C7A871A34D8A2C20F54008 /* AppModelStateTests.swift in Sources */,
 				428432671CBF537950EFE68B /* BOMBuilderTests.swift in Sources */,
 				C2616FDB5BFE4A641BA8402A /* DocumentOpenIntegrationTests.swift in Sources */,
+				563B3FD4CB1DC557B1367256 /* EdgeDataTests.swift in Sources */,
 				0E8F5CB9DC343E5FEFA09EDA /* KernelXBFTests.swift in Sources */,
 				B730AF5B3A967D8B1A1496EB /* MeasurementReportTests.swift in Sources */,
 				98959912B2A6D13637FCA2BD /* MeasurementStoreTests.swift in Sources */,
@@ -491,7 +495,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_CXX_LIBRARY = "libc++";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 202612070001;
+				CURRENT_PROJECT_VERSION = 202612070002;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"../core\"",
@@ -602,7 +606,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "c++17";
 				CLANG_CXX_LIBRARY = "libc++";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 202612070001;
+				CURRENT_PROJECT_VERSION = 202612070002;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
 					"\"../core\"",

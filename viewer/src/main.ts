@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import './style.css';
-import { resolveMeasurementPick, type MeasureKind } from './measurement';
+import { edgeIndexForLineHit, resolveMeasurementPick, type MeasureKind } from './measurement';
 import { isEffectivelyVisible } from './visibility';
 import { buildSectionCapGeometry } from './sectionCap';
 import { localizedText, resolveLocale } from './locale';
@@ -1554,7 +1554,9 @@ function isSectionVisiblePoint(point: THREE.Vector3): boolean {
 function visibleMeasurementMeshes(): THREE.Mesh[] {
   const meshes: THREE.Mesh[] = [];
   for (const part of allParts) {
-    if (!part.group.visible) continue;
+    // Ghosted parts are intentionally see-through and must not occlude edges
+    // behind them during measurement picking.
+    if (!part.group.visible || ghostedParts.has(part.id)) continue;
     for (const mesh of part.meshes) {
       if (isEffectivelyVisible(mesh)) meshes.push(mesh);
     }
@@ -2196,8 +2198,10 @@ function pick(clientX: number, clientY: number, edgeRadiusPx = 0): {
 
     if (hit.object.userData.isPickEdge && edgeHit === null) {
       const edgeIds = hit.object.userData.edgeIds as number[] | undefined;
-      const candidateIndex = edgeIds && hit.index !== undefined ? edgeIds[hit.index] ?? -1 : -1;
-      if (candidateIndex >= 0) {
+      const candidateIndex = edgeIds
+        ? edgeIndexForLineHit(edgeIds, hit.index)
+        : null;
+      if (candidateIndex !== null) {
         edgeHit = hit;
         edgeIndex = candidateIndex;
       }
@@ -2487,7 +2491,7 @@ function refreshMeasurementPickerTarget(): void {
   updateTargetPreview(
     measurementPickerX,
     measurementPickerY,
-    measureKind === 'edge' ? 24 : 0,
+    measureKind === 'edge' ? 32 : 0,
   );
 }
 
@@ -2552,7 +2556,7 @@ function finishMeasurementPickerDrag(event: PointerEvent, commit: boolean): void
   const hit = pick(
     event.clientX,
     event.clientY,
-    measureKind === 'edge' ? 30 : 0,
+    measureKind === 'edge' ? (event.pointerType === 'mouse' ? 22 : 40) : 0,
   );
   if (measureKind === 'edge' && hit && hit.edgeIndex !== null) {
     highlightEdge(hit.partId, hit.edgeIndex);
@@ -2929,7 +2933,7 @@ renderer.domElement.addEventListener('pointerup', (event) => {
 
   if (measureMode && !wasMeasurePointer) return;
   const edgeRadius = measureMode && (measureKind === 'edge' || measureKind === 'angle')
-    ? (event.pointerType === 'mouse' ? 14 : 30)
+    ? (event.pointerType === 'mouse' ? 16 : 36)
     : 0;
   const hit = pick(event.clientX, event.clientY, edgeRadius);
   if (!hit) {

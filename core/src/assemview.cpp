@@ -998,9 +998,13 @@ char* av_document_edges_json(av_document* document,
             BRepGProp::LinearProperties(edge, properties);
             BRepAdaptor_Curve curve(edge);
             // GCPnts_UniformAbscissa takes a point count, not a segment count.
-            // A straight edge needs two points or it cannot form a pickable
-            // segment in the viewer.
-            const int samplePoints = curve.GetType() == GeomAbs_Line ? 2 : 6;
+            // Curved edges need enough samples for screen-space picking to stay
+            // close to the projected curve, especially on circles and large arcs.
+            const GeomAbs_CurveType curveType = curve.GetType();
+            const int samplePoints =
+                curveType == GeomAbs_Line ? 2
+                : (curveType == GeomAbs_Circle || curveType == GeomAbs_Ellipse) ? 48
+                : 24;
             GCPnts_UniformAbscissa sampler(curve, samplePoints);
             if (!firstEdge) json << ",";
             firstEdge = false;
@@ -1024,10 +1028,19 @@ char* av_document_edges_json(av_document* document,
                 }
             }
             if (!wrotePoint) {
-                const gp_Pnt first = curve.Value(curve.FirstParameter()).Transformed(inverseShapeTransform);
-                const gp_Pnt last = curve.Value(curve.LastParameter()).Transformed(inverseShapeTransform);
-                json << "[" << first.X() << "," << first.Y() << "," << first.Z() << "],"
-                     << "[" << last.X() << "," << last.Y() << "," << last.Z() << "]";
+                const int fallbackPoints = curveType == GeomAbs_Line ? 2 : 24;
+                const double firstParameter = curve.FirstParameter();
+                const double lastParameter = curve.LastParameter();
+                for (int i = 0; i < fallbackPoints; ++i) {
+                    if (i > 0) json << ",";
+                    const double fraction = fallbackPoints > 1
+                        ? static_cast<double>(i) / static_cast<double>(fallbackPoints - 1)
+                        : 0.0;
+                    const gp_Pnt point = curve.Value(
+                        firstParameter + (lastParameter - firstParameter) * fraction
+                    ).Transformed(inverseShapeTransform);
+                    json << "[" << point.X() << "," << point.Y() << "," << point.Z() << "]";
+                }
             }
             json << "]}";
         }

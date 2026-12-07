@@ -28,3 +28,16 @@ export function resolveMeasurementPick(
   if (input.edgeIndex !== null) return 'edge';
   return input.faceIndex >= 0 ? 'face' : 'none';
 }
+
+
+/**
+ * LineSegments reports the starting vertex index (0, 2, 4, ...) for a hit,
+ * while edgeIds contains one entry per segment. Convert before lookup.
+ */
+export function edgeIndexForLineHit(
+  edgeIds: readonly number[],
+  hitIndex: number | undefined,
+): number | null {
+  if (hitIndex === undefined || hitIndex < 0) return null;
+  return edgeIds[Math.floor(hitIndex / 2)] ?? null;
+}

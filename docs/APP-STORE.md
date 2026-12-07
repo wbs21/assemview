@@ -3,7 +3,7 @@
 ## App identity
 
 - Name: **AssemView**
-- Version: **1.0.0 (202612070001)**
+- Version: **1.0.0 (202612070002)**
 - Bundle ID: `com.assemview.app`
 - Apple App ID: `6843963106`
 - SKU: `527657787G`

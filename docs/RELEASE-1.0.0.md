@@ -3,7 +3,7 @@
 ## Build identity
 
 - Marketing version: `1.0.0`
-- Build number: `202612070001`
+- Build number: `202612070002`
 - Bundle ID: `com.assemview.app`
 - Apple App ID: `6843963106`
 - Apple Team ID: `7PA554H6NS`
@@ -15,10 +15,11 @@ The App Store record has been created on the web and the 1.0 build has been
 uploaded and accepted as `VALID`.
 
 - App Store version ID: `df8e20c3-37eb-49ae-8efc-eb1e7768f7d6`
-- Build resource ID: `49321cfb-f69a-4a65-92f6-5e12dad9d903`
-- Upload delivery UUID: `49321cfb-f69a-4a65-92f6-5e12dad9d903`
-- Build processing state: `VALID`
-- Build audience: `APP_STORE_ELIGIBLE`
+- Superseded build: `202612070001` (`VALID`) — edge-picking regression found during testing
+- Current build: `202612070002` — includes corrected LineSegments edge-index mapping and denser curved-edge sampling
+- Build resource ID: pending upload
+- Upload delivery UUID: pending upload
+- Build processing state: pending upload
 
 ## App Store Connect record
 
@@ -34,7 +35,7 @@ The App Store record is created:
 ## App Store configuration
 
 - Version string: 1.0.0
-- Build: 202612070001
+- Build: 202612070002
 - Price: Free (`$0.00` in the USA base territory)
 - Availability: 175 territories, with new territories enabled automatically
 - Primary category: Productivity
@@ -63,45 +64,45 @@ The App Store record is created:
 ```bash
 # Source and built app privacy manifests
 plutil -lint ios/AssemView/Resources/PrivacyInfo.xcprivacy
-plutil -lint .build/AssemView-202612070001.xcarchive/Products/Applications/AssemView.app/PrivacyInfo.xcprivacy
-plutil -lint .build/AssemView-202612070001-ipa-PrivacyInfo.xcprivacy
+plutil -lint .build/AssemView-202612070002.xcarchive/Products/Applications/AssemView.app/PrivacyInfo.xcprivacy
+plutil -lint .build/AssemView-202612070002-ipa-PrivacyInfo.xcprivacy
 
 # Viewer and iOS tests
 cd viewer && npm test && npm run build
 cd .. && xcodebuild test   -project ios/AssemView.xcodeproj   -scheme AssemView   -destination 'platform=iOS Simulator,name=iPhone 17'   -derivedDataPath .build/final-test   CODE_SIGNING_ALLOWED=NO
 
 # Archive and export
-DEVELOPMENT_TEAM=7PA554H6NS BUILD_NUMBER=202612070001 ./scripts/archive-ios.sh
+DEVELOPMENT_TEAM=7PA554H6NS BUILD_NUMBER=202612070002 ./scripts/archive-ios.sh
 
 # Upload validation
-xcrun altool --validate-app   -f .build/export-202612070001/AssemView.ipa   -t ios   --apiKey "$ASC_API_KEY" --apiIssuer "$ASC_API_ISSUER"
+xcrun altool --validate-app   -f .build/export-202612070002/AssemView.ipa   -t ios   --apiKey "$ASC_API_KEY" --apiIssuer "$ASC_API_ISSUER"
 ```
 
 ## GPL corresponding source release
 
 The exact source is publicly referenced from `GPL-SOURCE-OFFER.md`:
 
-- App source tag: `v1.0.0-build.202612070001`
-- App source archive: `https://github.com/wbs21/assemview/archive/refs/tags/v1.0.0-build.202612070001.tar.gz`
+- App source tag: `v1.0.0-build.202612070002`
+- App source archive: `https://github.com/wbs21/assemview/archive/refs/tags/v1.0.0-build.202612070002.tar.gz`
 - OCCT source: `https://dev.opencascade.org/release/8.0.2`
 - OCCT archive SHA-256: `ab834000f0b4c39979a1a0312179d03f43bd4477c40cb6e275b9cf0170552916`
 
 A combined source archive has also been generated locally with:
 
 ```bash
-BUILD_NUMBER=202612070001 ./scripts/package-compliance-sources.sh
+BUILD_NUMBER=202612070002 ./scripts/package-compliance-sources.sh
 ```
 
 Local archive:
 
 ```text
-.build/compliance/AssemView-1.0.0-202612070001-sources.tar.gz
+.build/compliance/AssemView-1.0.0-202612070002-sources.tar.gz
 ```
 
 SHA-256:
 
 ```text
-19b6bb9a49f70d83c420776d8b92a9929eed8a7591a278f305f8b6dc21fe696f
+pending
 ```
 
 The archive can optionally be uploaded as a GitHub Release asset for convenience.
@@ -110,7 +111,7 @@ The archive can optionally be uploaded as a GitHub Release asset for convenience
 
 - App Privacy has been completed in App Store Connect by the account owner.
 - TestFlight currently has no internal beta group or testers. Create an internal
-  group, add the account owner and install build `202612070001` on an iPad and
+  group, add the account owner and install build `202612070002` on an iPad and
   iPhone for final device QA.
 - After TestFlight verification, use App Store Connect to submit version `1.0.0`
   for review.

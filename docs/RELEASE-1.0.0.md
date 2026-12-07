@@ -48,6 +48,9 @@ The App Store record is created:
 - Build attached to the 1.0.0 version
 - Upload validation: passed
 - Upload status: `VALID`, `APP_STORE_ELIGIBLE`
+- Review submission ID: `e100ed5e-5801-4f76-9fb2-df9547bc80ea`
+- Review submitted: 2026-12-07T12:02:59.387Z
+- App Store state: `WAITING_FOR_REVIEW`
 - App Review contact: complete
 - App Review notes: complete
 - IDFA use: no
@@ -108,14 +111,12 @@ pending
 
 The archive can optionally be uploaded as a GitHub Release asset for convenience.
 
-## Remaining actions
+## Submission status
 
-- App Privacy has been completed in App Store Connect by the account owner.
-- TestFlight currently has no internal beta group or testers. Create an internal
-  group, add the account owner and install build `202612070002` on an iPad and
-  iPhone for final device QA.
-- After TestFlight verification, use App Store Connect to submit version `1.0.0`
-  for review.
+- App Privacy answers have been published by the account owner.
+- Version `1.0.0` and build `202612070002` have been submitted for App Review.
+- Current App Store state: `WAITING_FOR_REVIEW`.
+- TestFlight still has no internal beta group; this does not affect App Review.
 
 All App Store metadata, review contact, build binding, screenshots, pricing,
 availability, age rating, content rights and export-compliance declarations are

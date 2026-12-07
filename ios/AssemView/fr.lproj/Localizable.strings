@@ -537,3 +537,9 @@
 "Version %@ (%@)" = "Version %@ (%@)";
 "License unavailable" = "Licence indisponible";
 "The bundled license document could not be loaded." = "Le document de licence fourni n’a pas pu être chargé.";
+
+"Sample assembly" = "Assemblage exemple";
+"Open the bundled STEP model to try exact measurement." = "Ouvrez le modèle STEP intégré pour essayer la mesure exacte.";
+"Open Sample" = "Ouvrir l’exemple";
+"Sample assembly ready" = "Assemblage exemple prêt";
+"The bundled sample model could not be opened." = "Le modèle exemple intégré n’a pas pu être ouvert.";

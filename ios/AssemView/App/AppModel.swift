@@ -422,7 +422,7 @@ final class AppModel {
                 index(tree)
             }
             status = isDemo
-                ? L10n.text("Demo assembly · native OCCT kernel pending")
+                ? L10n.text("Sample assembly ready")
                 : L10n.text("Model loaded")
 
         case let .selection(id):
@@ -830,6 +830,14 @@ final class AppModel {
         case .failure(let error):
             status = L10n.format("Unable to open file: %@", error.localizedDescription)
         }
+    }
+
+    func openBundledSample() {
+        guard let sample = Bundle.main.url(forResource: "as1_pe_203", withExtension: "stp") else {
+            status = L10n.text("The bundled sample model could not be opened.")
+            return
+        }
+        open(url: sample)
     }
 
     private func meshJSON(_ mesh: KernelMesh) -> String? {

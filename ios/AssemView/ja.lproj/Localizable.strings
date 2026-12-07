@@ -537,3 +537,9 @@
 "Version %@ (%@)" = "バージョン %@ (%@)";
 "License unavailable" = "ライセンスを表示できません";
 "The bundled license document could not be loaded." = "同梱のライセンス文書を読み込めませんでした。";
+
+"Sample assembly" = "サンプルアセンブリ";
+"Open the bundled STEP model to try exact measurement." = "内蔵の STEP モデルを開いて正確な測定をお試しください。";
+"Open Sample" = "サンプルを開く";
+"Sample assembly ready" = "サンプルアセンブリの準備ができました";
+"The bundled sample model could not be opened." = "内蔵のサンプルモデルを開けませんでした。";

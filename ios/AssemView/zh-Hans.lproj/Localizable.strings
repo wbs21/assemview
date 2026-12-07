@@ -533,3 +533,9 @@
 "Version %@ (%@)" = "版本 %@ (%@)";
 "License unavailable" = "许可证不可用";
 "The bundled license document could not be loaded." = "无法加载随附的许可证文档。";
+
+"Sample assembly" = "示例装配";
+"Open the bundled STEP model to try exact measurement." = "打开内置 STEP 模型，体验精确测量。";
+"Open Sample" = "打开示例";
+"Sample assembly ready" = "示例装配已就绪";
+"The bundled sample model could not be opened." = "无法打开内置示例模型。";

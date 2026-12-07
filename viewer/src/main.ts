@@ -30,7 +30,7 @@ const text = (
 );
 
 const T = {
-  demoAssembly: text('Demo Assembly', '示例装配', '示例裝配', 'Assemblage de démonstration', 'Demo-Baugruppe', 'Conjunto de demostración', 'デモアセンブリ'),
+  demoAssembly: text('Sample Assembly', '示例装配', '範例裝配', 'Assemblage exemple', 'Beispiel-Baugruppe', 'Conjunto de ejemplo', 'サンプルアセンブリ'),
   frame: text('Frame', '机架', '機架', 'Châssis', 'Rahmen', 'Bastidor', 'フレーム'),
   drive: text('Drive', '传动组', '傳動組', 'Transmission', 'Antrieb', 'Accionamiento', '駆動部'),
   brackets: text('Brackets', '支架组', '支架組', 'Supports', 'Halterungen', 'Soportes', 'ブラケット'),
@@ -84,7 +84,7 @@ const T = {
     'Distancia de malla · valor exacto tras conectar el kernel nativo',
     'メッシュ距離 · ネイティブカーネル接続後に正確な値',
   ),
-  demoLoaded: text('Demo assembly loaded', '示例装配已加载', '示例裝配已載入', 'Assemblage de démonstration chargé', 'Demo-Baugruppe geladen', 'Conjunto de demostración cargado', 'デモアセンブリを読み込みました'),
+  demoLoaded: text('Sample assembly loaded', '示例装配已加载', '已載入範例裝配', 'Assemblage exemple chargé', 'Beispiel-Baugruppe geladen', 'Conjunto de ejemplo cargado', 'サンプルアセンブリを読み込みました'),
 };
 
 document.documentElement.lang = resolvedLocale;

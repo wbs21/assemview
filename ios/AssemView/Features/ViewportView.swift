@@ -337,6 +337,11 @@ struct ViewportView: View {
 
     private var bottomArea: some View {
         VStack(spacing: 10) {
+            if model.isDemo && !model.isLoading {
+                sampleIntro
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
             if model.isMeasuring {
                 measurementControls
             }
@@ -355,6 +360,39 @@ struct ViewportView: View {
                 compactToolbar
             }
         }
+    }
+
+    private var sampleIntro: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Sample assembly")
+                    .font(.system(size: 13, weight: .semibold))
+                Text("Open the bundled STEP model to try exact measurement.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            Button("Open Sample") {
+                model.openBundledSample()
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .buttonStyle(.borderedProminent)
+            .tint(.accentColor)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .opacity(0.42)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(.white.opacity(0.11), lineWidth: 0.5)
+        )
     }
 
     private var measureModePicker: some View {

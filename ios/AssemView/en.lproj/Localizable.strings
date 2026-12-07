@@ -533,3 +533,9 @@
 "Version %@ (%@)" = "Version %@ (%@)";
 "License unavailable" = "License unavailable";
 "The bundled license document could not be loaded." = "The bundled license document could not be loaded.";
+
+"Sample assembly" = "Sample assembly";
+"Open the bundled STEP model to try exact measurement." = "Open the bundled STEP model to try exact measurement.";
+"Open Sample" = "Open Sample";
+"Sample assembly ready" = "Sample assembly ready";
+"The bundled sample model could not be opened." = "The bundled sample model could not be opened.";

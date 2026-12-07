@@ -3,8 +3,15 @@
 ## App identity
 
 - Name: **AssemView**
+- Version: **1.0.0 (202612070001)**
 - Bundle ID: `com.assemview.app`
+- Apple App ID: `527657787G`
+- SKU: `assemview-ios-001`
+- Primary locale: `en-US`
 - Primary category: Productivity (secondary: Graphics & Design)
+- Subtitle: `STEP viewer with exact B-Rep`
+- Age rating: 4+
+- In-App Purchases: none
 - Price: Free
 - License: GPL-3.0-only (app code); OCCT is LGPL-2.1-only with the Open CASCADE Exception 1.0
 - Minimum iOS: 17.0
@@ -65,6 +72,15 @@ AssemView 是一款面向 iPhone 和 iPad 的免费开源 STEP 查看器。
 
 STEP, STP, CAD, viewer, assembly, B-Rep, measure, section, PDF, OCCT,
 3D, engineering, 装配, 测量, 剖切
+
+## App Review notes
+
+- No account or login is required.
+- On launch, a sample assembly is visible. Tap **Open Sample** on the sample card to load the bundled real STEP model through the native OCCT kernel.
+- Use **Measure** to test exact B-Rep distance and angle measurement.
+- Use **Tree**, **Section**, **Explode** and **Export** to test the other review features.
+- The bundled sample is included only so reviewers can test the app without importing an external file.
+- Models remain on the device. There is no server-side processing.
 
 ## Privacy
 
@@ -137,7 +153,7 @@ Files are written to `docs/screenshots/` (iPhone 1320×2868, iPad 2064×2752):
 - `en-ipad-tree.png` — iPad sidebar tree + viewport.
 - `zh-iphone-measure.png` — Simplified Chinese measurement UI.
 
-## Known limitations before a 1.0
+## Known limitations
 
 - Per-face materials/textures are not supported (per-face colors are).
 - Curved-face sections use a local tangent plane.

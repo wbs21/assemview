@@ -131,7 +131,7 @@ enum MeasurementReport {
     private static func measurementColumns() -> [(title: String, x: CGFloat, width: CGFloat)] {
         [
             ("No.", margin, 24),
-            ("Type", margin + 28, 100),
+            ("Name", margin + 28, 100),
             ("Value", margin + 132, 160),
             ("Angle", margin + 296, 90),
             ("Acc.", margin + 390, pageRect.width - margin * 2 - 390)

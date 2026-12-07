@@ -12,6 +12,7 @@ final class MeasurementService {
     private var generation: UInt64 = 0
 
     var onStatus: ((String) -> Void)?
+    var onSelectionResult: ((String) -> Void)?
 
     init(kernel: KernelClient, store: MeasurementStore) {
         self.kernel = kernel
@@ -34,6 +35,10 @@ final class MeasurementService {
                 diameter: payload.diameter,
                 secondaryRadius: payload.secondaryRadius
             ))
+            self.onSelectionResult?(L10n.format(
+                "Area: %@",
+                String(format: "%.2f mm²", payload.area)
+            ))
         })
     }
 
@@ -42,18 +47,27 @@ final class MeasurementService {
             try kernel.edgeLength(nodeID: target.nodeID, edgeIndex: edgeIndex)
         }, apply: { [store, onStatus] (payload: NativeEdgeLength) in
             store.apply(edgeLength: payload.length)
+            self.onSelectionResult?(L10n.format(
+                "Length: %@",
+                String(format: "%.2f mm", payload.length)
+            ))
             onStatus?(L10n.text("Edge length measured"))
         })
     }
 
-    func measureEntities(a: EntityTarget, b: EntityTarget, mode: MeasurementMode) {
+    func measureEntities(
+        a: EntityTarget,
+        b: EntityTarget,
+        mode: MeasurementMode,
+        recordID: String?
+    ) {
         let first = MeasureEntity(nodeID: a.nodeID, kind: a.kind, index: a.index)
         let second = MeasureEntity(nodeID: b.nodeID, kind: b.kind, index: b.index)
         run({ [kernel] in
             try kernel.measureEntities(a: first, b: second)
         }, apply: { [store, onStatus] (payload: NativeMeasurement) in
-            let result = payload.measurement(mode: mode)
-            store.apply(result, remember: true)
+            let result = payload.measurement(mode: mode, sourceID: recordID)
+            store.apply(result)
             if let angle = result.angle {
                 onStatus?(L10n.format(
                     "Angle measured: %@",
@@ -63,7 +77,7 @@ final class MeasurementService {
         })
     }
 
-    func measure(a: FaceTarget, b: FaceTarget, mode: MeasurementMode?) {
+    func measure(a: FaceTarget, b: FaceTarget, mode: MeasurementMode?, recordID: String?) {
         let resolvedMode = mode ?? store.mode
         run({ [kernel] in
             try kernel.measure(
@@ -73,7 +87,7 @@ final class MeasurementService {
                 faceB: b.faceIndex
             )
         }, apply: { [store] (payload: NativeMeasurement) in
-            store.apply(payload.measurement(mode: resolvedMode), remember: true)
+            store.apply(payload.measurement(mode: resolvedMode, sourceID: recordID))
         })
     }
 
@@ -116,13 +130,14 @@ private struct NativeMeasurement: Decodable, Sendable {
     let exact: Bool?
     let angle: Double?
 
-    func measurement(mode: MeasurementMode) -> Measurement {
+    func measurement(mode: MeasurementMode, sourceID: String? = nil) -> Measurement {
         Measurement(
             value: value,
             unit: unit ?? "mm",
             exact: exact ?? true,
             angle: mode == .angle ? angle : nil,
-            mode: mode
+            mode: mode,
+            sourceID: sourceID
         )
     }
 }

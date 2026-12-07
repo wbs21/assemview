@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="90" y1="50" x2="930" y2="990" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1C273D"/>
+      <stop offset=".48" stop-color="#0B111D"/>
+      <stop offset="1" stop-color="#05070C"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(512 470) rotate(90) scale(520 460)">
+      <stop offset="0" stop-color="#FF7A2E" stop-opacity=".25"/>
+      <stop offset=".55" stop-color="#FF7A2E" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#FF7A2E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gear" x1="250" y1="220" x2="780" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD7AE"/>
+      <stop offset=".24" stop-color="#FFA55E"/>
+      <stop offset=".58" stop-color="#FF7A2E"/>
+      <stop offset="1" stop-color="#C73808"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="300" y1="280" x2="730" y2="750" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE5CB"/>
+      <stop offset=".34" stop-color="#FFAE68"/>
+      <stop offset="1" stop-color="#D6450D"/>
+    </linearGradient>
+    <linearGradient id="aLeft" x1="356" y1="350" x2="500" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF5E9"/>
+      <stop offset=".35" stop-color="#FFC28B"/>
+      <stop offset=".72" stop-color="#FF954F"/>
+      <stop offset="1" stop-color="#E64F12"/>
+    </linearGradient>
+    <linearGradient id="aRight" x1="650" y1="350" x2="525" y2="675" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFE5CC"/>
+      <stop offset=".4" stop-color="#FFB16E"/>
+      <stop offset="1" stop-color="#E94F14"/>
+    </linearGradient>
+    <linearGradient id="aBar" x1="378" y1="512" x2="672" y2="565" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFDF8"/>
+      <stop offset=".5" stop-color="#FFDCB8"/>
+      <stop offset="1" stop-color="#FF984D"/>
+    </linearGradient>
+    <filter id="shadow" x="-35%" y="-35%" width="170%" height="180%">
+      <feDropShadow dx="0" dy="30" stdDeviation="30" flood-color="#000000" flood-opacity=".54"/>
+    </filter>
+    <filter id="aShadow" x="-45%" y="-35%" width="190%" height="180%">
+      <feDropShadow dx="0" dy="15" stdDeviation="12" flood-color="#000000" flood-opacity=".38"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+  <g opacity=".075" stroke="#DAE6FF" stroke-width="2">
+    <path d="M-40 880L880 -40M-40 1000L1000 -40M144 1064L1064 144M268 1064L1064 268M392 1064L1064 392"/>
+  </g>
+  <circle cx="512" cy="512" r="448" fill="none" stroke="#E5EEFF" stroke-opacity=".055" stroke-width="10"/>
+
+  <g filter="url(#shadow)">
+    <!-- extruded gear body -->
+    <circle cx="512" cy="532" r="286" fill="#7E2607"/>
+    <path d="M436.94 251.88 L460.23 163.62 L563.77 163.62 L587.06 251.88 Z" fill="#8B2A07"/><path d="M587.06 251.88 L651.35 187.09 L741.03 238.86 L717.06 326.94 Z" fill="#8B2A07"/><path d="M717.06 326.94 L805.14 302.97 L856.91 392.65 L792.12 456.94 Z" fill="#8B2A07"/><path d="M792.12 456.94 L880.38 480.23 L880.38 583.77 L792.12 607.06 Z" fill="#8B2A07"/><path d="M792.12 607.06 L856.91 671.35 L805.14 761.03 L717.06 737.06 Z" fill="#8B2A07"/><path d="M717.06 737.06 L741.03 825.14 L651.35 876.91 L587.06 812.12 Z" fill="#8B2A07"/><path d="M587.06 812.12 L563.77 900.38 L460.23 900.38 L436.94 812.12 Z" fill="#8B2A07"/><path d="M436.94 812.12 L372.65 876.91 L282.97 825.14 L306.94 737.06 Z" fill="#8B2A07"/><path d="M306.94 737.06 L218.86 761.03 L167.09 671.35 L231.88 607.06 Z" fill="#8B2A07"/><path d="M231.88 607.06 L143.62 583.77 L143.62 480.23 L231.88 456.94 Z" fill="#8B2A07"/><path d="M231.88 456.94 L167.09 392.65 L218.86 302.97 L306.94 326.94 Z" fill="#8B2A07"/><path d="M306.94 326.94 L282.97 238.86 L372.65 187.09 L436.94 251.88 Z" fill="#8B2A07"/>
+
+    <!-- machined face -->
+    <circle cx="512" cy="512" r="286" fill="url(#gear)"/>
+    <path d="M436.94 231.88 L460.23 143.62 L563.77 143.62 L587.06 231.88 Z" fill="url(#gear)"/><path d="M587.06 231.88 L651.35 167.09 L741.03 218.86 L717.06 306.94 Z" fill="url(#gear)"/><path d="M717.06 306.94 L805.14 282.97 L856.91 372.65 L792.12 436.94 Z" fill="url(#gear)"/><path d="M792.12 436.94 L880.38 460.23 L880.38 563.77 L792.12 587.06 Z" fill="url(#gear)"/><path d="M792.12 587.06 L856.91 651.35 L805.14 741.03 L717.06 717.06 Z" fill="url(#gear)"/><path d="M717.06 717.06 L741.03 805.14 L651.35 856.91 L587.06 792.12 Z" fill="url(#gear)"/><path d="M587.06 792.12 L563.77 880.38 L460.23 880.38 L436.94 792.12 Z" fill="url(#gear)"/><path d="M436.94 792.12 L372.65 856.91 L282.97 805.14 L306.94 717.06 Z" fill="url(#gear)"/><path d="M306.94 717.06 L218.86 741.03 L167.09 651.35 L231.88 587.06 Z" fill="url(#gear)"/><path d="M231.88 587.06 L143.62 563.77 L143.62 460.23 L231.88 436.94 Z" fill="url(#gear)"/><path d="M231.88 436.94 L167.09 372.65 L218.86 282.97 L306.94 306.94 Z" fill="url(#gear)"/><path d="M306.94 306.94 L282.97 218.86 L372.65 167.09 L436.94 231.88 Z" fill="url(#gear)"/>
+    <path d="M448.79 214.64 L467.88 152.70 L493.05 150.50 L469.69 210.96 Z" fill="#FFF2E3" opacity=".34"/><path d="M605.94 222.88 L653.44 178.78 L676.34 189.46 L625.88 230.14 Z" fill="#FFF2E3" opacity=".34"/><path d="M737.92 308.58 L801.11 294.14 L815.60 314.84 L751.56 324.84 Z" fill="#FFF2E3" opacity=".34"/><path d="M809.36 448.79 L871.30 467.88 L873.50 493.05 L813.04 469.69 Z" fill="#FFF2E3" opacity=".34"/><path d="M801.12 605.94 L845.22 653.44 L834.54 676.34 L793.86 625.88 Z" fill="#FFF2E3" opacity=".34"/><path d="M715.42 737.92 L729.86 801.11 L709.16 815.60 L699.16 751.56 Z" fill="#FFF2E3" opacity=".34"/><path d="M575.21 809.36 L556.12 871.30 L530.95 873.50 L554.31 813.04 Z" fill="#FFF2E3" opacity=".34"/><path d="M418.06 801.12 L370.56 845.22 L347.66 834.54 L398.12 793.86 Z" fill="#FFF2E3" opacity=".34"/><path d="M286.08 715.42 L222.89 729.86 L208.40 709.16 L272.44 699.16 Z" fill="#FFF2E3" opacity=".34"/><path d="M214.64 575.21 L152.70 556.12 L150.50 530.95 L210.96 554.31 Z" fill="#FFF2E3" opacity=".34"/><path d="M222.88 418.06 L178.78 370.56 L189.46 347.66 L230.14 398.12 Z" fill="#FFF2E3" opacity=".34"/><path d="M308.58 286.08 L294.14 222.89 L314.84 208.40 L324.84 272.44 Z" fill="#FFF2E3" opacity=".34"/>
+    <circle cx="512" cy="512" r="278" fill="none" stroke="#FFF2E2" stroke-opacity=".32" stroke-width="7"/>
+
+    <!-- inner metal rings -->
+    <circle cx="512" cy="512" r="252" fill="#172134"/>
+    <circle cx="512" cy="512" r="232" fill="url(#rim)"/>
+    <circle cx="512" cy="512" r="207" fill="#080D16"/>
+    <circle cx="512" cy="512" r="207" fill="none" stroke="#FFE6CF" stroke-opacity=".18" stroke-width="8"/>
+
+    <!-- center A: three machined pieces -->
+    <g filter="url(#aShadow)">
+      <path fill="#8E2404" opacity=".78" d="M512 333L568 333L456 688L342 688Z"/>
+      <path fill="#8E2404" opacity=".72" d="M512 333L568 333L682 688L568 688Z"/>
+      <path fill="#8E2404" opacity=".76" d="M379 520H655L676 592H358Z"/>
+
+      <path fill="url(#aLeft)" d="M512 315L568 315L456 670L342 670Z"/>
+      <path fill="url(#aRight)" d="M512 315L568 315L682 670L568 670Z"/>
+      <path fill="url(#aBar)" d="M379 502H655L676 574H358Z"/>
+
+      <path fill="#FFFFFF" opacity=".58" d="M512 315L526 315L414 670L386 670Z"/>
+      <path fill="#FFFFFF" opacity=".36" d="M554 315L568 315L682 670L658 670Z"/>
+      <path fill="#FFFFFF" opacity=".62" d="M379 502H655L659 519H375Z"/>
+      <path fill="#C64813" opacity=".3" d="M361 557H673L676 574H358Z"/>
+    </g>
+  </g>
+
+  <!-- fine assembly accents -->
+  <circle cx="512" cy="512" r="226" fill="none" stroke="#FFB875" stroke-opacity=".18" stroke-width="4"/>
+  <g fill="#FFF7ED">
+    <circle cx="512" cy="287" r="6" opacity=".42"/>
+    <circle cx="737" cy="512" r="6" opacity=".42"/>
+    <circle cx="512" cy="737" r="6" opacity=".42"/>
+    <circle cx="287" cy="512" r="6" opacity=".42"/>
+  </g>
+</svg>

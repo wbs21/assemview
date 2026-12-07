@@ -2,13 +2,15 @@
 
 #include <STEPCAFControl_Reader.hxx>
 #include <TDocStd_Document.hxx>
+#include <TDocStd_Application.hxx>
+#include <BinXCAFDrivers.hxx>
+#include <PCDM_ReaderStatus.hxx>
+#include <PCDM_StoreStatus.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
 #include <XCAFDoc_ShapeTool.hxx>
 #include <XCAFDoc_ColorTool.hxx>
 #include <XCAFDoc_ColorType.hxx>
 #include <XCAFDoc.hxx>
-#include <XCAFDoc_Material.hxx>
-#include <XCAFDoc_MaterialTool.hxx>
 #include <TDataStd_TreeNode.hxx>
 #include <Quantity_Color.hxx>
 #include <TDF_Label.hxx>
@@ -43,6 +45,7 @@
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <NCollection_HSequence.hxx>
 #include <TopoDS_Wire.hxx>
+#include <gp_Circ.hxx>
 #include <gp_Pln.hxx>
 #include <gp_Vec.hxx>
 #include <GeomAbs_SurfaceType.hxx>
@@ -65,6 +68,8 @@
 #include <utility>
 #include <atomic>
 #include <cstdio>
+#include <cctype>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -84,10 +89,42 @@ struct av_document {
     std::mutex mutex;
     std::atomic<bool> cancelled{false};
     av_tessellation_options options{0.1, 0.5, 1};
+    double effectiveLinearDeflection{0.1};
+    bool preMeshed{false};
+    bool xbfManaged{false};
     std::string name;
 };
 
 namespace {
+
+Handle(TDocStd_Application) xbf_application()
+{
+    static std::mutex applicationMutex;
+    static Handle(TDocStd_Application) application;
+    std::lock_guard<std::mutex> lock(applicationMutex);
+    if (application.IsNull()) {
+        application = new TDocStd_Application();
+        BinXCAFDrivers::DefineFormat(application);
+    }
+    return application;
+}
+
+av_document* make_document(const Handle(TDocStd_Document)& document,
+                           const av_tessellation_options* options,
+                           const char* name)
+{
+    auto* result = new av_document();
+    result->document = document;
+    result->shapeTool = XCAFDoc_DocumentTool::ShapeTool(document->Main());
+    result->colorTool = XCAFDoc_DocumentTool::ColorTool(document->Main());
+    result->cancelled.store(false);
+    result->name = name;
+    if (options) {
+        result->options = *options;
+        result->effectiveLinearDeflection = options->linear_deflection;
+    }
+    return result;
+}
 
 void set_error(av_error* error, av_status status, const std::string& message)
 {
@@ -142,6 +179,21 @@ std::string fallback_name(const std::string& id, bool assembly)
     return std::string(assembly ? "Assembly " : "Part ") + id;
 }
 
+std::string numbered_part_family(const std::string& name)
+{
+    size_t end = name.size();
+    while (end > 0 && std::isdigit(static_cast<unsigned char>(name[end - 1]))) {
+        --end;
+    }
+    if (end == name.size() || end == 0) return {};
+    return name.substr(0, end);
+}
+
+bool is_white_color(const double rgb[3])
+{
+    return rgb[0] >= 0.98 && rgb[1] >= 0.98 && rgb[2] >= 0.98;
+}
+
 bool label_color(const TDF_Label& label, double rgb[3])
 {
     Quantity_Color color;
@@ -159,35 +211,70 @@ bool label_color(const TDF_Label& label, double rgb[3])
     return false;
 }
 
-bool add_bounds(const TopoDS_Shape& shape, double out[6])
+bool face_color(av_document* document,
+                const TopoDS_Face& face,
+                const TopoDS_Shape& shape,
+                Quantity_Color& color)
 {
-    if (shape.IsNull()) return false;
-    Bnd_Box box;
-    BRepBndLib::Add(shape, box);
-    if (box.IsVoid()) return false;
-    box.Get(out[0], out[1], out[2], out[3], out[4], out[5]);
-    return true;
+    if (!document || !document->colorTool) return false;
+    const XCAFDoc_ColorType types[] = {
+        XCAFDoc_ColorSurf, XCAFDoc_ColorGen, XCAFDoc_ColorCurv
+    };
+    const TopoDS_Face candidates[] = {
+        face,
+        TopoDS::Face(face.Located(TopLoc_Location())),
+        TopoDS::Face(face.Moved(shape.Location().Inverted())),
+    };
+    for (const TopoDS_Face& candidate : candidates) {
+        for (const XCAFDoc_ColorType type : types) {
+            if (document->colorTool->GetColor(candidate, type, color)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
-std::string label_material_name(const TDF_Label& label)
+std::string geometry_key(const TopoDS_Shape& shape)
 {
-    Handle(TDataStd_TreeNode) node;
-    if (!label.FindAttribute(XCAFDoc::MaterialRefGUID(), node) || !node->HasFather()) {
-        return {};
+    if (shape.IsNull() || shape.TShape().IsNull()) return {};
+    std::ostringstream key;
+    key << std::hex << reinterpret_cast<std::uintptr_t>(shape.TShape().get())
+        << ":" << static_cast<int>(shape.Orientation());
+    return key.str();
+}
+
+std::string transform_json(const TopoDS_Shape& shape)
+{
+    const gp_Trsf transform = shape.IsNull()
+                                  ? gp_Trsf()
+                                  : shape.Location().Transformation();
+    std::ostringstream json;
+    json << std::setprecision(12) << "[";
+    bool first = true;
+    for (int column = 1; column <= 4; ++column) {
+        for (int row = 1; row <= 4; ++row) {
+            if (!first) json << ",";
+            first = false;
+            double value = (row == 4)
+                               ? (column == 4 ? 1.0 : 0.0)
+                               : (column == 4 ? transform.Value(row, 4) : 0.0);
+            if (row <= 3 && column <= 3) {
+                value = transform.Value(row, column);
+            } else if (row <= 3 && column == 4) {
+                value = transform.Value(row, 4);
+            }
+            json << value;
+        }
     }
-    const TDF_Label materialLabel = node->Father()->Label();
-    Handle(XCAFDoc_Material) material;
-    if (!materialLabel.FindAttribute(XCAFDoc_Material::GetID(), material)) {
-        return {};
-    }
-    if (material->GetName().IsNull()) {
-        return {};
-    }
-    return material->GetName()->ToCString();
+    json << "]";
+    return json.str();
 }
 
 std::string build_node_json(av_document* document,
                             const TDF_Label& displayLabel,
+                            const TDF_Label& colorLabel,
+                            const double* colorOverride,
                             const TopoDS_Shape& nodeShape,
                             const TopLoc_Location& childParentLoc,
                             const std::string& id,
@@ -240,45 +327,41 @@ std::string build_node_json(av_document* document,
          << "\",\"kind\":\"" << (hasChildren ? "assembly" : "part") << "\"";
 
     double color[3];
-    if (label_color(displayLabel, color)) {
-        json << ",\"color\":[" << color[0] << "," << color[1] << "," << color[2] << "]";
+    bool hasColor = false;
+    if (colorOverride) {
+        std::copy(colorOverride, colorOverride + 3, color);
+        hasColor = true;
+    } else {
+        hasColor = label_color(colorLabel, color)
+                || (!colorLabel.IsEqual(displayLabel) && label_color(displayLabel, color));
     }
-
-    double bounds[6];
-    if (add_bounds(nodeShape, bounds)) {
-        json << ",\"bounds\":{\"min\":[" << bounds[0] << "," << bounds[1] << "," << bounds[2]
-             << "],\"max\":[" << bounds[3] << "," << bounds[4] << "," << bounds[5] << "]}";
+    if (hasColor) {
+        json << ",\"color\":[" << color[0] << "," << color[1] << "," << color[2] << "]";
     }
 
     if (!hasChildren) {
         ++partCount;
-        const double densityGPerMM3 = XCAFDoc_MaterialTool::GetDensityForShape(displayLabel);
-        const std::string material = label_material_name(displayLabel);
-        GProp_GProps volumeProperties;
-        BRepGProp::VolumeProperties(nodeShape, volumeProperties);
-        const double volume = std::abs(volumeProperties.Mass());
-        if (!material.empty()) {
-            json << ",\"material\":\"" << json_escape(material) << "\"";
+        const std::string key = geometry_key(nodeShape);
+        if (!key.empty()) {
+            json << ",\"geometryKey\":\"" << key << "\"";
         }
-        if (densityGPerMM3 > 0.0) {
-            json << ",\"density\":" << densityGPerMM3 * 1000.0;
-        }
-        if (volume > 0.0) {
-            json << ",\"volume\":" << volume;
-            if (densityGPerMM3 > 0.0) {
-                json << ",\"mass\":" << volume * densityGPerMM3;
-            }
-        }
+        json << ",\"transform\":" << transform_json(nodeShape);
         json << "}";
         return json.str();
     }
 
     json << ",\"children\":[";
+    struct ChildVisual {
+        TDF_Label component;
+        TDF_Label display;
+        std::string family;
+        bool hasColor = false;
+        double color[3] = {1.0, 1.0, 1.0};
+    };
+    std::vector<ChildVisual> childVisuals;
+    childVisuals.reserve(static_cast<size_t>(components.Length()));
     for (int i = 1; i <= components.Length(); ++i) {
-        if (i > 1) json << ",";
         const TDF_Label component = components.Value(i);
-        const std::string childId = id + "/" + std::to_string(i - 1);
-
         TDF_Label componentDisplay = component;
         if (XCAFDoc_ShapeTool::IsReference(component)) {
             TDF_Label referred;
@@ -286,6 +369,20 @@ std::string build_node_json(av_document* document,
                 componentDisplay = referred;
             }
         }
+        ChildVisual visual;
+        visual.component = component;
+        visual.display = componentDisplay;
+        visual.family = numbered_part_family(label_name(componentDisplay));
+        visual.hasColor = label_color(component, visual.color)
+                       || label_color(componentDisplay, visual.color);
+        childVisuals.push_back(visual);
+    }
+
+    for (int i = 1; i <= components.Length(); ++i) {
+        if (i > 1) json << ",";
+        const ChildVisual& visual = childVisuals[static_cast<size_t>(i - 1)];
+        const TDF_Label component = visual.component;
+        const std::string childId = id + "/" + std::to_string(i - 1);
 
         const TopLoc_Location componentLoc = XCAFDoc_ShapeTool::GetLocation(component);
         const TopoDS_Shape componentLocal = XCAFDoc_ShapeTool::GetShape(component);
@@ -295,8 +392,26 @@ std::string build_node_json(av_document* document,
         document->shapes[childId] = componentWorld;
         document->labels[childId] = component;
 
+        const double* colorOverride = nullptr;
+        double familyColor[3];
+        if (visual.hasColor && is_white_color(visual.color) && !visual.family.empty()) {
+            for (const ChildVisual& sibling : childVisuals) {
+                if (&sibling == &visual
+                    || sibling.family != visual.family
+                    || !sibling.hasColor
+                    || is_white_color(sibling.color)) {
+                    continue;
+                }
+                std::copy(sibling.color, sibling.color + 3, familyColor);
+                colorOverride = familyColor;
+                break;
+            }
+        }
+
         json << build_node_json(document,
-                                componentDisplay,
+                                visual.display,
+                                component,
+                                colorOverride,
                                 componentWorld,
                                 nextParentLoc,
                                 childId,
@@ -472,6 +587,14 @@ av_document* av_document_open_step(const char* path,
         STEPCAFControl_Reader reader;
         reader.SetNameMode(true);
         reader.SetColorMode(true);
+        reader.SetLayerMode(false);
+        reader.SetPropsMode(false);
+        reader.SetMetaMode(false);
+        reader.SetProductMetaMode(false);
+        reader.SetSHUOMode(false);
+        reader.SetGDTMode(false);
+        reader.SetMatMode(false);
+        reader.SetViewMode(false);
 
         const IFSelect_ReturnStatus status = reader.ReadFile(path);
         if (status != IFSelect_RetDone) {
@@ -485,14 +608,7 @@ av_document* av_document_open_step(const char* path,
             return nullptr;
         }
 
-        auto* result = new av_document();
-        result->document = document;
-        result->shapeTool = XCAFDoc_DocumentTool::ShapeTool(document->Main());
-        result->colorTool = XCAFDoc_DocumentTool::ColorTool(document->Main());
-        result->cancelled.store(false);
-        result->name = path;
-        if (options) result->options = *options;
-
+        av_document* result = make_document(document, options, path);
         set_error(error, AV_OK, "ok");
         return result;
     } catch (const std::exception& exception) {
@@ -504,8 +620,80 @@ av_document* av_document_open_step(const char* path,
     }
 }
 
+av_document* av_document_open_xbf(const char* path,
+                                  const av_tessellation_options* options,
+                                  av_error* error)
+{
+    if (!path || !*path) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "empty XBF path");
+        return nullptr;
+    }
+
+    try {
+        Handle(TDocStd_Application) application = xbf_application();
+        Handle(TDocStd_Document) document;
+        const PCDM_ReaderStatus status = application->Open(
+            TCollection_ExtendedString(path, true), document);
+        if (status != PCDM_RS_OK || document.IsNull()) {
+            set_error(error, AV_ERR_OPEN_FAILED, "XBF cache could not be opened");
+            return nullptr;
+        }
+
+        av_document* result = make_document(document, options, path);
+        result->xbfManaged = true;
+        set_error(error, AV_OK, "ok");
+        return result;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_OPEN_FAILED, exception.what());
+        return nullptr;
+    } catch (...) {
+        set_error(error, AV_ERR_OPEN_FAILED, "unknown OCCT exception while opening XBF");
+        return nullptr;
+    }
+}
+
+int av_document_save_xbf(av_document* document,
+                         const char* path,
+                         av_error* error)
+{
+    if (!document || !path || !*path) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "invalid XBF save arguments");
+        return 0;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        Handle(TDocStd_Application) application = xbf_application();
+        document->document->Open(application);
+        document->document->ChangeStorageFormat("BinXCAF");
+        const PCDM_StoreStatus status = application->SaveAs(
+            document->document, TCollection_ExtendedString(path, true));
+        if (status != PCDM_SS_OK) {
+            set_error(error, AV_ERR_OPEN_FAILED, "XBF cache could not be saved");
+            return 0;
+        }
+        document->xbfManaged = true;
+        set_error(error, AV_OK, "ok");
+        return 1;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_OPEN_FAILED, exception.what());
+        return 0;
+    } catch (...) {
+        set_error(error, AV_ERR_OPEN_FAILED, "unknown OCCT exception while saving XBF");
+        return 0;
+    }
+}
+
 void av_document_close(av_document* document)
 {
+    if (!document) return;
+    if (document->xbfManaged) {
+        try {
+            xbf_application()->Close(document->document);
+        } catch (...) {
+            // Destructors must not propagate OCCT exceptions through the C ABI.
+        }
+    }
     delete document;
 }
 
@@ -552,6 +740,19 @@ char* av_document_tree_json(av_document* document, av_error* error)
         }
         document->shapes["root"] = compound;
 
+        Bnd_Box modelBounds;
+        BRepBndLib::Add(compound, modelBounds);
+        if (!modelBounds.IsVoid()) {
+            double xmin, ymin, zmin, xmax, ymax, zmax;
+            modelBounds.Get(xmin, ymin, zmin, xmax, ymax, zmax);
+            const double dx = xmax - xmin;
+            const double dy = ymax - ymin;
+            const double dz = zmax - zmin;
+            const double diagonal = std::sqrt(dx * dx + dy * dy + dz * dz);
+            document->effectiveLinearDeflection = std::max(
+                document->options.linear_deflection, diagonal * 0.00025);
+        }
+
         int partCount = 0;
         std::ostringstream json;
         json << "{\"id\":\"root\",\"name\":\"Model\",\"kind\":\"assembly\",\"children\":[";
@@ -561,6 +762,8 @@ char* av_document_tree_json(av_document* document, av_error* error)
             const TopoDS_Shape rootShape = XCAFDoc_ShapeTool::GetShape(roots.Value(i));
             json << build_node_json(document,
                                     roots.Value(i),
+                                    roots.Value(i),
+                                    nullptr,
                                     rootShape,
                                     rootShape.Location(),
                                     id,
@@ -587,6 +790,51 @@ char* av_document_tree_json(av_document* document, av_error* error)
     }
 }
 
+int av_document_mesh_all(av_document* document, av_error* error)
+{
+    if (!document) {
+        set_error(error, AV_ERR_INVALID_ARGUMENT, "null document");
+        return 0;
+    }
+
+    try {
+        std::lock_guard<std::mutex> lock(document->mutex);
+        const auto rootIt = document->shapes.find("root");
+        if (rootIt == document->shapes.end() || rootIt->second.IsNull()) {
+            set_error(error, AV_ERR_INVALID_ARGUMENT, "tree has not been initialized");
+            return 0;
+        }
+        if (document->cancelled.load()) {
+            set_error(error, AV_ERR_CANCELLED, "mesh preparation cancelled");
+            return 0;
+        }
+
+        BRepMesh_IncrementalMesh mesher(rootIt->second,
+                                        document->effectiveLinearDeflection,
+                                        false,
+                                        document->options.angular_deflection,
+                                        document->options.parallel != 0);
+        if (!mesher.IsDone()) {
+            set_error(error, AV_ERR_PARSE_FAILED, "OCCT mesh preparation did not complete");
+            return 0;
+        }
+        document->preMeshed = true;
+        if (document->cancelled.load()) {
+            document->preMeshed = false;
+            set_error(error, AV_ERR_CANCELLED, "mesh preparation cancelled");
+            return 0;
+        }
+        set_error(error, AV_OK, "ok");
+        return 1;
+    } catch (const std::exception& exception) {
+        set_error(error, AV_ERR_PARSE_FAILED, exception.what());
+        return 0;
+    } catch (...) {
+        set_error(error, AV_ERR_PARSE_FAILED, "unknown OCCT exception during mesh preparation");
+        return 0;
+    }
+}
+
 int av_document_tessellate(av_document* document,
                            const char* node_id,
                            const char* out_path,
@@ -606,11 +854,14 @@ int av_document_tessellate(av_document* document,
         }
 
         const TopoDS_Shape& shape = shapeIt->second;
-        BRepMesh_IncrementalMesh mesher(shape,
-                                        document->options.linear_deflection,
-                                        false,
-                                        document->options.angular_deflection,
-                                        document->options.parallel != 0);
+        const TopLoc_Location inverseShapeLocation = shape.Location().Inverted();
+        if (!document->preMeshed) {
+            BRepMesh_IncrementalMesh mesher(shape,
+                                            document->effectiveLinearDeflection,
+                                            false,
+                                            document->options.angular_deflection,
+                                            document->options.parallel != 0);
+        }
 
         struct FaceRange {
             uint32_t first;
@@ -637,7 +888,8 @@ int av_document_tessellate(av_document* document,
                 continue;
             }
 
-            const gp_Trsf transform = location.Transformation();
+            const TopLoc_Location localLocation = inverseShapeLocation * location;
+            const gp_Trsf transform = localLocation.Transformation();
             const int nodeCount = triangulation->NbNodes();
             positions.reserve(positions.size() + static_cast<size_t>(nodeCount) * 3);
             for (int i = 1; i <= nodeCount; ++i) {
@@ -659,23 +911,15 @@ int av_document_tessellate(av_document* document,
             }
 
             uint32_t packedColor = 0;
-            if (document->colorTool) {
-                Quantity_Color color;
-                const XCAFDoc_ColorType colorTypes[] = {
-                    XCAFDoc_ColorSurf, XCAFDoc_ColorGen, XCAFDoc_ColorCurv
+            Quantity_Color color;
+            if (face_color(document, face, shape, color)) {
+                const auto channel = [](double value) {
+                    return static_cast<uint32_t>(std::lround(
+                        std::max(0.0, std::min(1.0, value)) * 255.0));
                 };
-                for (const XCAFDoc_ColorType type : colorTypes) {
-                    if (document->colorTool->GetColor(face, type, color)) {
-                        const auto channel = [](double value) {
-                            return static_cast<uint32_t>(std::lround(
-                                std::max(0.0, std::min(1.0, value)) * 255.0));
-                        };
-                        packedColor = (channel(color.Red()) << 24) |
-                                      (channel(color.Green()) << 16) |
-                                      (channel(color.Blue()) << 8) | 0xFF;
-                        break;
-                    }
-                }
+                packedColor = (channel(color.Red()) << 24) |
+                              (channel(color.Green()) << 16) |
+                              (channel(color.Blue()) << 8) | 0xFF;
             }
             faces.push_back({firstTriangle,
                              static_cast<uint32_t>(triangulation->NbTriangles()),
@@ -737,9 +981,10 @@ char* av_document_edges_json(av_document* document,
             set_error(error, AV_ERR_INVALID_ARGUMENT, "edge node not found");
             return nullptr;
         }
+        const gp_Trsf inverseShapeTransform = shapeIt->second.Location().Inverted().Transformation();
 
         std::ostringstream json;
-        json << std::setprecision(12);
+        json << std::setprecision(6);
         json << "{\"edges\":[";
         int edgeIndex = 0;
         bool firstEdge = true;
@@ -752,17 +997,37 @@ char* av_document_edges_json(av_document* document,
             GProp_GProps properties;
             BRepGProp::LinearProperties(edge, properties);
             BRepAdaptor_Curve curve(edge);
-            GCPnts_UniformAbscissa sampler(curve, 8);
+            // GCPnts_UniformAbscissa takes a point count, not a segment count.
+            // A straight edge needs two points or it cannot form a pickable
+            // segment in the viewer.
+            const int samplePoints = curve.GetType() == GeomAbs_Line ? 2 : 6;
+            GCPnts_UniformAbscissa sampler(curve, samplePoints);
             if (!firstEdge) json << ",";
             firstEdge = false;
-            json << "{\"i\":" << edgeIndex << ",\"length\":" << std::abs(properties.Mass())
-                 << ",\"points\":[";
-            if (sampler.IsDone()) {
+            json << "{\"i\":" << edgeIndex << ",\"length\":" << std::abs(properties.Mass());
+            if (curve.GetType() == GeomAbs_Circle) {
+                const gp_Circ circle = curve.Circle();
+                const gp_Pnt center = circle.Location().Transformed(inverseShapeTransform);
+                const double radius = circle.Radius() * std::abs(inverseShapeTransform.ScaleFactor());
+                json << ",\"center\":[" << center.X() << "," << center.Y() << ","
+                     << center.Z() << "],\"radius\":" << radius;
+            }
+            json << ",\"points\":[";
+            bool wrotePoint = false;
+            if (sampler.IsDone() && sampler.NbPoints() >= 2) {
                 for (int i = 1; i <= sampler.NbPoints(); ++i) {
                     if (i > 1) json << ",";
-                    const gp_Pnt point = curve.Value(sampler.Parameter(i));
+                    const gp_Pnt point = curve.Value(sampler.Parameter(i))
+                                             .Transformed(inverseShapeTransform);
                     json << "[" << point.X() << "," << point.Y() << "," << point.Z() << "]";
+                    wrotePoint = true;
                 }
+            }
+            if (!wrotePoint) {
+                const gp_Pnt first = curve.Value(curve.FirstParameter()).Transformed(inverseShapeTransform);
+                const gp_Pnt last = curve.Value(curve.LastParameter()).Transformed(inverseShapeTransform);
+                json << "[" << first.X() << "," << first.Y() << "," << first.Z() << "],"
+                     << "[" << last.X() << "," << last.Y() << "," << last.Z() << "]";
             }
             json << "]}";
         }
@@ -1090,12 +1355,9 @@ char* av_document_section_json(av_document* document,
                                 const int knotCount = exact->NbKnots();
                                 if (poleCount > 1 && poleCount <= 512 && knotCount <= 1024 &&
                                     exact->Degree() >= 1) {
-                                    NCollection_Array1<gp_Pnt> poles(1, poleCount);
-                                    exact->Poles(poles);
-                                    NCollection_Array1<double> knotValues(1, knotCount);
-                                    exact->Knots(knotValues);
-                                    NCollection_Array1<int> multiplicities(1, knotCount);
-                                    exact->Multiplicities(multiplicities);
+                                    const NCollection_Array1<gp_Pnt>& poles = exact->Poles();
+                                    const NCollection_Array1<double>& knotValues = exact->Knots();
+                                    const NCollection_Array1<int>& multiplicities = exact->Multiplicities();
 
                                     SectionPrimitive primitive;
                                     primitive.type = "spline";
@@ -1113,10 +1375,11 @@ char* av_document_section_json(av_document* document,
                                         primitive.points.push_back(uv);
                                     }
                                     if (primitive.rational) {
-                                        NCollection_Array1<double> weights(1, poleCount);
-                                        exact->Weights(weights);
-                                        for (int i = 1; i <= poleCount; ++i) {
-                                            primitive.weights.push_back(weights(i));
+                                        const NCollection_Array1<double>* weights = exact->Weights();
+                                        if (weights != nullptr) {
+                                            for (int i = 1; i <= poleCount; ++i) {
+                                                primitive.weights.push_back((*weights)(i));
+                                            }
                                         }
                                     }
                                     loopPrimitives.push_back(std::move(primitive));

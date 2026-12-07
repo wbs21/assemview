@@ -436,7 +436,7 @@ OCCT 是 **LGPL-2.1 + OCCT exception**。
 | iOS 静态链接 | LGPL §6 要求可重链接材料；准备源码/目标文件/构建脚本，或使用动态 framework |
 | iOS 动态 framework | 更容易合规，但注意签名/嵌套 framework |
 | Android `.so` | 动态链接，合规相对简单 |
-| 开源 MIT | 源码公开降低压力，但仍需附 OCCT 许可证 |
+| 开源 GPL-3.0-only | 源码公开；闭源分叉分发不合规；仍需附 OCCT 许可证 |
 | 闭源商业 | 购买 OCCT 商业许可，或严格合规 |
 | App Store | 原生 OCCT + SwiftUI + 文件关联，降低“WebView 壳”风险 |
 | 隐私 | 不采集数据；文件选择用 document picker；提供隐私清单 |

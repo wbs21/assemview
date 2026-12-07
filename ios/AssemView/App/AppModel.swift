@@ -4,28 +4,7 @@ import UIKit
 import CoreText
 import CryptoKit
 
-enum DisplayMode: String, CaseIterable, Identifiable {
-    case shadedEdges
-    case wireframe
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .shadedEdges: L10n.text("Shaded + Edges")
-        case .wireframe: L10n.text("Wireframe")
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .shadedEdges: "cube.fill"
-        case .wireframe: "grid"
-        }
-    }
-}
-
-enum MeasurementMode: String, CaseIterable, Identifiable {
+enum MeasurementMode: String, CaseIterable, Identifiable, Codable {
     case distance
     case angle
     case edge
@@ -51,6 +30,26 @@ enum SectionAxis: String, CaseIterable, Identifiable {
     var title: String { L10n.text(rawValue.uppercased()) }
 }
 
+enum SnapMode: String, CaseIterable, Identifiable {
+    case auto
+    case nearest
+    case endpoint
+    case midpoint
+    case center
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .auto: L10n.text("Auto")
+        case .nearest: L10n.text("Nearest")
+        case .endpoint: L10n.text("Endpoint")
+        case .midpoint: L10n.text("Midpoint")
+        case .center: L10n.text("Center")
+        }
+    }
+}
+
 struct NodeBounds: Hashable, Decodable, Sendable {
     let min: [Double]
     let max: [Double]
@@ -67,12 +66,43 @@ struct AssemblyNode: Identifiable, Hashable, Decodable, Sendable {
     let density: Double?
     let volume: Double?
     let mass: Double?
+    let geometryKey: String?
+    let transform: [Double]?
+
+    init(
+        id: String,
+        name: String,
+        kind: String,
+        children: [AssemblyNode]?,
+        color: [Double]?,
+        bounds: NodeBounds?,
+        material: String?,
+        density: Double?,
+        volume: Double?,
+        mass: Double?,
+        geometryKey: String? = nil,
+        transform: [Double]? = nil
+    ) {
+        self.id = id
+        self.name = name
+        self.kind = kind
+        self.children = children
+        self.color = color
+        self.bounds = bounds
+        self.material = material
+        self.density = density
+        self.volume = volume
+        self.mass = mass
+        self.geometryKey = geometryKey
+        self.transform = transform
+    }
 
     var isPart: Bool { kind == "part" }
 }
 
 struct Measurement: Identifiable, Equatable {
     let id = UUID()
+    let sourceID: String?
     let value: Double
     let unit: String
     let exact: Bool
@@ -84,8 +114,10 @@ struct Measurement: Identifiable, Equatable {
         unit: String,
         exact: Bool,
         angle: Double? = nil,
-        mode: MeasurementMode = .distance
+        mode: MeasurementMode = .distance,
+        sourceID: String? = nil
     ) {
+        self.sourceID = sourceID
         self.value = value
         self.unit = unit
         self.exact = exact
@@ -111,22 +143,75 @@ struct Measurement: Identifiable, Equatable {
     }
 }
 
-struct MeasurementRecord: Identifiable, Equatable {
+struct MeasurementRecord: Identifiable, Equatable, Codable {
     let id: String
+    let name: String
     let mode: MeasurementMode
     let value: Double
     let unit: String
     let angle: Double?
     let exact: Bool
+    let createdAt: Date
+
+    init(
+        id: String,
+        name: String = "",
+        mode: MeasurementMode,
+        value: Double,
+        unit: String,
+        angle: Double?,
+        exact: Bool,
+        createdAt: Date = .now
+    ) {
+        self.id = id
+        self.name = name
+        self.mode = mode
+        self.value = value
+        self.unit = unit
+        self.angle = angle
+        self.exact = exact
+        self.createdAt = createdAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, mode, value, unit, angle, exact, createdAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        mode = try container.decode(MeasurementMode.self, forKey: .mode)
+        value = try container.decode(Double.self, forKey: .value)
+        unit = try container.decode(String.self, forKey: .unit)
+        angle = try container.decodeIfPresent(Double.self, forKey: .angle)
+        exact = try container.decode(Bool.self, forKey: .exact)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? .distantPast
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(mode, forKey: .mode)
+        try container.encode(value, forKey: .value)
+        try container.encode(unit, forKey: .unit)
+        try container.encodeIfPresent(angle, forKey: .angle)
+        try container.encode(exact, forKey: .exact)
+        try container.encode(createdAt, forKey: .createdAt)
+    }
 
     private var hasAngle: Bool {
         mode == .angle && angle != nil
     }
 
     var title: String {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedName.isEmpty { return trimmedName }
         if hasAngle { return L10n.text("Angle") }
         switch mode {
         case .edge: return L10n.text("Edge Length")
+        case .face: return L10n.text("Face Area")
         default: return L10n.text("Distance")
         }
     }
@@ -194,6 +279,7 @@ struct KernelMesh: Sendable {
     let fileName: String
     let color: [Double]?
     let edgesJSON: String?
+    let transform: [Double]?
 }
 
 private struct ViewerMeshPayload: Encodable {
@@ -202,6 +288,7 @@ private struct ViewerMeshPayload: Encodable {
     let url: String
     let color: [Double]?
     let edges: String?
+    let transform: [Double]?
 }
 
 @MainActor
@@ -216,7 +303,8 @@ final class AppModel {
     var isTreePresented = false
     var hidden: Set<String> = []
     var ghosted: Set<String> = []
-    var displayMode: DisplayMode = .shadedEdges
+    private(set) var isolatedNodeID: String?
+    @ObservationIgnored private var hiddenBeforeIsolation: Set<String>?
 
     private let measurements = MeasurementStore()
     @ObservationIgnored private lazy var measurementService = MeasurementService(
@@ -230,22 +318,28 @@ final class AppModel {
     var measurementHistory: [MeasurementRecord] { measurements.history }
     var isMeasuring: Bool { measurements.isMeasuring }
     var measurementMode: MeasurementMode { measurements.mode }
+    var suggestedMeasurementName: String {
+        L10n.format("Measurement %d", measurementHistory.count + 1)
+    }
 
     init() {
         LegacyDataCleanup.runIfNeeded()
         measurementService.onStatus = { [weak self] message in
             self?.status = message
         }
+        measurementService.onSelectionResult = { [weak self] text in
+            self?.bridge.setSelectionMeasurementResult(text)
+        }
         documents.onStart = { [weak self] fileName in
             guard let self else { return }
-            self.lastFileName = fileName
             self.isLoading = true
             self.loadProgress = 0
             self.loadStatus = L10n.format("Opening %@…", fileName)
             self.status = self.loadStatus
         }
-        documents.onTree = { [weak self] treeJSON, root in
+        documents.onTree = { [weak self] treeJSON, root, fingerprint in
             guard let self else { return }
+            self.commitPendingDocument(fingerprint: fingerprint)
             self.applyTree(root: root)
             self.isDemo = false
             self.bridge.beginModel(treeJSON)
@@ -257,6 +351,9 @@ final class AppModel {
             guard let self, let json = self.meshJSON(mesh) else { return }
             self.bridge.addModelPart(json)
         }
+        documents.onPartEdges = { [weak self] id, json in
+            self?.bridge.setPartEdges(id, json: json)
+        }
         documents.onProgress = { [weak self] progress, status in
             guard let self else { return }
             self.loadProgress = progress
@@ -265,6 +362,10 @@ final class AppModel {
         }
         documents.onFinish = { [weak self] cancelled in
             guard let self else { return }
+            if cancelled {
+                self.pendingDocumentURL = nil
+                self.pendingDocumentName = nil
+            }
             self.bridge.endModel()
             self.isLoading = false
             self.loadProgress = 0
@@ -275,6 +376,8 @@ final class AppModel {
         }
         documents.onError = { [weak self] error in
             guard let self else { return }
+            self.pendingDocumentURL = nil
+            self.pendingDocumentName = nil
             self.bridge.endModel()
             self.isLoading = false
             self.loadProgress = 0
@@ -289,12 +392,15 @@ final class AppModel {
     var sectionAxis: SectionAxis = .x
     var sectionOffset: Double = 0.5
     var sectionFlipped = false
-    var isSectionPanelPresented = false
+    var snapMode: SnapMode = .auto
     var isLoading = false
     var loadProgress: Double = 0
     var loadStatus = ""
     let bridge = ViewerBridge()
     private let documents = DocumentSession()
+    private var measurementLogURL: URL?
+    private var pendingDocumentURL: URL?
+    private var pendingDocumentName: String?
     private var kernel: KernelClient { documents.kernel }
 
     private var nodeIndex: [String: AssemblyNode] = [:]
@@ -322,14 +428,17 @@ final class AppModel {
         case let .selection(id):
             selectedNode = id.flatMap(node(id:))
 
-        case let .measurement(value, unit, exact, mode, pending):
+        case let .measurement(id, value, unit, exact, angle, mode, pending):
+            let resolvedMode = mode ?? measurementMode
             let result = Measurement(
                 value: value,
                 unit: unit,
                 exact: exact,
-                mode: mode ?? measurementMode
+                angle: angle,
+                mode: resolvedMode,
+                sourceID: id
             )
-            measurements.apply(result, remember: !pending)
+            measurements.apply(result)
 
         case let .explode(value):
             explode = value
@@ -346,11 +455,11 @@ final class AppModel {
         case let .edgeMeasure(target, edgeIndex):
             measurementService.measureEdge(target, edgeIndex: edgeIndex)
 
-        case let .entityMeasure(a, b, mode):
-            measurementService.measureEntities(a: a, b: b, mode: mode)
+        case let .entityMeasure(a, b, mode, id):
+            measurementService.measureEntities(a: a, b: b, mode: mode, recordID: id)
 
-        case let .measure(a, b, mode):
-            measurementService.measure(a: a, b: b, mode: mode)
+        case let .measure(a, b, mode, id):
+            measurementService.measure(a: a, b: b, mode: mode, recordID: id)
 
         case let .error(text):
             status = text
@@ -438,43 +547,102 @@ final class AppModel {
 
     func showAll() {
         hidden.removeAll()
+        isolatedNodeID = nil
+        hiddenBeforeIsolation = nil
         bridge.showAll()
     }
 
     func isolateSelection() {
         guard let node = selectedNode else { return }
+        if isolatedNodeID == node.id {
+            endIsolation()
+            return
+        }
+        if hiddenBeforeIsolation == nil {
+            hiddenBeforeIsolation = hidden
+        }
         let keep = Set(collectIDs(node))
         let all = Set(nodeIndex.keys)
         hidden = all.subtracting(keep)
+        isolatedNodeID = node.id
         bridge.isolate(node.id)
         status = L10n.format("Isolated: %@", node.name)
     }
 
+    func isIsolated(_ node: AssemblyNode) -> Bool {
+        isolatedNodeID == node.id
+    }
+
+    private func endIsolation() {
+        let restoredHidden = hiddenBeforeIsolation ?? []
+        hidden = restoredHidden
+        isolatedNodeID = nil
+        hiddenBeforeIsolation = nil
+        bridge.showAll()
+        for id in restoredHidden {
+            bridge.setVisibility(id, visible: false)
+        }
+        status = L10n.text("Show All")
+    }
+
     func setExplode(_ value: Double) {
-        explode = min(max(value, 0), 1)
+        let clamped = min(max(value, 0), 1)
+        if clamped > 0 && isSectionEnabled {
+            setSectionEnabled(false)
+        }
+        explode = clamped
         bridge.setExplode(explode)
+    }
+
+    func animateExplode(_ value: Double) {
+        let clamped = min(max(value, 0), 1)
+        if clamped > 0 && isSectionEnabled {
+            setSectionEnabled(false)
+        }
+        explode = clamped
+        bridge.animateExplode(explode)
     }
 
     func toggleExplode() {
         let target: Double = explode > 0.5 ? 0 : 1
+        if target > 0 && isSectionEnabled {
+            setSectionEnabled(false)
+        }
         explode = target
         bridge.animateExplode(target)
     }
 
-    func setDisplayMode(_ mode: DisplayMode) {
-        displayMode = mode
-        bridge.setDisplayMode(mode.rawValue)
-    }
-
     func toggleMeasure() {
         measurements.toggleMeasuring()
+        if measurements.isMeasuring {
+            documents.requestMeasurementEdges()
+        } else {
+            status = L10n.text("Measurement cancelled · saved results remain in the log")
+        }
         bridge.setMeasureMode(measurements.isMeasuring, mode: measurements.mode.rawValue)
+        if measurements.isMeasuring {
+            bridge.setSnapMode(snapMode.rawValue)
+        }
+    }
+
+    func prepareMeasurementData() {
+        documents.requestMeasurementEdges()
     }
 
     func setMeasurementMode(_ mode: MeasurementMode) {
         measurements.setMode(mode)
         if measurements.isMeasuring {
             bridge.setMeasureMode(true, mode: mode.rawValue)
+            if mode == .distance || mode == .angle {
+                bridge.setSnapMode(snapMode.rawValue)
+            }
+        }
+    }
+
+    func setSnapMode(_ mode: SnapMode) {
+        snapMode = mode
+        if measurements.isMeasuring {
+            bridge.setSnapMode(mode.rawValue)
         }
     }
 
@@ -482,13 +650,47 @@ final class AppModel {
         measurements.dismiss()
     }
 
+    func cancelMeasurement() {
+        if measurements.isMeasuring {
+            toggleMeasure()
+        } else {
+            measurements.dismiss()
+            bridge.clearMeasurement()
+            status = L10n.text("Measurement cancelled · saved results remain in the log")
+        }
+    }
+
+    @discardableResult
+    func saveCurrentMeasurement(named name: String) -> Bool {
+        guard let record = measurements.saveCurrentMeasurement(named: name) else { return false }
+        if persistMeasurementHistory() {
+            status = L10n.format("Measurement saved: %@", record.title)
+        } else {
+            status = L10n.text("Measurement saved, but the history log could not be written")
+        }
+        return true
+    }
+
+    func startAdditionalMeasurement() {
+        guard isMeasuring, measurementMode == .distance else { return }
+        measurements.dismiss()
+        bridge.clearMeasurement()
+        bridge.beginDistanceMeasurement()
+    }
+
     func clearMeasurement() {
         measurements.clear()
+        if !persistMeasurementHistory() {
+            status = L10n.text("Measurement history could not be updated")
+        }
         bridge.clearMeasurement()
     }
 
     func removeHistoryRecord(_ record: MeasurementRecord) {
         measurements.remove(record)
+        if !persistMeasurementHistory() {
+            status = L10n.text("Measurement history could not be updated")
+        }
     }
 
     func exportHistoryPDF() async -> URL? {
@@ -515,19 +717,38 @@ final class AppModel {
         documents.cancel()
     }
 
+    func toggleSection() {
+        if isSectionEnabled {
+            setSectionEnabled(false)
+        } else {
+            sectionAxis = .x
+            sectionOffset = 0.5
+            sectionFlipped = false
+            setSectionEnabled(true)
+        }
+    }
+
     func setSectionEnabled(_ enabled: Bool) {
         isSectionEnabled = enabled
+        if enabled && explode != 0 {
+            explode = 0
+            bridge.setExplode(0)
+        }
         applySection()
     }
 
     func setSectionAxis(_ axis: SectionAxis) {
-        sectionAxis = axis
+        if sectionAxis != axis {
+            sectionAxis = axis
+            sectionOffset = 0.5
+            sectionFlipped = false
+        }
         applySection()
     }
 
-    func setSectionOffset(_ value: Double) {
+    func setSectionOffset(_ value: Double, rebuildCaps: Bool = true) {
         sectionOffset = min(max(value, 0), 1)
-        applySection()
+        applySection(rebuildCaps: rebuildCaps)
     }
 
     func flipSection() {
@@ -543,12 +764,13 @@ final class AppModel {
         applySection()
     }
 
-    private func applySection() {
+    private func applySection(rebuildCaps: Bool = true) {
         bridge.setSection(
             enabled: isSectionEnabled,
             axis: sectionAxis.rawValue,
             offset: sectionOffset,
-            flipped: sectionFlipped
+            flipped: sectionFlipped,
+            rebuildCaps: rebuildCaps
         )
     }
 
@@ -590,11 +812,21 @@ final class AppModel {
         bridge.resetView()
     }
 
+    func open(url: URL) {
+        pendingDocumentURL = url
+        pendingDocumentName = url.lastPathComponent
+        isHistoryPresented = false
+        measurements.stopMeasuring()
+        bridge.clearMeasurement()
+        bridge.setMeasureMode(false, mode: measurements.mode.rawValue)
+        documents.open(url: url)
+    }
+
     func handlePickedFile(_ result: Result<[URL], Error>) {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            documents.open(url: url)
+            open(url: url)
         case .failure(let error):
             status = L10n.format("Unable to open file: %@", error.localizedDescription)
         }
@@ -606,7 +838,8 @@ final class AppModel {
             name: mesh.name,
             url: mesh.url,
             color: mesh.color?.count == 3 ? mesh.color : nil,
-            edges: mesh.edgesJSON
+            edges: mesh.edgesJSON,
+            transform: mesh.transform?.count == 16 ? mesh.transform : nil
         )
         do {
             let data = try JSONEncoder().encode(payload)
@@ -617,16 +850,47 @@ final class AppModel {
         }
     }
 
+    @discardableResult
+    private func persistMeasurementHistory() -> Bool {
+        MeasurementLogStore.save(measurementHistory, to: measurementLogURL)
+    }
+
+    private func commitPendingDocument(fingerprint: String) {
+        guard let url = pendingDocumentURL else { return }
+        let logURL = MeasurementLogStore.logURL(
+            fileName: pendingDocumentName,
+            fingerprint: fingerprint
+        )
+        var records = MeasurementLogStore.load(from: logURL)
+        if records.isEmpty,
+           let legacyURL = MeasurementLogStore.legacyLogURL(for: url) {
+            let legacyRecords = MeasurementLogStore.load(from: legacyURL)
+            if !legacyRecords.isEmpty {
+                records = legacyRecords
+                MeasurementLogStore.save(legacyRecords, to: logURL)
+            }
+        }
+        measurementLogURL = logURL
+        measurements.replaceHistory(records)
+        if let name = pendingDocumentName {
+            lastFileName = name
+        }
+        pendingDocumentURL = nil
+        pendingDocumentName = nil
+    }
+
     private func applyTree(root: AssemblyNode) {
         measurementService.reset()
         roots = [root]
         nodeIndex = [:]
         index(root)
         selectedNode = nil
-        measurements.clear()
+        measurements.resetPresentation()
         explode = 0
         hidden.removeAll()
         ghosted.removeAll()
+        isolatedNodeID = nil
+        hiddenBeforeIsolation = nil
         isSectionEnabled = false
         sectionAxis = .x
         sectionOffset = 0.5

@@ -5,9 +5,20 @@ import UniformTypeIdentifiers
 struct ViewportView: View {
     @Bindable var model: AppModel
     @State private var showImporter = false
+    @State private var isExplodeControlVisible = false
+    @State private var measurementName = ""
+    @State private var isNamingMeasurement = false
+    @State private var isSaveButtonActive = false
+    @State private var isMeasurementHistoryExpanded = false
+    @State private var isAboutPresented = false
 
     private var isPhone: Bool {
         UIDevice.current.userInterfaceIdiom == .phone
+    }
+
+    private enum TopActionIcon {
+        case system(String)
+        case asset(String)
     }
 
     var body: some View {
@@ -28,8 +39,15 @@ struct ViewportView: View {
                 bottomArea
             }
             .padding(.horizontal, 14)
-            .padding(.top, 8)
-            .padding(.bottom, 22)
+            .padding(.top, isPhone ? 0 : 8)
+            .padding(.bottom, isPhone ? 0 : 22)
+
+            rightOverlayControls
+
+            if !model.isTreePresented,
+               model.isMeasuring || !model.measurementHistory.isEmpty {
+                measurementHistorySidebar
+            }
 
             if model.isLoading {
                 loadingOverlay
@@ -37,16 +55,39 @@ struct ViewportView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.black)
-        .sheet(isPresented: $model.isSectionPanelPresented) {
-            SectionPanel(model: model)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
-        }
+        .background(
+            RadialGradient(
+                colors: [
+                    Color(red: 0.204, green: 0.275, blue: 0.361),
+                    Color(red: 0.125, green: 0.173, blue: 0.231),
+                    Color(red: 0.063, green: 0.090, blue: 0.133)
+                ],
+                center: .center,
+                startRadius: 12,
+                endRadius: 720
+            )
+            .ignoresSafeArea()
+        )
         .sheet(isPresented: $model.isHistoryPresented) {
             MeasurementHistoryPanel(model: model)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: $isAboutPresented) {
+            AboutView()
+        }
+        .alert("Save Measurement", isPresented: $isNamingMeasurement) {
+            TextField("Measurement name", text: $measurementName)
+            Button("Cancel", role: .cancel) {
+                isSaveButtonActive = false
+            }
+            Button("Save") {
+                model.saveCurrentMeasurement(named: measurementName)
+                isSaveButtonActive = false
+            }
+            .disabled(measurementName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } message: {
+            Text("Give this measurement a name before saving it to the history log.")
         }
         .sheet(isPresented: $model.isScreenshotPresented, onDismiss: {
             model.screenshotImage = nil
@@ -163,111 +204,152 @@ struct ViewportView: View {
 
     private var topBar: some View {
         HStack(spacing: 8) {
-            statusPill
-            Spacer(minLength: 4)
-
-            if !isPhone {
-                iconButton("square.3.layers.3d", label: "Tree") {
-                    toggleTree()
-                }
-                iconButton("viewfinder", label: "Fit") {
-                    model.frameAll()
-                }
-                iconButton("folder", label: "Open") {
-                    showImporter = true
-                }
+            if isPhone {
+                topPrimaryActions
+                    .frame(maxWidth: .infinity)
+            } else {
+                topSecondaryActions
+                Spacer(minLength: 4)
+                topPrimaryActions
             }
+        }
+    }
 
-            iconButton("list.bullet.rectangle", label: "Inspection Report") {
-                model.isHistoryPresented = true
+    private var topPrimaryActions: some View {
+        topActionGroup {
+            topActionButton(.system("square.3.layers.3d"), title: "Tree") {
+                toggleTree()
             }
-            displayMenu
-            measureButton
-            iconButton("camera", label: "Screenshot") {
+            topActionDivider
+            topActionButton(
+                .system("ruler"),
+                title: model.isMeasuring ? "Cancel Measuring" : "Measure",
+                accessibilityLabel: model.isMeasuring ? "Stop Measuring" : "Measure",
+                active: model.isMeasuring
+            ) {
+                model.toggleMeasure()
+            }
+            topActionDivider
+            topActionButton(.system("camera"), title: "Screenshot") {
                 model.captureScreenshot()
             }
-            iconButton("scissors", label: "Section") {
-                model.isSectionPanelPresented = true
-            }
-        }
-    }
-
-    private var statusPill: some View {
-        HStack(spacing: 7) {
-            Circle()
-                .fill(model.isDemo ? Color.orange : Color.green)
-                .frame(width: 7, height: 7)
-            Text(model.status)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.primary.opacity(0.9))
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.08), lineWidth: 0.5))
-        .accessibilityElement(children: .combine)
-    }
-
-    private var displayMenu: some View {
-        Menu {
-            ForEach(DisplayMode.allCases) { mode in
-                Button {
-                    model.setDisplayMode(mode)
-                } label: {
-                    Label(mode.title, systemImage: mode.icon)
+            topActionDivider
+            topActionButton(
+                .asset("SectionCutIcon"),
+                title: "Section",
+                active: model.isSectionEnabled
+            ) {
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    model.toggleSection()
+                    if model.isSectionEnabled {
+                        isExplodeControlVisible = false
+                    }
                 }
             }
-        } label: {
-            iconLabel("cube")
         }
-        .accessibilityLabel(Text("Display"))
     }
 
-    private var measureButton: some View {
-        Button {
-            model.toggleMeasure()
-        } label: {
-            Image(systemName: "ruler")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(model.isMeasuring ? Color.black : Color.primary)
-                .frame(width: 40, height: 40)
-                .background(
-                    model.isMeasuring ? Color.accentColor : Color.clear,
-                    in: Circle()
-                )
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.08), lineWidth: 0.5))
+    private var topSecondaryActions: some View {
+        topActionGroup {
+            topActionButton(.system("folder"), title: "Open") {
+                showImporter = true
+            }
+            topActionDivider
+            topActionButton(.system("square.and.arrow.up"), title: "Export") {
+                model.isHistoryPresented = true
+            }
+            topActionDivider
+            topActionButton(
+                .system("arrow.up.and.down.and.arrow.left.and.right"),
+                title: "Explode",
+                active: isExplodeControlVisible
+            ) {
+                toggleExplodeControl()
+            }
+            topActionDivider
+            topActionButton(.system("viewfinder"), title: "Fit") {
+                model.frameAll()
+            }
+            topActionDivider
+            topActionButton(.system("info.circle"), title: "About") {
+                isAboutPresented = true
+            }
+        }
+    }
+
+    private func topActionGroup<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        HStack(spacing: 0) {
+            content()
+        }
+        .padding(4)
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .opacity(0.42)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(Color.black.opacity(0.06))
+            }
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(.white.opacity(0.11), lineWidth: 0.5)
+        )
+        .shadow(color: .black.opacity(0.26), radius: 18, y: 7)
+    }
+
+    private var topActionDivider: some View {
+        Rectangle()
+            .fill(.white.opacity(0.1))
+            .frame(width: 0.5, height: 27)
+            .padding(.horizontal, 2)
+            .accessibilityHidden(true)
+    }
+
+    private func topActionButton(
+        _ icon: TopActionIcon,
+        title: LocalizedStringKey,
+        accessibilityLabel: LocalizedStringKey? = nil,
+        active: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                topActionIcon(icon)
+                Text(title)
+                    .font(.system(size: 9, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+            }
+            .foregroundStyle(active ? Color.black.opacity(0.9) : Color.primary.opacity(0.94))
+            .frame(minWidth: isPhone ? 0 : 58, maxWidth: isPhone ? .infinity : 58, minHeight: 46)
+            .background(
+                active ? Color.accentColor.opacity(0.86) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.isMeasuring ? Text("Stop Measuring") : Text("Measure"))
+        .accessibilityLabel(Text(accessibilityLabel ?? title))
     }
 
     private var bottomArea: some View {
         VStack(spacing: 10) {
             if model.isMeasuring {
-                measureModePicker
+                measurementControls
             }
 
-            if let measurement = model.measurement {
-                measurementCard(measurement)
-            } else if let edgeInfo = model.edgeInfo {
-                edgeInfoCard(edgeInfo)
-            } else if let faceInfo = model.faceInfo {
-                faceInfoCard(faceInfo)
-            } else if model.isMeasuring {
-                hintPill
+            if model.isSectionEnabled {
+                sectionOffsetControl
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            if let selected = model.selectedNode,
-               !model.isMeasuring,
-               model.measurement == nil,
-               model.edgeInfo == nil,
-               model.faceInfo == nil {
-                partActionsCard(selected)
+            if isExplodeControlVisible {
+                explodeControl
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-
-            explodeControl
 
             if isPhone {
                 compactToolbar
@@ -276,241 +358,338 @@ struct ViewportView: View {
     }
 
     private var measureModePicker: some View {
-        Picker("Measure", selection: Binding(
-            get: { model.measurementMode },
-            set: { model.setMeasurementMode($0) }
-        )) {
+        HStack(spacing: 4) {
             ForEach(MeasurementMode.allCases) { mode in
-                Text(mode.title).tag(mode)
-            }
-        }
-        .pickerStyle(.segmented)
-        .padding(4)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private var hintPill: some View {
-        Label(hintText, systemImage: "hand.tap")
-            .font(.system(size: 11, weight: .medium))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(.ultraThinMaterial, in: Capsule())
-    }
-
-    private var hintText: LocalizedStringKey {
-        switch model.measurementMode {
-        case .distance: "Choose two points to measure"
-        case .angle: "Tap two faces or edges to measure the angle"
-        case .edge: "Tap an edge to measure its length"
-        case .face: "Tap a face to inspect"
-        }
-    }
-
-    private func measurementCard(_ measurement: Measurement) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                if measurement.mode == .angle, let angleDisplay = measurement.angleDisplay {
-                    Text("Angle")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Text(angleDisplay)
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                } else {
-                    Text("Distance")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                    Text(measurement.display)
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-
-                    if let angle = measurement.angle {
-                        Text("Angle \(angle.formatted(.number.precision(.fractionLength(0...2))))°")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
+                let active = model.measurementMode == mode
+                Button {
+                    model.setMeasurementMode(mode)
+                } label: {
+                    Text(mode.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(active ? Color.black.opacity(0.9) : Color.primary.opacity(0.9))
+                        .background(
+                            active ? Color.accentColor.opacity(0.74) : Color.clear,
+                            in: Capsule()
+                        )
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(mode.title))
             }
 
-            Spacer(minLength: 8)
+            Rectangle()
+                .fill(.white.opacity(0.12))
+                .frame(width: 0.5, height: 24)
+                .padding(.horizontal, 2)
 
-            Text(measurement.displayExact ? "Exact" : "Approx")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(measurement.displayExact ? Color.green : Color.orange)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
+            Button {
+                isSaveButtonActive = true
+                measurementName = model.suggestedMeasurementName
+                isNamingMeasurement = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "square.and.arrow.down")
+                        .font(.system(size: 10, weight: .bold))
+                    Text("Save")
+                        .font(.system(size: 11, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                }
+                .lineLimit(1)
+                .foregroundStyle(
+                    isSaveButtonActive
+                        ? Color.black.opacity(0.9)
+                        : Color.primary.opacity(model.measurement == nil ? 0.5 : 0.9)
+                )
+                .padding(.horizontal, 10)
+                .frame(height: 30)
                 .background(
-                    (measurement.displayExact ? Color.green : Color.orange).opacity(0.12),
+                    isSaveButtonActive
+                        ? Color.accentColor.opacity(0.84)
+                        : Color.white.opacity(0.08),
                     in: Capsule()
                 )
-
-            Button {
-                model.dismissMeasurement()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.08), in: Circle())
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Clear"))
+            .disabled(model.measurement == nil)
+            .accessibilityLabel(Text("Save Measurement"))
+            .layoutPriority(2)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 0.5)
-        )
+        .padding(3)
+        .frame(maxWidth: isPhone ? 350 : 520)
+        .background {
+            ZStack {
+                Capsule()
+                    .fill(.ultraThinMaterial)
+                    .opacity(0.52)
+                Capsule()
+                    .fill(Color.black.opacity(0.08))
+            }
+        }
+        .overlay(Capsule().stroke(.white.opacity(0.09), lineWidth: 0.5))
     }
 
-    private func edgeInfoCard(_ info: EdgeInfo) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Edge Length")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Text(info.lengthText)
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-            }
+    private var measurementControls: some View {
+        measureModePicker
+            .offset(y: isPhone ? 7 : 10)
+    }
 
-            Spacer(minLength: 8)
-
-            Text("Exact")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.green)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(.green.opacity(0.12), in: Capsule())
-
+    private var measurementHistorySidebar: some View {
+        VStack(alignment: .leading, spacing: 8) {
             Button {
-                model.dismissMeasurement()
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    isMeasurementHistoryExpanded.toggle()
+                }
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.08), in: Circle())
+                HStack(spacing: 6) {
+                    Image(systemName: "list.number")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("Measurement History")
+                        .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                        .layoutPriority(1)
+                    Image(systemName: isMeasurementHistoryExpanded ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(Color.primary.opacity(0.9))
+                        .frame(width: 40, height: 40)
+                        .background(Color.white.opacity(0.08), in: Circle())
+                        .overlay(
+                            Circle()
+                                .stroke(Color.white.opacity(0.24), lineWidth: 1)
+                        )
+                        .contentShape(Circle())
+                    Spacer(minLength: 0)
+                    Text("\(model.measurementHistory.count)")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Clear"))
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 0.5)
-        )
-    }
+            .accessibilityLabel(Text(isMeasurementHistoryExpanded ? "Collapse Measurement History" : "Expand Measurement History"))
 
-    private func faceInfoCard(_ info: FaceInfo) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Face Info")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Text(info.typeTitle)
-                    .font(.system(size: 18, weight: .semibold))
-                HStack(spacing: 10) {
-                    Text(info.areaText)
-                    if let radius = info.radiusText {
-                        Text(radius)
-                    } else if let diameter = info.diameterText {
-                        Text(diameter)
+            if isMeasurementHistoryExpanded {
+                if model.measurementHistory.isEmpty {
+                    Text("Saved measurements appear here")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, 4)
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(model.measurementHistory) { record in
+                                measurementHistoryRow(record)
+                            }
+                        }
                     }
+                    .frame(maxHeight: isPhone ? 270 : 360)
                 }
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
             }
-
-            Spacer(minLength: 8)
-
-            Button {
-                model.dismissMeasurement()
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .frame(width: 30, height: 30)
-                    .background(.white.opacity(0.08), in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Clear"))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 0.5)
-        )
+        .padding(.vertical, 2)
+        .frame(width: isPhone ? 214 : 230, alignment: .leading)
+        .background(Color.clear)
+        .shadow(color: .black.opacity(0.8), radius: 2, y: 1)
+        .padding(.leading, isPhone ? 8 : 14)
+        .padding(.top, isPhone ? 62 : 76)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .transition(.opacity.combined(with: .move(edge: .leading)))
     }
 
-    private func partActionsCard(_ node: AssemblyNode) -> some View {
-        let hidden = model.isHidden(node)
-        let ghosted = model.isGhosted(node)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: node.isPart ? "cube" : "square.3.layers.3d")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(node.isPart ? Color.secondary : Color.accentColor)
-                Text(node.name)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 4)
+    private func measurementHistoryRow(_ record: MeasurementRecord) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(record.title)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(2)
+            Text(record.primaryText)
+                .font(.system(size: 12, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(Color.accentColor)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 2)
+        .background(Color.clear)
+    }
+
+    private var snapModeControls: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "scope")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(Text("Snap"))
+
+            ForEach(SnapMode.allCases) { mode in
+                let active = model.snapMode == mode
+                Button {
+                    model.setSnapMode(mode)
+                } label: {
+                    Text(mode.title)
+                        .font(.system(size: 9, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(width: 48, height: 36)
+                        .foregroundStyle(active ? Color.black.opacity(0.9) : Color.primary.opacity(0.92))
+                        .background(
+                            active ? Color.accentColor.opacity(0.72) : Color.white.opacity(0.022),
+                            in: Capsule()
+                        )
+                        .overlay(Capsule().stroke(.white.opacity(active ? 0.16 : 0.055), lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Snap: \(mode.title)"))
             }
-            HStack(spacing: 8) {
-                partActionButton(
-                    icon: hidden ? "eye" : "eye.slash",
-                    title: hidden ? "Show" : "Hide"
-                ) {
-                    model.toggleVisibility(node)
-                }
-                partActionButton(
-                    icon: ghosted ? "circle" : "circle.lefthalf.filled",
-                    title: ghosted ? "Restore" : "Ghost"
-                ) {
-                    model.toggleGhost(node)
-                }
-                partActionButton(icon: "scope", title: "Isolate") {
-                    model.select(node)
-                    model.isolateSelection()
-                }
+        }
+    }
+
+    private var rightOverlayControls: some View {
+        VStack(spacing: 18) {
+            if model.isSectionEnabled {
+                sectionAxisControls
             }
+            if let selected = model.selectedNode,
+               !model.isMeasuring,
+               model.measurement == nil,
+               model.edgeInfo == nil,
+               model.faceInfo == nil {
+                selectedPartActions(selected)
+            }
+            if model.isMeasuring
+                && (model.measurementMode == .distance || model.measurementMode == .angle) {
+                snapModeControls
+            }
+        }
+        .padding(
+            .top,
+            model.isMeasuring
+                && (model.measurementMode == .distance || model.measurementMode == .angle)
+                ? (isPhone ? 88 : 92)
+                : 0
+        )
+        .padding(.trailing, isPhone ? 6 : 12)
+        .frame(
+            maxWidth: .infinity,
+            maxHeight: .infinity,
+            alignment: model.isMeasuring
+                && (model.measurementMode == .distance || model.measurementMode == .angle)
+                ? .topTrailing
+                : .trailing
+        )
+        .transition(.opacity.combined(with: .move(edge: .trailing)))
+    }
+
+    private var sectionAxisControls: some View {
+        VStack(spacing: 14) {
+            ForEach(SectionAxis.allCases) { axis in
+                let active = model.sectionAxis == axis
+                Button {
+                    model.setSectionAxis(axis)
+                } label: {
+                    Text(axis.title)
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(width: 40, height: 40)
+                        .foregroundStyle(active ? Color.black.opacity(0.9) : Color.primary.opacity(0.92))
+                        .background(
+                            active ? Color.accentColor.opacity(0.86) : Color.white.opacity(0.07),
+                            in: Circle()
+                        )
+                        .overlay(Circle().stroke(.white.opacity(active ? 0.2 : 0.12), lineWidth: 0.5))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(axis.title))
+            }
+        }
+    }
+
+    private var sectionOffsetControl: some View {
+        HStack(spacing: 10) {
+            Image("SectionCutIcon")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 18, height: 18)
+                .foregroundStyle(.primary.opacity(0.9))
+
+            UniformTrackSlider(
+                value: Binding(
+                    get: { model.sectionOffset },
+                    set: { model.setSectionOffset($0, rebuildCaps: false) }
+                ),
+                onCommit: { model.setSectionOffset($0) }
+            )
+
+            Text("\(Int(model.sectionOffset * 100))%")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .trailing)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 0.5)
-        )
+        .padding(.vertical, 8)
+        .background {
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .opacity(0.32)
+        }
+        .overlay(Capsule().stroke(.white.opacity(0.1), lineWidth: 0.5))
+    }
+
+    private func selectedPartActions(_ node: AssemblyNode) -> some View {
+        let hidden = model.isHidden(node)
+        let ghosted = model.isGhosted(node)
+        let isolated = model.isIsolated(node)
+        return VStack(spacing: 10) {
+            partActionButton(
+                icon: hidden ? "eye" : "eye.slash",
+                title: hidden ? "Show" : "Hide"
+            ) {
+                model.toggleVisibility(node)
+            }
+            partActionButton(
+                icon: ghosted ? "circle" : "circle.lefthalf.filled",
+                title: ghosted ? "Restore" : "Ghost"
+            ) {
+                model.toggleGhost(node)
+            }
+            partActionButton(
+                icon: "scope",
+                title: isolated ? "Show All" : "Isolate",
+                active: isolated
+            ) {
+                model.select(node)
+                model.isolateSelection()
+            }
+        }
+        .transition(.opacity.combined(with: .move(edge: .trailing)))
     }
 
     private func partActionButton(
         icon: String,
         title: LocalizedStringKey,
+        active: Bool = false,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 9, weight: .medium))
-            }
-            .frame(maxWidth: .infinity)
-            .foregroundStyle(.primary)
+            Image(systemName: icon)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(active ? Color.accentColor : Color.primary.opacity(0.94))
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
+                .shadow(color: .black.opacity(0.55), radius: 2, y: 1)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(title))
     }
 
     private var explodeControl: some View {
         HStack(spacing: 10) {
             Button {
-                model.toggleExplode()
+                toggleExplodeControl()
             } label: {
                 Image(systemName: "square.3.layers.3d")
                     .font(.system(size: 15, weight: .semibold))
@@ -537,8 +716,12 @@ struct ViewportView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.08), lineWidth: 0.5))
+        .background {
+            Capsule()
+                .fill(.ultraThinMaterial)
+                .opacity(0.32)
+        }
+        .overlay(Capsule().stroke(.white.opacity(0.1), lineWidth: 0.5))
     }
 
     private var compactToolbar: some View {
@@ -546,25 +729,42 @@ struct ViewportView: View {
             toolbarButton("folder", title: "Open") {
                 showImporter = true
             }
-            toolbarButton("square.3.layers.3d", title: "Tree") {
-                toggleTree()
+            toolbarButton("square.and.arrow.up", title: "Export") {
+                model.isHistoryPresented = true
             }
-            toolbarButton("ruler", title: "Measure") {
-                model.toggleMeasure()
+            toolbarButton(
+                "arrow.up.and.down.and.arrow.left.and.right",
+                title: "Explode",
+                active: isExplodeControlVisible
+            ) {
+                toggleExplodeControl()
             }
             toolbarButton("viewfinder", title: "Fit") {
                 model.frameAll()
             }
+            toolbarButton("info.circle", title: "About") {
+                isAboutPresented = true
+            }
         }
         .padding(.vertical, 8)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background {
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .opacity(0.2)
+        }
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(.white.opacity(0.08), lineWidth: 0.5)
+                .stroke(.white.opacity(0.1), lineWidth: 0.5)
         )
+        .offset(y: isPhone ? 18 : 0)
     }
 
-    private func toolbarButton(_ systemName: String, title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func toolbarButton(
+        _ systemName: String,
+        title: LocalizedStringKey,
+        active: Bool = false,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: systemName)
@@ -573,26 +773,98 @@ struct ViewportView: View {
                     .font(.system(size: 10, weight: .medium))
             }
             .frame(maxWidth: .infinity)
-            .foregroundStyle(.primary)
+            .padding(.vertical, 4)
+            .foregroundStyle(active ? Color.black.opacity(0.9) : Color.primary)
+            .background(
+                active ? Color.accentColor.opacity(0.82) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+            )
         }
         .buttonStyle(.plain)
     }
 
-    private func iconButton(_ systemName: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            iconLabel(systemName)
+    private func toggleExplodeControl() {
+        let enabling = !isExplodeControlVisible
+        if enabling && model.isSectionEnabled {
+            model.setSectionEnabled(false)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(label))
+        withAnimation(.easeInOut(duration: 0.22)) {
+            isExplodeControlVisible.toggle()
+        }
+        model.animateExplode(isExplodeControlVisible ? 1 : 0)
     }
 
-    private func iconLabel(_ systemName: String) -> some View {
-        Image(systemName: systemName)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(.primary)
-            .frame(width: 40, height: 40)
-            .background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().stroke(.white.opacity(0.08), lineWidth: 0.5))
+    @ViewBuilder
+    private func topActionIcon(_ icon: TopActionIcon) -> some View {
+        switch icon {
+        case let .system(systemName):
+            Image(systemName: systemName)
+                .font(.system(size: 15, weight: .semibold))
+        case let .asset(assetName):
+            Image(assetName)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 18, height: 18)
+        }
+    }
+}
+
+private struct UniformTrackSlider: View {
+    @Binding var value: Double
+    let onCommit: (Double) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            let thumbSize: CGFloat = 22
+            let usableWidth = max(proxy.size.width - thumbSize, 1)
+            let clamped = min(max(value, 0), 1)
+            let thumbX = thumbSize / 2 + usableWidth * clamped
+
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(.white.opacity(0.17))
+                    .frame(height: 4)
+                    .padding(.horizontal, thumbSize / 2)
+
+                Circle()
+                    .fill(.white)
+                    .frame(width: thumbSize, height: thumbSize)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .position(x: thumbX, y: proxy.size.height / 2)
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { gesture in
+                        let raw = (gesture.location.x - thumbSize / 2) / usableWidth
+                        value = min(max(Double(raw), 0), 1)
+                    }
+                    .onEnded { gesture in
+                        let raw = (gesture.location.x - thumbSize / 2) / usableWidth
+                        let finalValue = min(max(Double(raw), 0), 1)
+                        value = finalValue
+                        onCommit(finalValue)
+                    }
+            )
+        }
+        .frame(height: 28)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Offset"))
+        .accessibilityValue("\(Int(value * 100))%")
+        .accessibilityAdjustableAction { direction in
+            let nextValue: Double
+            switch direction {
+            case .increment:
+                nextValue = min(value + 0.01, 1)
+            case .decrement:
+                nextValue = max(value - 0.01, 0)
+            @unknown default:
+                return
+            }
+            value = nextValue
+            onCommit(nextValue)
+        }
     }
 }
 

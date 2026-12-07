@@ -3,7 +3,7 @@
 Generated with `./scripts/capture-screenshots.sh` from the simulator build.
 
 - `en-iphone-measure.png` — iPhone, English, edge/angle measurement.
-- `en-iphone-section.png` — iPhone, English, section profile and export.
+- `en-iphone-section.png` — iPhone, English, section plane controls.
 - `en-iphone-history.png` — iPhone, English, measurement history.
 - `en-ipad-tree.png` — iPad, English, sidebar tree and viewport.
 - `zh-iphone-measure.png` — iPhone, Simplified Chinese, measurement.

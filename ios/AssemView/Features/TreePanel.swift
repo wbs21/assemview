@@ -143,7 +143,7 @@ private struct TreeRow: View {
                 model.select(node)
                 model.isolateSelection()
             } label: {
-                Label("Isolate", systemImage: "scope")
+                Label(model.isIsolated(node) ? "Show All" : "Isolate", systemImage: "scope")
             }
             Button {
                 model.toggleVisibility(node)

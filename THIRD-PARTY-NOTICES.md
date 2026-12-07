@@ -1,23 +1,26 @@
 # Third-Party Notices
 
-AssemView is MIT-licensed. It also uses the following third-party components.
+AssemView is licensed under GPL-3.0-only. It also uses the following third-party components.
 
 ## Open CASCADE Technology (OCCT) 8.0.2
 
 - Project: https://dev.opencascade.org/
-- License: GNU Lesser General Public License version 2.1, with the OCCT
-  exception.
-- License text: `OCCT-8_0_2/LICENSE_LGPL_21.txt` in the source tree.
+- License: LGPL-2.1-only with the Open CASCADE Exception 1.0
+  (`LGPL-2.1-only WITH OCCT-exception-1.0`).
+- License text: `third_party/occt/LGPL-2.1.txt` and
+  `third_party/occt/OCCT_LGPL_EXCEPTION.txt`.
 - AssemView builds OCCT from the unmodified OCCT 8.0.2 source tree with
-  `scripts/build-occt-ios.sh`. The OCCT source, build scripts, and the rest of
-  the AssemView source are available in this repository so users can rebuild
-  and relink the application.
+  `scripts/build-occt-ios.sh`. Restore the source with
+  `scripts/bootstrap-occt.sh`; generate a release source/relinking package with
+  `scripts/package-compliance-sources.sh`.
 
 ## Three.js
 
 - Project: https://threejs.org/
 - License: MIT
-- Copyright: Three.js authors.
+- Copyright: 2010-2025 three.js authors
+- License text: `third_party/three/LICENSE.txt`
+- Bundled app notice: `ios/AssemView/Resources/THREE-LICENSE.txt`
 
 ## Build tooling
 

@@ -58,6 +58,19 @@ av_document* av_document_open_step(const char* path,
                                    const av_tessellation_options* options,
                                    av_error* error);
 
+/*
+ * Opens a cached BinXCAF (.xbf) document saved with av_document_save_xbf.
+ * This avoids reparsing STEP on cache hits while preserving exact B-Rep data.
+ */
+av_document* av_document_open_xbf(const char* path,
+                                  const av_tessellation_options* options,
+                                  av_error* error);
+
+/* Saves the loaded document as a BinXCAF cache file. Returns 1 on success. */
+int av_document_save_xbf(av_document* document,
+                         const char* path,
+                         av_error* error);
+
 void av_document_close(av_document* document);
 
 /* Cooperative cancellation for long tessellation/measurement jobs. */
@@ -70,6 +83,13 @@ int  av_document_is_cancelled(const av_document* document);
  * Node IDs are stable within this document (e.g. "0/2/1").
  */
 char* av_document_tree_json(av_document* document, av_error* error);
+
+/*
+ * Tessellates all faces in the model once using OCCT's parallel mesher.
+ * Subsequent per-part tessellation reuses the generated triangulations.
+ * Returns 1 on success.
+ */
+int av_document_mesh_all(av_document* document, av_error* error);
 
 /*
  * Tessellates one node to `out_path` in the AssemView binary mesh format:

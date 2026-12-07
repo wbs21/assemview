@@ -80,6 +80,69 @@ final class AppModelStateTests: XCTestCase {
         XCTAssertTrue(model.isHidden(model.node(id: "root")!))
     }
 
+    func testIsolateSelectionTogglesOffAndRestoresPreviousVisibility() {
+        let (model, _) = makeModel()
+        let selected = model.node(id: "p1")!
+        let previouslyHidden = model.node(id: "p2")!
+        model.toggleVisibility(previouslyHidden)
+        model.select(selected)
+
+        model.isolateSelection()
+        XCTAssertTrue(model.isIsolated(selected))
+        XCTAssertTrue(model.isHidden(model.node(id: "root")!))
+
+        model.isolateSelection()
+        XCTAssertFalse(model.isIsolated(selected))
+        XCTAssertFalse(model.isHidden(selected))
+        XCTAssertFalse(model.isHidden(model.node(id: "root")!))
+        XCTAssertTrue(model.isHidden(previouslyHidden))
+    }
+
+    func testSectionAxisChangeRecentersOffset() {
+        let model = AppModel()
+        model.setSectionEnabled(true)
+        model.setSectionOffset(0.32)
+        model.setSectionAxis(.x)
+
+        model.setSectionAxis(.y)
+        XCTAssertEqual(model.sectionAxis, .y)
+        XCTAssertEqual(model.sectionOffset, 0.5, accuracy: 0.0001)
+
+        model.setSectionOffset(0.25)
+        model.setSectionAxis(.y)
+        XCTAssertEqual(model.sectionOffset, 0.25, accuracy: 0.0001)
+    }
+
+    func testEnablingSectionDisablesExplode() {
+        let model = AppModel()
+        model.setExplode(1)
+
+        model.setSectionEnabled(true)
+
+        XCTAssertTrue(model.isSectionEnabled)
+        XCTAssertEqual(model.explode, 0, accuracy: 0.0001)
+    }
+
+    func testEnablingExplodeDisablesSection() {
+        let model = AppModel()
+        model.setSectionEnabled(true)
+
+        model.toggleExplode()
+
+        XCTAssertFalse(model.isSectionEnabled)
+        XCTAssertEqual(model.explode, 1, accuracy: 0.0001)
+    }
+
+    func testChangingExplodeScaleDisablesSection() {
+        let model = AppModel()
+        model.setSectionEnabled(true)
+
+        model.setExplode(0.35)
+
+        XCTAssertFalse(model.isSectionEnabled)
+        XCTAssertEqual(model.explode, 0.35, accuracy: 0.0001)
+    }
+
     func testMeasurementEventUpdatesStore() {
         let (model, _) = makeModel()
 
@@ -92,7 +155,11 @@ final class AppModelStateTests: XCTestCase {
         ])
 
         XCTAssertEqual(model.measurement?.value, 8.25)
+        XCTAssertTrue(model.measurementHistory.isEmpty)
+
+        XCTAssertTrue(model.saveCurrentMeasurement(named: "Housing width"))
         XCTAssertEqual(model.measurementHistory.count, 1)
+        XCTAssertEqual(model.measurementHistory.first?.title, "Housing width")
     }
 
     func testMeasurementModeProxyFollowsStore() {

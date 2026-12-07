@@ -19,19 +19,13 @@
 "Hide %@" = "隐藏 %@";
 "Show %@" = "显示 %@";
 
-/* Display modes */
-"Shaded + Edges" = "着色 + 边线";
-"Shaded" = "着色";
-"Wireframe" = "线框";
-"X-Ray" = "X-Ray";
-"Display" = "显示";
-
 /* Viewport toolbar */
 "Open" = "打开";
 "Tree" = "结构树";
 "Measure" = "测量";
 "Stop Measuring" = "结束测量";
 "Fit" = "适配";
+"Report" = "报告";
 "Explode" = "爆炸";
 "Choose two points to measure" = "点选两个点测量距离";
 "Distance" = "距离";
@@ -487,3 +481,52 @@
 
 "Ghost %@" = "半透明：%@";
 "Restore %@" = "恢复不透明：%@";
+"Unable to prepare part: %@" = "无法准备零件：%@";
+"The PDF report could not be generated" = "无法生成 PDF 报告";
+"Preparing geometry…" = "正在准备几何数据…";
+
+"Snap" = "吸附";
+"Auto" = "自动";
+"Nearest" = "最近点";
+"Endpoint" = "端点";
+"Midpoint" = "中点";
+"Center" = "圆心";
+"Free point" = "自由点";
+
+"Clear Result" = "清除测量结果";
+"Add Measurement" = "添加测量";
+"Clear Measurements" = "清除测量";
+"Cancel Measuring" = "取消测量";
+"Measurement History" = "测量历史";
+"Saved measurements appear here" = "已保存的测量结果显示在这里";
+"Save Measurement" = "保存测量结果";
+"Measurement name" = "测量名称";
+"Give this measurement a name before saving it to the history log." = "保存到历史记录前，请先为本次测量命名。";
+"Measurement cancelled · saved results remain in the log" = "已取消测量 · 已保存结果仍保留在日志中";
+"Measurement saved: %@" = "测量已保存：%@";
+"Measurement saved, but the history log could not be written" = "测量已保存，但历史日志写入失败";
+"Measurement history could not be updated" = "测量历史更新失败";
+"Measurement %d" = "测量 %d";
+"Face Area" = "面面积";
+"Collapse Result" = "收起测量结果";
+"Expand Result" = "展开测量结果";
+"Expand Measurement History" = "展开测量历史";
+"Collapse Measurement History" = "收起测量历史";
+"Area: %@" = "面积：%@";
+"Length: %@" = "长度：%@";
+
+/* About */
+"About" = "关于";
+"Privacy" = "隐私";
+"Privacy Policy" = "隐私政策";
+"Open Source Licenses" = "开源许可证";
+"Third-Party Notices" = "第三方声明";
+"Application License" = "应用许可证";
+"Application License (GPL-3.0-only)" = "应用许可证（GPL-3.0-only）";
+"OCCT License (LGPL-2.1)" = "OCCT 许可证（LGPL-2.1）";
+"OCCT LGPL Exception" = "OCCT LGPL 例外";
+"Three.js License" = "Three.js 许可证";
+"Source Projects" = "源项目";
+"Version %@ (%@)" = "版本 %@ (%@)";
+"License unavailable" = "许可证不可用";
+"The bundled license document could not be loaded." = "无法加载随附的许可证文档。";

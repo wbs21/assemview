@@ -4,7 +4,11 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OCCT="$ROOT/OCCT-8_0_2"
 JOBS="$(sysctl -n hw.ncpu)"
-TARGETS=(TKernel TKMath TKG2d TKG3d TKGeomBase TKBRep TKGeomAlgo TKTopAlgo TKPrim TKBO TKBool TKFillet TKOffset TKShHealing TKMesh TKCDF TKLCAF TKCAF TKXSBase TKDESTEP TKXCAF TKDE)
+
+if [ ! -f "$OCCT/CMakeLists.txt" ]; then
+  "$ROOT/scripts/bootstrap-occt.sh"
+fi
+TARGETS=(TKernel TKMath TKG2d TKG3d TKGeomBase TKBRep TKGeomAlgo TKTopAlgo TKPrim TKBO TKBool TKFillet TKOffset TKShHealing TKMesh TKCDF TKLCAF TKCAF TKBinL TKBin TKBinXCAF TKXSBase TKDESTEP TKXCAF TKDE)
 
 build_variant() {
   local name="$1"
@@ -44,7 +48,7 @@ build_variant simulator iphonesimulator
 rm -rf "$ROOT/core/AssemViewOCCT.xcframework"
 xcodebuild -create-xcframework \
   -library "$ROOT/.build/occt-ios-device/libAssemViewOCCT.a" -headers "$ROOT/core/include" \
-  -library "$ROOT/.build/occt-ios-sim/libAssemViewOCCT.a" -headers "$ROOT/core/include" \
+  -library "$ROOT/.build/occt-ios-simulator/libAssemViewOCCT.a" -headers "$ROOT/core/include" \
   -output "$ROOT/core/AssemViewOCCT.xcframework"
 
 echo "xcframework: core/AssemViewOCCT.xcframework"

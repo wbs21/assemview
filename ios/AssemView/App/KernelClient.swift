@@ -11,7 +11,8 @@ struct CachedMesh: Codable, Sendable {
     let name: String
     let file: String
     let color: [Double]?
-    let edges: String?
+    let edgesFile: String?
+    let transform: [Double]?
 }
 
 struct CachedManifest: Codable, Sendable {
@@ -24,6 +25,7 @@ struct CachedManifest: Codable, Sendable {
 struct CachedModel: Sendable {
     let treeJSON: String
     let meshes: [CachedMesh]
+    let xbfURL: URL?
 }
 
 /// Thin Swift wrapper around the native OCCT C ABI.
@@ -54,7 +56,7 @@ final class KernelClient: @unchecked Sendable {
         cancelLock.unlock()
     }
 
-    private static let cacheVersion = 4
+    private static let cacheVersion = 14
     static let linearDeflection = 0.12
     static let angularDeflection = 0.5
 
@@ -91,10 +93,10 @@ final class KernelClient: @unchecked Sendable {
 
     func cachedModel(hash: String) -> CachedModel? {
         let directory = cacheRoot.appendingPathComponent(hash, isDirectory: true)
-        let manifestURL = directory.appendingPathComponent("manifest.json")
+        let manifestURL = directory.appendingPathComponent("manifest.plist")
         let treeURL = directory.appendingPathComponent("tree.json")
         guard let manifestData = try? Data(contentsOf: manifestURL),
-              let manifest = try? JSONDecoder().decode(CachedManifest.self, from: manifestData),
+              let manifest = try? PropertyListDecoder().decode(CachedManifest.self, from: manifestData),
               manifest.version == Self.cacheVersion,
               manifest.kernel == version,
               abs(manifest.deflection - Self.linearDeflection) < 1e-9,
@@ -105,17 +107,37 @@ final class KernelClient: @unchecked Sendable {
         for mesh in manifest.meshes {
             let file = meshDirectory.appendingPathComponent(mesh.file)
             guard fileManager.fileExists(atPath: file.path) else { return nil }
+            guard let edgesFile = mesh.edgesFile else { return nil }
+            let edgesURL = meshDirectory.appendingPathComponent(edgesFile)
+            guard fileManager.fileExists(atPath: edgesURL.path) else { return nil }
         }
-        return CachedModel(treeJSON: treeJSON, meshes: manifest.meshes)
+        let xbfURL = directory.appendingPathComponent("model.xbf")
+        return CachedModel(
+            treeJSON: treeJSON,
+            meshes: manifest.meshes,
+            xbfURL: fileManager.fileExists(atPath: xbfURL.path) ? xbfURL : nil
+        )
     }
 
-    func saveCache(hash: String, treeJSON: String, meshes: [KernelMesh]) throws {
+    func saveCache(
+        hash: String,
+        treeJSON: String,
+        meshes: [KernelMesh],
+        edgeFiles: [String: String] = [:]
+    ) throws {
         let directory = cacheRoot.appendingPathComponent(hash, isDirectory: true)
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data(treeJSON.utf8).write(to: directory.appendingPathComponent("tree.json"), options: .atomic)
 
         let cachedMeshes = meshes.map {
-            CachedMesh(id: $0.id, name: $0.name, file: $0.fileName, color: $0.color, edges: $0.edgesJSON)
+            CachedMesh(
+                id: $0.id,
+                name: $0.name,
+                file: $0.fileName,
+                color: $0.color,
+                edgesFile: edgeFiles[$0.id],
+                transform: $0.transform
+            )
         }
         let manifest = CachedManifest(
             version: Self.cacheVersion,
@@ -123,26 +145,73 @@ final class KernelClient: @unchecked Sendable {
             deflection: Self.linearDeflection,
             meshes: cachedMeshes
         )
-        let data = try JSONEncoder().encode(manifest)
-        try data.write(to: directory.appendingPathComponent("manifest.json"), options: .atomic)
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        let data = try encoder.encode(manifest)
+        try data.write(to: directory.appendingPathComponent("manifest.plist"), options: .atomic)
+        try? fileManager.removeItem(at: directory.appendingPathComponent("manifest.json"))
     }
 
-    func evictCaches(keeping hash: String) {
-        if let contents = try? fileManager.contentsOfDirectory(
-            at: cacheRoot,
-            includingPropertiesForKeys: nil
-        ) {
-            for directory in contents where directory.lastPathComponent != hash {
-                try? fileManager.removeItem(at: directory)
-            }
+    func xbfURL(hash: String) -> URL {
+        cacheRoot.appendingPathComponent(hash, isDirectory: true)
+            .appendingPathComponent("model.xbf")
+    }
+
+    func saveXBF(to url: URL) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
         }
+        try fileManager.createDirectory(
+            at: url.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard av_document_save_xbf(document, url.path, error) != 0 else {
+            throw KernelError(message: errorMessage(error, fallback: "XBF cache save failed"))
+        }
+    }
+
+    func evictCaches(keeping hash: String, maxEntries: Int = 5) {
+        guard let contents = try? fileManager.contentsOfDirectory(
+            at: cacheRoot,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+
+        let sorted = contents.sorted {
+            let lhs = (try? $0.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate) ?? .distantPast
+            let rhs = (try? $1.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate) ?? .distantPast
+            return lhs > rhs
+        }
+
+        var keep = Set<String>()
+        keep.insert(hash)
+        for directory in sorted where keep.count < maxEntries {
+            keep.insert(directory.lastPathComponent)
+        }
+        for directory in contents where !keep.contains(directory.lastPathComponent) {
+            try? fileManager.removeItem(at: directory)
+        }
+
         if let meshes = try? fileManager.contentsOfDirectory(
             at: meshDirectory,
             includingPropertiesForKeys: nil
         ) {
-            let prefix = "\(hash)-"
-            for file in meshes where !file.lastPathComponent.hasPrefix(prefix) {
-                try? fileManager.removeItem(at: file)
+            for file in meshes {
+                let name = file.lastPathComponent
+                guard let separator = name.range(of: "-part-") else {
+                    try? fileManager.removeItem(at: file)
+                    continue
+                }
+                let owner = String(name[..<separator.lowerBound])
+                if !keep.contains(owner) {
+                    try? fileManager.removeItem(at: file)
+                }
             }
         }
     }
@@ -180,6 +249,52 @@ final class KernelClient: @unchecked Sendable {
         }
         defer { av_string_free(tree) }
         return String(cString: tree)
+    }
+
+    func openXBF(path: String, sequence: UInt64) throws -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+
+        guard sequence >= openSequence else { return nil }
+        openSequence = sequence
+        closeLocked()
+
+        var options = av_tessellation_options(
+            linear_deflection: Self.linearDeflection,
+            angular_deflection: Self.angularDeflection,
+            parallel: 1
+        )
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+
+        guard let opened = av_document_open_xbf(path, &options, error) else {
+            throw KernelError(message: errorMessage(error, fallback: "XBF open failed"))
+        }
+        document = opened
+        cancelLock.lock()
+        cancelDocument = opened
+        cancelLock.unlock()
+        av_document_reset_cancel(opened)
+
+        guard let tree = av_document_tree_json(opened, error) else {
+            closeLocked()
+            throw KernelError(message: errorMessage(error, fallback: "XBF tree failed"))
+        }
+        defer { av_string_free(tree) }
+        return String(cString: tree)
+    }
+
+    func meshAll() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let document else {
+            throw KernelError(message: "No STEP document is open")
+        }
+        let error = UnsafeMutablePointer<av_error>.allocate(capacity: 1)
+        defer { error.deallocate() }
+        guard av_document_mesh_all(document, error) != 0 else {
+            throw KernelError(message: errorMessage(error, fallback: "Geometry preparation failed"))
+        }
     }
 
     func tessellate(nodeID: String, fileName: String) throws -> URL {

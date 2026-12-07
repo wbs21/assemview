@@ -14,7 +14,7 @@
 | 渲染 | **Three.js** + `three-mesh-bvh`，运行在 WKWebView / Android WebView 的 3D 视口 |
 | UI | **iOS SwiftUI；Android Jetpack Compose**；不做全 Web UI |
 | 交付形态 | **iOS 优先 + Android 次要；不做桌面端** |
-| 许可 | 自有代码 **MIT**；OCCT 系 **LGPL-2.1 + OCCT exception**，原生动态/静态链接需按 LGPL 合规 |
+| 许可 | 自有代码 **GPL-3.0-only**；OCCT 系 **LGPL-2.1-only + OCCT Exception 1.0**，原生动态/静态链接需按 LGPL 合规 |
 | 核心卖点 | 免费、本地、结构树、精确测量、一键爆炸图、iPad/iPhone 原生体验 |
 | MVP 周期 | **iOS 约 12–16 周；Android 再 +6–8 周**（1–2 人） |
 
@@ -925,8 +925,8 @@ part.object.updateMatrixWorld();
 
 | 组件 | 许可 | 义务 |
 | --- | --- | --- |
-| AssemView 自有代码 | MIT | 保留版权与许可声明 |
-| OCCT | LGPL-2.1 + OCCT exception | 允许动态链接；修改 OCCT 需开源修改部分；静态链接需可重链接材料 |
+| AssemView 自有代码 | GPL-3.0-only | 分发修改版时提供对应源码并继续使用 GPL-3.0-only |
+| OCCT | LGPL-2.1-only + OCCT Exception 1.0 | 允许动态链接；修改 OCCT 需开源修改部分；静态链接需可重链接材料 |
 | occt-import-js（仅 Web 可选） | LGPL-2.1 | 同上；保留 LICENSE |
 | opencascade.js（仅 Web 可选） | LGPL-2.1 | 同上；保留 LICENSE |
 | Three.js | MIT | 保留声明 |
@@ -934,13 +934,15 @@ part.object.updateMatrixWorld();
 
 合规做法：
 
-- iOS 优先用**动态 framework**；如静态链接，提供可重链接的目标文件/源码/构建脚本；
+- 自有代码以 **GPL-3.0-only** 发布，每次二进制发布同时提供完整对应源码和构建脚本；
+- iOS 优先用**动态 framework**；如静态链接 OCCT，提供可重链接的目标文件/源码/构建脚本；
 - Android 用 `.so` 动态链接；随包附 OCCT 许可证；
 - Web/WASM 作为独立模块动态加载，不静态编进主 bundle；
-- 随应用提供 `THIRD_PARTY_LICENSES.md` 与各库完整许可证文本；
+- 随应用提供 `THIRD-PARTY-NOTICES.md` 与各库完整许可证文本；
 - 提供 OCCT 源码获取地址与构建脚本；
 - 不修改 OCCT 源码；如修改，公开修改部分；
 - “关于”页面列出所有开源组件；
+- App Store 二进制由版权人按单独条款发布；外部贡献必须先完成可支持再许可的 CLA 或版权转让；
 - 若闭源商业发行或上架限制严格的商店，向 Open Cascade SAS 购买商业许可，或做专项法律评估。
 
 > 以上为工程建议，不构成法律意见；正式发布前建议做一次开源合规审查。
@@ -1111,5 +1113,5 @@ function findFaceIndex(faces: MeshRecord['faces'], triangleIndex: number): numbe
 | 4 | 是否要支持 IGES/BREP？ | 复用内核，V1 低成本加入 |
 | 5 | 界面语言？ | 英文默认，简体中文本地化 |
 | 6 | 是否允许匿名崩溃统计？ | 默认关闭，设置中可选 |
-| 7 | 自有代码许可证？ | MIT |
+| 7 | 自有代码许可证？ | GPL-3.0-only |
 | 8 | App 名称是否可用？ | 发布前做商标与域名检索 |

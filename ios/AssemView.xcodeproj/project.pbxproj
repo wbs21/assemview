@@ -10,13 +10,16 @@
 		06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A7E8FBE89765CD664825C8 /* AppModel.swift */; };
 		08FD9F4D0C10E1B622F8A14F /* AssemViewOCCT.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = EC37539768AEE5C4A8D37252 /* AssemViewOCCT.xcframework */; };
 		0BAF1D3C1C5EF606D87316F4 /* KernelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */; };
+		0E8F5CB9DC343E5FEFA09EDA /* KernelXBFTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00BB5FBF4BA357141027ED39 /* KernelXBFTests.swift */; };
 		108BED0DC5D8A2806EDFEB40 /* ViewerEvent.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFA6647EF6A1E45DCA70D54F /* ViewerEvent.swift */; };
+		179F45A0087A89C1998F8247 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EBD0BB613678245BB65B642 /* AboutView.swift */; };
 		1916F86F1602A4F51CADC5BC /* ViewerCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC66814D7197A8B455CEE30 /* ViewerCommand.swift */; };
 		26705E97CD83B15C8DAD6C50 /* MeasurementHistoryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */; };
 		2CD9323C085B3659FEB712D7 /* viewer in Resources */ = {isa = PBXBuildFile; fileRef = 52F172E41AC0B9D0691DEB1E /* viewer */; };
 		2DD15A41D8538FD7ECD66F00 /* ViewerEventTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB640595678D6BFEBF05A63 /* ViewerEventTests.swift */; };
 		2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10471A3A7317B812CBD929C /* AssemViewApp.swift */; };
 		311DFE40DF62A590CCBE399F /* as1-oc-214.stp in Resources */ = {isa = PBXBuildFile; fileRef = 0903160E2E1E31250A6800B0 /* as1-oc-214.stp */; };
+		32DB7367F831DB000984A580 /* PRIVACY.txt in Resources */ = {isa = PBXBuildFile; fileRef = F5489593AF070D14FED98C9A /* PRIVACY.txt */; };
 		35D9BA9D1C796AC191F37291 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 650E1DDCFD71772BF8079278 /* Assets.xcassets */; };
 		38CF77668204179B653694D6 /* FileTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C62F168E6716CFBA96E72BF /* FileTypes.swift */; };
 		3F4F9A4F37B0A761123FD106 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DCB2231D59B7C608F83AFC8 /* ContentView.swift */; };
@@ -24,9 +27,10 @@
 		4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */ = {isa = PBXBuildFile; fileRef = 01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */; };
 		47FC79FE7819E1FC25896749 /* BOMBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAD2A74A778D4F663BC21598 /* BOMBuilder.swift */; };
 		4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */; };
-		63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87544145D76BB18525CE8559 /* SectionPanel.swift */; };
 		74A2F88354BB55118070D67D /* ViewportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E304AEBAEABAC12563A0BA /* ViewportView.swift */; };
 		817E826289AB3FE78B172398 /* ViewerWebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D867FA265066449EDAF71782 /* ViewerWebView.swift */; };
+		89219C006363A362EDC235DE /* PrivacyManifestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F0508932AEB6FB5D12C4949 /* PrivacyManifestTests.swift */; };
+		93419F4382022FE99D98BDCF /* OPEN-SOURCE-NOTICES.txt in Resources */ = {isa = PBXBuildFile; fileRef = CD903693BB44982496D26190 /* OPEN-SOURCE-NOTICES.txt */; };
 		9817ED1C6E3EC2CDF44E7D76 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C47F52EE40A94042BA1077C /* Localization.swift */; };
 		9868BC73000BB6216A59BA41 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 619098867A5369419DE69F33 /* PrivacyInfo.xcprivacy */; };
 		98959912B2A6D13637FCA2BD /* MeasurementStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C61A8E699F9A1E27AB92EE9 /* MeasurementStoreTests.swift */; };
@@ -34,12 +38,17 @@
 		A5ADCA374D207282AF01E4EF /* ReportService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F16493282AC1DFD210E488D /* ReportService.swift */; };
 		B2ED99745044DE1EDB202BD8 /* MeasurementStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2C5E24E0CEF31BB4E6B7DF /* MeasurementStore.swift */; };
 		B730AF5B3A967D8B1A1496EB /* MeasurementReportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F49C79E768C1D2664680C74 /* MeasurementReportTests.swift */; };
+		BCAB90FE56F1B109966D6282 /* OCCT-LGPL-2.1.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6434286F69E0A296D40315E6 /* OCCT-LGPL-2.1.txt */; };
 		BD491B56EB207B80F2B90C87 /* DebugAutomation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AE67C320851889A1DD9FF5B /* DebugAutomation.swift */; };
+		C2616FDB5BFE4A641BA8402A /* DocumentOpenIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ACAC6675A5526AB0ED10D2B /* DocumentOpenIntegrationTests.swift */; };
 		C3AE2C959A013EF5CB5D9185 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 06E6AF6A46CC2ABC29C1F805 /* Localizable.strings */; };
 		CEBF348F6A1E3A434ECBE23B /* TreePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1052F2E0116F30C5054FAED0 /* TreePanel.swift */; };
+		CF212EAA8AD1DF03204EF917 /* OCCT-LGPL-EXCEPTION.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6A2E9E8467997F79B00B41C3 /* OCCT-LGPL-EXCEPTION.txt */; };
 		D0067B975BDE07D31BADAE68 /* LegacyDataCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5D8A0CB375827CF75056E4 /* LegacyDataCleanup.swift */; };
+		D116C58B9A61C10C87A1D720 /* THREE-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 8F941211656A3BC80046E127 /* THREE-LICENSE.txt */; };
 		D3E41F994B479E56F5E66B32 /* ShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 781375770020D91E9FC435A6 /* ShareSheet.swift */; };
 		D458D4595960C416F12A8BC3 /* ViewerSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2614842042C2FF5CC29A5710 /* ViewerSchemeHandler.swift */; };
+		DB3D25304C65C86E50263886 /* ASSEMVIEW-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 038C3D257FB23C4F9F6E7C6D /* ASSEMVIEW-LICENSE.txt */; };
 		E0C7A871A34D8A2C20F54008 /* AppModelStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF24F9CE0AAE7838A0963B00 /* AppModelStateTests.swift */; };
 		E1DC0817EBA50EFCB4BBF6E3 /* DocumentSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8002919AD79189C9883AB936 /* DocumentSession.swift */; };
 		E36C33E5FE85516F982980E5 /* assemview.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CC1F8966076B894433948BF8 /* assemview.cpp */; };
@@ -59,10 +68,13 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		00BB5FBF4BA357141027ED39 /* KernelXBFTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelXBFTests.swift; sourceTree = "<group>"; };
 		00F066DA12F962FB912B1F37 /* PDFDestinationHelper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PDFDestinationHelper.h; sourceTree = "<group>"; };
 		01319E8387ACC395E1FFB32C /* PDFDestinationHelper.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = PDFDestinationHelper.c; sourceTree = "<group>"; };
+		038C3D257FB23C4F9F6E7C6D /* ASSEMVIEW-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "ASSEMVIEW-LICENSE.txt"; sourceTree = "<group>"; };
 		0903160E2E1E31250A6800B0 /* as1-oc-214.stp */ = {isa = PBXFileReference; path = "as1-oc-214.stp"; sourceTree = "<group>"; };
 		0B2C5E24E0CEF31BB4E6B7DF /* MeasurementStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementStore.swift; sourceTree = "<group>"; };
+		0F24EE3A9AB2765A1A163C2C /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		1052F2E0116F30C5054FAED0 /* TreePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TreePanel.swift; sourceTree = "<group>"; };
 		1131ECF5C63DF60EEB04671B /* AssemView-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "AssemView-Bridging-Header.h"; sourceTree = "<group>"; };
 		1487184CAB54A11D26CEC781 /* MeasurementService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementService.swift; sourceTree = "<group>"; };
@@ -71,6 +83,7 @@
 		2614842042C2FF5CC29A5710 /* ViewerSchemeHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerSchemeHandler.swift; sourceTree = "<group>"; };
 		27A7E8FBE89765CD664825C8 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementReport.swift; sourceTree = "<group>"; };
+		2F0508932AEB6FB5D12C4949 /* PrivacyManifestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyManifestTests.swift; sourceTree = "<group>"; };
 		2F055B3E9DAFEA3CB2539D24 /* as1_pe_203.stp */ = {isa = PBXFileReference; path = as1_pe_203.stp; sourceTree = "<group>"; };
 		3C61A8E699F9A1E27AB92EE9 /* MeasurementStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementStoreTests.swift; sourceTree = "<group>"; };
 		4DCB2231D59B7C608F83AFC8 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -79,30 +92,40 @@
 		4FC66814D7197A8B455CEE30 /* ViewerCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerCommand.swift; sourceTree = "<group>"; };
 		52F172E41AC0B9D0691DEB1E /* viewer */ = {isa = PBXFileReference; lastKnownFileType = folder; name = viewer; path = AssemView/Resources/viewer; sourceTree = SOURCE_ROOT; };
 		619098867A5369419DE69F33 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		6434286F69E0A296D40315E6 /* OCCT-LGPL-2.1.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OCCT-LGPL-2.1.txt"; sourceTree = "<group>"; };
 		650E1DDCFD71772BF8079278 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6A2E9E8467997F79B00B41C3 /* OCCT-LGPL-EXCEPTION.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OCCT-LGPL-EXCEPTION.txt"; sourceTree = "<group>"; };
 		6C62F168E6716CFBA96E72BF /* FileTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTypes.swift; sourceTree = "<group>"; };
 		721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeasurementHistoryPanel.swift; sourceTree = "<group>"; };
+		73DE43DBB823BD81A2A0FE73 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		73EFCB8050CD40205699E514 /* ViewerCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerCommandTests.swift; sourceTree = "<group>"; };
 		781375770020D91E9FC435A6 /* ShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareSheet.swift; sourceTree = "<group>"; };
 		7F16493282AC1DFD210E488D /* ReportService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReportService.swift; sourceTree = "<group>"; };
 		8002919AD79189C9883AB936 /* DocumentSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentSession.swift; sourceTree = "<group>"; };
-		87544145D76BB18525CE8559 /* SectionPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionPanel.swift; sourceTree = "<group>"; };
+		8F941211656A3BC80046E127 /* THREE-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "THREE-LICENSE.txt"; sourceTree = "<group>"; };
+		9ACAC6675A5526AB0ED10D2B /* DocumentOpenIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentOpenIntegrationTests.swift; sourceTree = "<group>"; };
 		9CB640595678D6BFEBF05A63 /* ViewerEventTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerEventTests.swift; sourceTree = "<group>"; };
+		9EBD0BB613678245BB65B642 /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
 		AA37B06DE9FE61724D3B4E16 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		AE55B22F20DE58A483FC1299 /* AssemViewTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AssemViewTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B10471A3A7317B812CBD929C /* AssemViewApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssemViewApp.swift; sourceTree = "<group>"; };
+		BEC2C29F2B6E2D5F10393E89 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
 		BF24F9CE0AAE7838A0963B00 /* AppModelStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModelStateTests.swift; sourceTree = "<group>"; };
 		CAD2A74A778D4F663BC21598 /* BOMBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMBuilder.swift; sourceTree = "<group>"; };
 		CC1F8966076B894433948BF8 /* assemview.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; name = assemview.cpp; path = ../core/src/assemview.cpp; sourceTree = "<group>"; };
+		CD903693BB44982496D26190 /* OPEN-SOURCE-NOTICES.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OPEN-SOURCE-NOTICES.txt"; sourceTree = "<group>"; };
 		D341BA6635B89C7A4B3C9A37 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D6EE4844FF0F2A78397AC3CD /* ViewerBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerBridge.swift; sourceTree = "<group>"; };
 		D867FA265066449EDAF71782 /* ViewerWebView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerWebView.swift; sourceTree = "<group>"; };
 		DAB03A4180FB32A327158A48 /* AssemView.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AssemView.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E38A5E94BF8D69E2372EFF10 /* KernelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KernelClient.swift; sourceTree = "<group>"; };
 		E4E31538D9447E38ED1E3A1B /* BOMBuilderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BOMBuilderTests.swift; sourceTree = "<group>"; };
+		E6E68523D171F324B955B0BB /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
 		EC37539768AEE5C4A8D37252 /* AssemViewOCCT.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = AssemViewOCCT.xcframework; path = ../core/AssemViewOCCT.xcframework; sourceTree = "<group>"; };
 		F2E304AEBAEABAC12563A0BA /* ViewportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewportView.swift; sourceTree = "<group>"; };
+		F5489593AF070D14FED98C9A /* PRIVACY.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = PRIVACY.txt; sourceTree = "<group>"; };
 		F5E81606870B5DC6E4E1FFC7 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		FE87509AF6223486BDCB11BD /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		FFA6647EF6A1E45DCA70D54F /* ViewerEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewerEvent.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -176,8 +199,11 @@
 			children = (
 				BF24F9CE0AAE7838A0963B00 /* AppModelStateTests.swift */,
 				E4E31538D9447E38ED1E3A1B /* BOMBuilderTests.swift */,
+				9ACAC6675A5526AB0ED10D2B /* DocumentOpenIntegrationTests.swift */,
+				00BB5FBF4BA357141027ED39 /* KernelXBFTests.swift */,
 				4F49C79E768C1D2664680C74 /* MeasurementReportTests.swift */,
 				3C61A8E699F9A1E27AB92EE9 /* MeasurementStoreTests.swift */,
+				2F0508932AEB6FB5D12C4949 /* PrivacyManifestTests.swift */,
 				73EFCB8050CD40205699E514 /* ViewerCommandTests.swift */,
 				9CB640595678D6BFEBF05A63 /* ViewerEventTests.swift */,
 			);
@@ -188,8 +214,14 @@
 			isa = PBXGroup;
 			children = (
 				9D40B309702C686F9BBCDEB3 /* Samples */,
+				038C3D257FB23C4F9F6E7C6D /* ASSEMVIEW-LICENSE.txt */,
 				650E1DDCFD71772BF8079278 /* Assets.xcassets */,
+				6434286F69E0A296D40315E6 /* OCCT-LGPL-2.1.txt */,
+				6A2E9E8467997F79B00B41C3 /* OCCT-LGPL-EXCEPTION.txt */,
+				CD903693BB44982496D26190 /* OPEN-SOURCE-NOTICES.txt */,
+				F5489593AF070D14FED98C9A /* PRIVACY.txt */,
 				619098867A5369419DE69F33 /* PrivacyInfo.xcprivacy */,
+				8F941211656A3BC80046E127 /* THREE-LICENSE.txt */,
 				52F172E41AC0B9D0691DEB1E /* viewer */,
 			);
 			path = Resources;
@@ -216,9 +248,9 @@
 		A8B22F4E6DE0C8C655C3789F /* Features */ = {
 			isa = PBXGroup;
 			children = (
+				9EBD0BB613678245BB65B642 /* AboutView.swift */,
 				721F0E77A55EF4EAB6824F8D /* MeasurementHistoryPanel.swift */,
 				2A051F2788DC4A5CDBEAB802 /* MeasurementReport.swift */,
-				87544145D76BB18525CE8559 /* SectionPanel.swift */,
 				781375770020D91E9FC435A6 /* ShareSheet.swift */,
 				1052F2E0116F30C5054FAED0 /* TreePanel.swift */,
 				F2E304AEBAEABAC12563A0BA /* ViewportView.swift */,
@@ -312,8 +344,13 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				Base,
+				de,
 				en,
+				es,
+				fr,
+				ja,
 				"zh-Hans",
+				"zh-Hant",
 			);
 			mainGroup = 27599473A2B091DA196C5FEE;
 			minimizedProjectReferenceProxies = 1;
@@ -333,9 +370,15 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DB3D25304C65C86E50263886 /* ASSEMVIEW-LICENSE.txt in Resources */,
 				35D9BA9D1C796AC191F37291 /* Assets.xcassets in Resources */,
 				C3AE2C959A013EF5CB5D9185 /* Localizable.strings in Resources */,
+				BCAB90FE56F1B109966D6282 /* OCCT-LGPL-2.1.txt in Resources */,
+				CF212EAA8AD1DF03204EF917 /* OCCT-LGPL-EXCEPTION.txt in Resources */,
+				93419F4382022FE99D98BDCF /* OPEN-SOURCE-NOTICES.txt in Resources */,
+				32DB7367F831DB000984A580 /* PRIVACY.txt in Resources */,
 				9868BC73000BB6216A59BA41 /* PrivacyInfo.xcprivacy in Resources */,
+				D116C58B9A61C10C87A1D720 /* THREE-LICENSE.txt in Resources */,
 				311DFE40DF62A590CCBE399F /* as1-oc-214.stp in Resources */,
 				EB301588310F5566E5C5E9D9 /* as1_pe_203.stp in Resources */,
 				2CD9323C085B3659FEB712D7 /* viewer in Resources */,
@@ -351,8 +394,11 @@
 			files = (
 				E0C7A871A34D8A2C20F54008 /* AppModelStateTests.swift in Sources */,
 				428432671CBF537950EFE68B /* BOMBuilderTests.swift in Sources */,
+				C2616FDB5BFE4A641BA8402A /* DocumentOpenIntegrationTests.swift in Sources */,
+				0E8F5CB9DC343E5FEFA09EDA /* KernelXBFTests.swift in Sources */,
 				B730AF5B3A967D8B1A1496EB /* MeasurementReportTests.swift in Sources */,
 				98959912B2A6D13637FCA2BD /* MeasurementStoreTests.swift in Sources */,
+				89219C006363A362EDC235DE /* PrivacyManifestTests.swift in Sources */,
 				E9B6709A954B2166DC945312 /* ViewerCommandTests.swift in Sources */,
 				2DD15A41D8538FD7ECD66F00 /* ViewerEventTests.swift in Sources */,
 			);
@@ -362,6 +408,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				179F45A0087A89C1998F8247 /* AboutView.swift in Sources */,
 				06005575A9F9BA44223E7B43 /* AppModel.swift in Sources */,
 				2E1EA9AFCC046AF924A52412 /* AssemViewApp.swift in Sources */,
 				47FC79FE7819E1FC25896749 /* BOMBuilder.swift in Sources */,
@@ -378,7 +425,6 @@
 				B2ED99745044DE1EDB202BD8 /* MeasurementStore.swift in Sources */,
 				4295383BA0C61EE076986567 /* PDFDestinationHelper.c in Sources */,
 				A5ADCA374D207282AF01E4EF /* ReportService.swift in Sources */,
-				63B5971E0C3EF6D53EA9A7D6 /* SectionPanel.swift in Sources */,
 				D3E41F994B479E56F5E66B32 /* ShareSheet.swift in Sources */,
 				CEBF348F6A1E3A434ECBE23B /* TreePanel.swift in Sources */,
 				4F80323A09C17B6DFE3B04B0 /* ViewerBridge.swift in Sources */,
@@ -405,8 +451,13 @@
 		06E6AF6A46CC2ABC29C1F805 /* Localizable.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
+				0F24EE3A9AB2765A1A163C2C /* de */,
 				AA37B06DE9FE61724D3B4E16 /* en */,
+				FE87509AF6223486BDCB11BD /* es */,
+				E6E68523D171F324B955B0BB /* fr */,
+				BEC2C29F2B6E2D5F10393E89 /* ja */,
 				F5E81606870B5DC6E4E1FFC7 /* zh-Hans */,
+				73DE43DBB823BD81A2A0FE73 /* zh-Hant */,
 			);
 			name = Localizable.strings;
 			sourceTree = "<group>";
@@ -462,7 +513,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				OTHER_LDFLAGS = "$(inherited) -lc++";
 				PRODUCT_BUNDLE_IDENTIFIER = com.assemview.app;
 				PRODUCT_NAME = AssemView;
@@ -573,7 +624,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				OTHER_LDFLAGS = "$(inherited) -lc++";
 				PRODUCT_BUNDLE_IDENTIFIER = com.assemview.app;
 				PRODUCT_NAME = AssemView;

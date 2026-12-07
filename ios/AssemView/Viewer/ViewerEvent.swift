@@ -18,13 +18,21 @@ struct EntityTarget: Equatable {
 enum ViewerEvent: Equatable {
     case ready(demo: Bool, tree: AssemblyNode?)
     case selection(id: String?)
-    case measurement(value: Double, unit: String, exact: Bool, mode: MeasurementMode?, pending: Bool)
+    case measurement(
+        id: String?,
+        value: Double,
+        unit: String,
+        exact: Bool,
+        angle: Double?,
+        mode: MeasurementMode?,
+        pending: Bool
+    )
     case explode(Double)
     case status(String)
     case inspect(FaceTarget)
     case edgeMeasure(FaceTarget, edgeIndex: Int32)
-    case entityMeasure(a: EntityTarget, b: EntityTarget, mode: MeasurementMode)
-    case measure(a: FaceTarget, b: FaceTarget, mode: MeasurementMode?)
+    case entityMeasure(a: EntityTarget, b: EntityTarget, mode: MeasurementMode, id: String?)
+    case measure(a: FaceTarget, b: FaceTarget, mode: MeasurementMode?, id: String?)
     case error(String)
 
     init?(_ message: [String: Any]) {
@@ -43,9 +51,11 @@ enum ViewerEvent: Equatable {
         case "measurement":
             guard let value = Self.double(message["value"]) else { return nil }
             self = .measurement(
+                id: message["id"] as? String,
                 value: value,
                 unit: message["unit"] as? String ?? "mm",
                 exact: message["exact"] as? Bool ?? false,
+                angle: Self.double(message["angle"]),
                 mode: (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)),
                 pending: message["pending"] as? Bool ?? false
             )
@@ -79,7 +89,8 @@ enum ViewerEvent: Equatable {
             self = .entityMeasure(
                 a: a,
                 b: b,
-                mode: (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? .angle
+                mode: (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)) ?? .angle,
+                id: message["id"] as? String
             )
 
         case "measureRequest":
@@ -88,7 +99,8 @@ enum ViewerEvent: Equatable {
             self = .measure(
                 a: a,
                 b: b,
-                mode: (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:))
+                mode: (message["mode"] as? String).flatMap(MeasurementMode.init(rawValue:)),
+                id: message["id"] as? String
             )
 
         case "error":

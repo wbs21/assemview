@@ -38,15 +38,19 @@ final class ViewerEventTests: XCTestCase {
             "unit": "mm",
             "exact": true,
             "mode": "angle",
-            "pending": true
+            "angle": 45,
+            "pending": true,
+            "id": "distance-7"
         ]
 
-        guard case let .measurement(value, unit, exact, mode, pending) = ViewerEvent(message) else {
+        guard case let .measurement(id, value, unit, exact, angle, mode, pending) = ViewerEvent(message) else {
             return XCTFail("Expected measurement event")
         }
+        XCTAssertEqual(id, "distance-7")
         XCTAssertEqual(value, 12.5)
         XCTAssertEqual(unit, "mm")
         XCTAssertTrue(exact)
+        XCTAssertEqual(angle, 45)
         XCTAssertEqual(mode, .angle)
         XCTAssertTrue(pending)
     }
@@ -79,14 +83,16 @@ final class ViewerEventTests: XCTestCase {
     func testEntityMeasureRequest() {
         let message: [String: Any] = [
             "type": "entityMeasureRequest",
+            "id": "angle-3",
             "mode": "angle",
             "a": ["nodeId": "root/0", "kind": "face", "index": 1],
             "b": ["nodeId": "root/0", "kind": "edge", "index": 2]
         ]
 
-        guard case let .entityMeasure(a, b, mode) = ViewerEvent(message) else {
+        guard case let .entityMeasure(a, b, mode, id) = ViewerEvent(message) else {
             return XCTFail("Expected entity measure event")
         }
+        XCTAssertEqual(id, "angle-3")
         XCTAssertEqual(a, EntityTarget(nodeID: "root/0", kind: 1, index: 1))
         XCTAssertEqual(b, EntityTarget(nodeID: "root/0", kind: 2, index: 2))
         XCTAssertEqual(mode, .angle)
@@ -95,13 +101,15 @@ final class ViewerEventTests: XCTestCase {
     func testMeasureRequestDefaultsMissingFaceToNegativeOne() {
         let message: [String: Any] = [
             "type": "measureRequest",
+            "id": "distance-8",
             "a": ["nodeId": "root/0"],
             "b": ["nodeId": "root/1", "faceIndex": 4]
         ]
 
-        guard case let .measure(a, b, mode) = ViewerEvent(message) else {
+        guard case let .measure(a, b, mode, id) = ViewerEvent(message) else {
             return XCTFail("Expected measure event")
         }
+        XCTAssertEqual(id, "distance-8")
         XCTAssertEqual(a.faceIndex, -1)
         XCTAssertEqual(b.faceIndex, 4)
         XCTAssertNil(mode)

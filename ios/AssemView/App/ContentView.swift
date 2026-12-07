@@ -5,6 +5,9 @@ struct ContentView: View {
 
     var body: some View {
         ViewportView(model: model)
+            .onOpenURL { url in
+                model.open(url: url)
+            }
     }
 }
 

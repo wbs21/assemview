@@ -401,17 +401,17 @@ MöbiusCAD 的 README 把这条写成限制：
 
 | 项 | MöbiusCAD | tegos | 建议 |
 | --- | --- | --- | --- |
-| 应用代码 | MIT | MIT | AssemView 用 MIT |
+| 应用代码 | MIT | MIT | AssemView 用 GPL-3.0-only |
 | OCCT | LGPL-2.1 + exception | 同左 | 动态加载 WASM，保留许可 |
 | occt-import-js | LGPL-2.1 | 同左 | 单独目录 + LICENSE |
 | opencascade.js | LGPL-2.1 | 未使用 | 单独目录 + LICENSE |
 | 第三方清单 | `THIRD-PARTY-LICENSES.txt` + `credits.json` | `ATTRIBUTION.md` + license 文件 | 两者都学 |
-| GitHub 识别 | `NOASSERTION`（LICENSE 追加说明） | `MIT` | LICENSE 保持纯 MIT，第三方说明放单独文件 |
+| GitHub 识别 | `NOASSERTION`（LICENSE 追加说明） | `MIT` | AssemView 使用标准 GPL-3.0-only 文本，第三方说明放单独文件 |
 
 **关键结论：**
 
 - 两款项目都采用“**应用 MIT + OCCT 作为独立 WASM 动态加载 + 随包附许可证**”的模式，这是可行且被实践验证的；
-- AssemView 应把 `LICENSE` 保持为标准 MIT 文本，第三方许可放 `THIRD_PARTY_LICENSES.md` / `ATTRIBUTION.md`，避免 GitHub 识别异常；
+- AssemView 采用标准 GPL-3.0-only 文本，以禁止闭源分叉分发；第三方许可放 `THIRD-PARTY-NOTICES.md`，避免污染主许可证文本；
 - 如果未来要做闭源静态链接或上架限制严格的商店，再考虑 OCCT 商业许可。
 
 ---

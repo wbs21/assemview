@@ -7,17 +7,21 @@ enum ViewerCommand {
     case showAll
     case setExplode(Double)
     case animateExplode(Double)
-    case setDisplayMode(String)
     case setMeasureMode(enabled: Bool, mode: String)
+    case beginDistanceMeasurement
     case clearMeasurement
+    case setSnapMode(String)
+    case setSelectionMeasurementResult(String)
     case setPartGhost(id: String, enabled: Bool)
-    case setSection(enabled: Bool, axis: String, offset: Double, flipped: Bool)
+    case setPartEdges(id: String, json: String?)
+    case setSection(enabled: Bool, axis: String, offset: Double, flipped: Bool, rebuildCaps: Bool)
     case beginModel(treeJSON: String)
     case addModelPart(json: String)
     case endModel
     case frameAll
     case resetView
     case debug(String)
+    case debugVertexMeasure(id: String)
 
     var payload: [String: Any] {
         switch self {
@@ -33,16 +37,22 @@ enum ViewerCommand {
             ["command": "setExplode", "args": [value]]
         case let .animateExplode(value):
             ["command": "animateExplode", "args": [value]]
-        case let .setDisplayMode(mode):
-            ["command": "setDisplayMode", "args": [mode]]
         case let .setMeasureMode(enabled, mode):
             ["command": "setMeasureMode", "args": [enabled, mode]]
+        case .beginDistanceMeasurement:
+            ["command": "beginDistanceMeasurement", "args": []]
         case .clearMeasurement:
             ["command": "clearMeasurement", "args": []]
+        case let .setSnapMode(mode):
+            ["command": "setSnapMode", "args": [mode]]
+        case let .setSelectionMeasurementResult(text):
+            ["command": "setSelectionMeasurementResult", "args": [text]]
         case let .setPartGhost(id, enabled):
             ["command": "setPartGhost", "args": [id, enabled]]
-        case let .setSection(enabled, axis, offset, flipped):
-            ["command": "setSection", "args": [enabled, axis, offset, flipped]]
+        case let .setPartEdges(id, json):
+            ["command": "setPartEdges", "args": [id, json ?? NSNull()] as [Any]]
+        case let .setSection(enabled, axis, offset, flipped, rebuildCaps):
+            ["command": "setSection", "args": [enabled, axis, offset, flipped, rebuildCaps]]
         case let .beginModel(treeJSON):
             ["command": "beginModel", "args": [treeJSON]]
         case let .addModelPart(json):
@@ -55,6 +65,8 @@ enum ViewerCommand {
             ["command": "resetView", "args": []]
         case let .debug(name):
             ["command": name, "args": []]
+        case let .debugVertexMeasure(id):
+            ["command": "debugVertexMeasure", "args": [id]]
         }
     }
 }

@@ -48,9 +48,9 @@ struct ViewerWebView: UIViewRepresentable {
         configuration.setURLSchemeHandler(schemeHandler, forURLScheme: ViewerSchemeHandler.scheme)
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.isOpaque = true
-        webView.backgroundColor = .black
-        webView.scrollView.backgroundColor = .black
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.isScrollEnabled = false
         webView.scrollView.bounces = false
@@ -64,8 +64,17 @@ struct ViewerWebView: UIViewRepresentable {
 
         context.coordinator.webView = webView
         context.coordinator.schemeHandler = schemeHandler
-        bridge.attach { [weak webView] script in
-            webView?.evaluateJavaScript(script, completionHandler: nil)
+        bridge.attach { [weak webView] script, completion in
+            guard let webView else {
+                completion()
+                return
+            }
+            webView.evaluateJavaScript(script) { _, error in
+                if let error {
+                    NSLog("[AssemView] viewer command failed: %@", error.localizedDescription)
+                }
+                completion()
+            }
         }
         bridge.attachSnapshot { [weak webView] completion in
             guard let webView else {
@@ -114,7 +123,7 @@ struct ViewerWebView: UIViewRepresentable {
         <head>
           <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
           <style>
-            html,body{height:100%;margin:0;background:#0b0e13;color:#e8edf5;font:15px -apple-system}
+            html,body{height:100%;margin:0;background:radial-gradient(circle at 50% 48%,#34465c 0%,#202c3b 42%,#101722 100%);color:#e8edf5;font:15px -apple-system}
             .wrap{height:100%;display:flex;align-items:center;justify-content:center;padding:32px;text-align:center}
             .card{max-width:420px;border:1px solid #2a3442;border-radius:20px;padding:24px;background:#12171f}
             h1{font-size:18px;margin:0 0 10px}

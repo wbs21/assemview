@@ -7,7 +7,7 @@ SwiftUI app with a WKWebView 3D viewport and a native OCCT 8.0.2 kernel.
 - macOS with Xcode 27+
 - `xcodegen` (`brew install xcodegen`)
 - Node 20+ / npm
-- OCCT 8.0.2 source in `../OCCT-8_0_2`
+- OCCT 8.0.2 source in `../OCCT-8_0_2` (restore with `../scripts/bootstrap-occt.sh`)
 
 ## Architecture
 
@@ -24,7 +24,8 @@ SwiftUI app with a WKWebView 3D viewport and a native OCCT 8.0.2 kernel.
 ## Build and run
 
 ```bash
-# 1. Build the iOS OCCT xcframework (first time only, takes a while)
+# 1. Restore and build the iOS OCCT xcframework (first time only, takes a while)
+./scripts/bootstrap-occt.sh
 ./scripts/build-occt-ios.sh
 
 # 2. Build the Three.js viewer and copy it into the app bundle
@@ -51,7 +52,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 
 - Swift 6 strict concurrency, iOS 17+, iPhone + iPad.
 - SwiftUI shell: iPhone bottom toolbar; the structure tree is hidden by default and slides in as a translucent left-edge drawer on iPhone and iPad.
-- WKWebView + Three.js viewport, part selection with hide/show/isolate/ghost actions, tree hide/show/isolate/ghost, Shaded + Edges / Wireframe display, explode slider, XYZ section plane with offset/flip.
+- WKWebView + Three.js viewport, part selection with hide/show/isolate/ghost actions, tree hide/show/isolate/ghost, shaded display with edge overlay, explode slider, XYZ section plane with offset/flip.
 - Native OCCT: STEP open, nested XCAF product tree, progressive per-part tessellation, exact B-Rep distance/angle + face info + edge length + vertex snapping, STEP part colors.
 - Unified measurement modes: Distance / Angle / Edge / Face.
 - Angle mode supports face-face, edge-edge and edge-face (planar) basic acute-angle measurements.
@@ -59,7 +60,9 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - One-tap viewport screenshot via the camera button.
 - PDF inspection report: fixed title, file/date, parts/assemblies count, measurement table and a basic flat BOM (`No. / Part / Parent / Qty`).
 - Section display: X/Y/Z plane, offset and flip.
-- File-level mesh cache keyed by SHA-256; reopening the same STEP reuses tessellation.
+- File-level BinXCAF + mesh + edge cache keyed by SHA-256; the 38.8 MB / 101-part test assembly reopens from cache in 1.61 s on iPad mini.
+- Duplicate instances share local geometry and edge data: the 101-part test assembly exports only 31 geometries and reuses 70 instances.
+- Multi-model LRU keeps up to five cached assemblies; edge sidecars are loaded only when measurement mode is requested.
 - English base language; Simplified Chinese follows system/app language.
 
 ## Debug launch arguments
@@ -98,21 +101,29 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - Angle supplements, directed angles and reference picking were removed.
 - Face-picked, curved-face and three-point sections were removed.
 - Loading is progressive and cancellable during tessellation; STEP parsing itself is synchronous.
-- Old cache entries are evicted after a successful load; only the current model copy is kept.
+- Up to five model caches are retained with LRU eviction. Only the current imported STEP copy is kept.
 
 ## Tests
 
 ```bash
-cd ios
+cd viewer
+npm test
+
+cd ../ios
 xcodebuild test -project AssemView.xcodeproj -scheme AssemView \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-Covers BOM grouping and pagination, measurement store/history, viewer event decoding, ghost/visibility/isolate cascades and typed viewer commands.
+XCTest covers BOM grouping and pagination, measurement store/history, viewer
+event decoding, ghost/visibility/isolate cascades, typed viewer commands, the
+required-reason privacy manifest declaration, and a real OCCT-backed STEP-open
+integration test. Vitest covers viewer measurement-pick precedence, including
+vertex snapping.
 
 ## Next
 
-1. Multi-file cache LRU and large-assembly performance tuning.
+1. Further cold-load tuning for first-time STEP parsing and unique-geometry tessellation.
 2. Device QA for touch picking and measurement flow.
-3. TestFlight, privacy manifest and App Store signing.
+3. Device QA for external file opening, PDF sharing and large assemblies.
+4. TestFlight and App Store signing.

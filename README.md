@@ -1,11 +1,11 @@
 # AssemView
 
-Free, open-source, fully local 3D STEP viewer.
+Free, open-source, fully local 3D STEP viewer, licensed GPL-3.0-only.
 
 - **iOS first, Android second, no desktop**
 - STEP AP203 / AP214 / AP242 via OpenCascade (OCCT)
 - Assembly tree and part selection with hide/show/isolate/ghost, one-tap exploded view, XYZ section
-- Progressive, cancellable per-part loading with SHA-256 file cache and model-copy cleanup
+- Progressive, cancellable loading with SHA-256/BinXCAF cache, duplicate-instance geometry reuse, and model-copy cleanup
 - B-Rep accurate measurement (distance, angle, face type/area/radius, edge length, vertex snapping) with Distance/Angle/Edge/Face modes
 - STEP part colors
 - Files never leave the device; offline on iPhone / iPad / Android
@@ -19,7 +19,7 @@ The first iOS milestone is in `ios/`:
 
 - SwiftUI app, Swift 6 strict concurrency, iOS 17+
 - iPhone bottom toolbar; structure tree opens as a translucent edge drawer on both iPhone and iPad
-- WKWebView 3D viewport with Three.js, per-part selection, hide/show/isolate/ghost, Shaded + Edges / Wireframe display, tree, explode, XYZ section
+- WKWebView 3D viewport with Three.js, per-part selection, hide/show/isolate/ghost, shaded display with edge overlay, tree, explode, XYZ section
 - Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping, adaptive edge picking, measurement history, simple PDF inspection report with measurement table and basic flat BOM, one-tap viewport screenshots)
 - English base language, Simplified Chinese localization
 - Custom `assemview://` scheme for bundled assets and native mesh files
@@ -32,17 +32,19 @@ The first iOS milestone is in `ios/`:
 | iOS | SwiftUI + WKWebView (3D viewport) |
 | Android | Jetpack Compose + WebView (later) |
 | Geometry | OpenCascade Technology 8.0.2 native C++ (xcframework / .so) |
-| 3D | Three.js + three-mesh-bvh |
+| 3D | Three.js in WKWebView |
 | Native bridge | Swift/ObjC++, Kotlin/JNI |
-| Tests | XCTest + Compose UI Test + Vitest |
+| Tests | XCTest + Vitest (Compose tests when Android starts) |
 
 ## Build
 
 ```bash
-# 1. Build the iOS OCCT xcframework (first time only)
+# 1. Restore OCCT 8.0.2 and build the iOS xcframework (first time only)
+./scripts/bootstrap-occt.sh
 ./scripts/build-occt-ios.sh
 
-# 2. Build the Three.js viewer and copy it into the iOS bundle
+# 2. Build and test the Three.js viewer, then copy it into the iOS bundle
+cd viewer && npm test && cd ..
 ./scripts/build-viewer.sh
 
 # 3. Generate the Xcode project
@@ -54,6 +56,14 @@ open AssemView.xcodeproj
 ./scripts/build-ios.sh
 ```
 
+For App Store archives, set `DEVELOPMENT_TEAM`; the script assigns a unique
+numeric `CFBundleVersion` and lints the privacy manifest in the source tree,
+archived app, and exported IPA:
+
+```bash
+DEVELOPMENT_TEAM=ABCDE12345 ./scripts/archive-ios.sh
+```
+
 See [ios/README.md](ios/README.md) for details.
 
 ## Docs
@@ -63,14 +73,17 @@ See [ios/README.md](ios/README.md) for details.
 - [docs/OCCT-AVAILABILITY.md](docs/OCCT-AVAILABILITY.md) — OCCT 8.0.2 build check
 - [docs/MOBILE-STRATEGY.md](docs/MOBILE-STRATEGY.md) — iOS-first / Android-second plan
 - [docs/PRE-DEVELOPMENT-CHECKLIST.md](docs/PRE-DEVELOPMENT-CHECKLIST.md) — pre-coding checklist
+- [docs/PERFORMANCE.md](docs/PERFORMANCE.md) — iPad mini large-file benchmark and optimization notes
 
 
 ## Release
 
-- License: MIT for the app; see `LICENSE`.
+- License: GPL-3.0-only for the app; see `LICENSE`.
 - Third-party notices: `THIRD-PARTY-NOTICES.md`.
 - App Store/TestFlight checklist: `docs/APP-STORE.md`.
 - Privacy policy: `docs/PRIVACY.md` / `docs/privacy.html`.
 - Screenshots: run `./scripts/capture-screenshots.sh` (output in `docs/screenshots/`).
+- Open-source/relinking package: run `./scripts/package-compliance-sources.sh`; see [compliance notes](docs/OPEN-SOURCE-COMPLIANCE.md).
+- Contribution/licensing policy: `CONTRIBUTING.md`.
 - Privacy manifest: `ios/AssemView/Resources/PrivacyInfo.xcprivacy`.
 - Archive build: `DEVELOPMENT_TEAM=... ./scripts/archive-ios.sh`.

@@ -6,7 +6,7 @@
 - Bundle ID: `com.assemview.app`
 - Primary category: Productivity (secondary: Graphics & Design)
 - Price: Free
-- License: MIT (app code); OCCT is LGPL-2.1 with exception
+- License: GPL-3.0-only (app code); OCCT is LGPL-2.1-only with the Open CASCADE Exception 1.0
 - Minimum iOS: 17.0
 - Devices: iPhone and iPad
 
@@ -78,8 +78,8 @@ The policy source is `docs/PRIVACY.md` and `docs/privacy.html`.
 - No third-party analytics or advertising SDKs.
 - Models are read from the document picker or bundled samples and cached in
   the app container.
-- `PrivacyInfo.xcprivacy` declares no tracking, no collected data and no
-  required-reason API access.
+- `PrivacyInfo.xcprivacy` declares no tracking and no collected data. It
+  declares app-owned UserDefaults access under required reason `CA92.1`.
 
 Update the App Store privacy answers to "Data Not Collected".
 
@@ -88,12 +88,20 @@ Update the App Store privacy answers to "Data Not Collected".
 `ITSAppUsesNonExemptEncryption` is set to `false`. The app uses only system
 networking/WebKit primitives and no custom cryptography.
 
+## GPL source and App Store distribution
+
+- Repository source is GPL-3.0-only.
+- Every uploaded build must have a published, matching source package at a stable URL.
+- The copyright holder may distribute the App Store binary under separate terms while keeping the repository under GPL-3.0-only.
+- External contributions require a CLA or copyright assignment that preserves those relicensing rights.
+- Confirm the final distribution strategy with counsel before the first public upload.
+
 ## TestFlight checklist
 
-1. Set `DEVELOPMENT_TEAM` and run `./scripts/archive-ios.sh`.
-2. Upload the exported IPA with Xcode Organizer or Transporter.
+1. Set `DEVELOPMENT_TEAM` and run `./scripts/archive-ios.sh`. The script assigns a unique build number and lints the privacy manifest in the source tree, archived app, and exported IPA.
+2. Upload the exported IPA with Xcode Organizer or Transporter. Never reuse `CFBundleVersion` for a repackaged build.
 3. Test on at least one iPhone and one iPad:
-   - open `as1_pe_203.stp`;
+   - open `as1_pe_203.stp` from the in-app picker and from Files “Open With”;
    - tree hide/show/isolate/ghost, explode;
    - Distance/Angle/Edge/Face measurement;
    - vertex and edge snapping;
@@ -101,9 +109,11 @@ networking/WebKit primitives and no custom cryptography.
    - inspection PDF and share sheet;
    - basic flat BOM;
    - English and Simplified Chinese;
-   - dark/light system appearance and rotation.
-4. Verify the privacy manifest is present in the archive.
+   - dark appearance and rotation.
+4. Verify the privacy manifest is present and `plutil -lint` passes in the source, archive, and IPA.
 5. Add internal testers and collect crash/performance feedback.
+6. Publish the matching GPL source/relinking package from `./scripts/package-compliance-sources.sh` and record its stable URL in App Store Connect.
+7. Confirm the CLA/relicensing process is in place before accepting external contributions.
 
 ## Screenshots
 
@@ -116,7 +126,7 @@ Capture the current set with:
 Files are written to `docs/screenshots/` (iPhone 1320×2868, iPad 2064×2752):
 
 - `en-iphone-measure.png` — edge/angle measurement on iPhone.
-- `en-iphone-section.png` — section profile and export card.
+- `en-iphone-section.png` — section plane controls.
 - `en-iphone-history.png` — measurement history sheet.
 - `en-ipad-tree.png` — iPad sidebar tree + viewport.
 - `zh-iphone-measure.png` — Simplified Chinese measurement UI.
@@ -127,4 +137,3 @@ Files are written to `docs/screenshots/` (iPhone 1320×2868, iPad 2064×2752):
 - Curved-face sections use a local tangent plane.
 - No Android build yet.
 - No section SVG/DXF export, measurement presets, BOM material/quantity overrides, report templates/logo/fonts or GD&T in the current build.
-- No multi-file cache LRU.

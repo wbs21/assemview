@@ -1,0 +1,23 @@
+AssemView third-party notices
+
+AssemView
+- License: GPL-3.0-only
+- The full GPL-3.0-only text is bundled as ASSEMVIEW-LICENSE.txt.
+
+Open CASCADE Technology (OCCT) 8.0.2
+- Project: https://dev.opencascade.org/
+- License: LGPL-2.1-only with the Open CASCADE Exception 1.0.
+- The full license and exception are bundled with the app as:
+  OCCT-LGPL-2.1.txt
+  OCCT-LGPL-EXCEPTION.txt
+- OCCT is linked as a static library. AssemView publishes its complete source and
+  reproducible build scripts so recipients can modify OCCT and relink the app.
+
+Three.js
+- Project: https://threejs.org/
+- License: MIT
+- Copyright: 2010-2025 three.js authors
+- The full MIT text is bundled as THREE-LICENSE.txt.
+
+Other build-time dependencies and their licenses are listed in the source
+repository in THIRD-PARTY-NOTICES.md.

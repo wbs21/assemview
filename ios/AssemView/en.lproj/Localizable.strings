@@ -19,19 +19,13 @@
 "Hide %@" = "Hide %@";
 "Show %@" = "Show %@";
 
-/* Display modes */
-"Shaded + Edges" = "Shaded + Edges";
-"Shaded" = "Shaded";
-"Wireframe" = "Wireframe";
-"X-Ray" = "X-Ray";
-"Display" = "Display";
-
 /* Viewport toolbar */
 "Open" = "Open";
 "Tree" = "Tree";
 "Measure" = "Measure";
 "Stop Measuring" = "Stop Measuring";
 "Fit" = "Fit";
+"Report" = "Report";
 "Explode" = "Explode";
 "Choose two points to measure" = "Choose two points to measure";
 "Distance" = "Distance";
@@ -487,3 +481,52 @@
 
 "Ghost %@" = "Ghost %@";
 "Restore %@" = "Restore %@";
+"Unable to prepare part: %@" = "Unable to prepare part: %@";
+"The PDF report could not be generated" = "The PDF report could not be generated";
+"Preparing geometry…" = "Preparing geometry…";
+
+"Snap" = "Snap";
+"Auto" = "Auto";
+"Nearest" = "Nearest";
+"Endpoint" = "Endpoint";
+"Midpoint" = "Midpoint";
+"Center" = "Center";
+"Free point" = "Free point";
+
+"Clear Result" = "Clear Result";
+"Add Measurement" = "Add Measurement";
+"Clear Measurements" = "Clear Measurements";
+"Cancel Measuring" = "Cancel Measuring";
+"Measurement History" = "Measurement History";
+"Saved measurements appear here" = "Saved measurements appear here";
+"Save Measurement" = "Save Measurement";
+"Measurement name" = "Measurement name";
+"Give this measurement a name before saving it to the history log." = "Give this measurement a name before saving it to the history log.";
+"Measurement cancelled · saved results remain in the log" = "Measurement cancelled · saved results remain in the log";
+"Measurement saved: %@" = "Measurement saved: %@";
+"Measurement saved, but the history log could not be written" = "Measurement saved, but the history log could not be written";
+"Measurement history could not be updated" = "Measurement history could not be updated";
+"Measurement %d" = "Measurement %d";
+"Face Area" = "Face Area";
+"Collapse Result" = "Collapse Result";
+"Expand Result" = "Expand Result";
+"Expand Measurement History" = "Expand Measurement History";
+"Collapse Measurement History" = "Collapse Measurement History";
+"Area: %@" = "Area: %@";
+"Length: %@" = "Length: %@";
+
+/* About */
+"About" = "About";
+"Privacy" = "Privacy";
+"Privacy Policy" = "Privacy Policy";
+"Open Source Licenses" = "Open Source Licenses";
+"Third-Party Notices" = "Third-Party Notices";
+"Application License" = "Application License";
+"Application License (GPL-3.0-only)" = "Application License (GPL-3.0-only)";
+"OCCT License (LGPL-2.1)" = "OCCT License (LGPL-2.1)";
+"OCCT LGPL Exception" = "OCCT LGPL Exception";
+"Three.js License" = "Three.js License";
+"Source Projects" = "Source Projects";
+"Version %@ (%@)" = "Version %@ (%@)";
+"License unavailable" = "License unavailable";
+"The bundled license document could not be loaded." = "The bundled license document could not be loaded.";

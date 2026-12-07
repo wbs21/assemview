@@ -15,10 +15,28 @@ https://github.com/wbs21/assemview/releases
 App Store Connect, TestFlight notes, support pages, and binary distributions
 should link to the stable public URL above rather than to an individual archive.
 
+## Current build: 1.0.0 (202612070001)
+
+| Item | Value |
+| --- | --- |
+| Build commit | `b9780f5` |
+| App source | https://github.com/wbs21/assemview/archive/refs/tags/v1.0.0-build.202612070001.tar.gz |
+| Source tag | https://github.com/wbs21/assemview/tree/v1.0.0-build.202612070001 |
+| OCCT source | https://dev.opencascade.org/release/8.0.2 |
+| OCCT archive SHA-256 | `ab834000f0b4c39979a1a0312179d03f43bd4477c40cb6e275b9cf0170552916` |
+| Three.js source | `three@0.180.0` from `viewer/package-lock.json` |
+
+The app source archive includes the complete AssemView application, website,
+build scripts, license notices, and compliance workflow. The exact OCCT 8.0.2
+source archive is available from the Open CASCADE release page and is verified
+by the SHA-256 above.
+
 ## Corresponding source per binary
 
-Each distributed binary must have an immutable GitHub Release asset containing
-the exact corresponding source for that build. Use the following naming scheme:
+Each distributed binary must have an immutable source reference: either a
+Git tag containing the exact app source plus exact upstream dependency sources,
+or a GitHub Release asset containing the combined source package. The recommended
+release asset naming scheme is:
 
 ```text
 Tag:   v<marketing-version>-build.<bundle-version>

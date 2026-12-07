@@ -5,33 +5,47 @@
 - Marketing version: `1.0.0`
 - Build number: `202612070001`
 - Bundle ID: `com.assemview.app`
-- Apple App ID: `527657787G`
+- Apple App ID: `6843963106`
 - Apple Team ID: `7PA554H6NS`
-- SKU: `assemview-ios-001`
+- SKU: `527657787G`
 - Primary locale: `en-US`
-- API Key ID: `3K3J8KF8GR`
-- API Issuer ID: `c14702f8-e357-416a-8ec9-352b02056f43`
 
 The API key and private key are local credentials and must never be committed.
+The App Store record has been created on the web and the 1.0 build has been
+uploaded and accepted as `VALID`.
+
+- App Store version ID: `df8e20c3-37eb-49ae-8efc-eb1e7768f7d6`
+- Build resource ID: `49321cfb-f69a-4a65-92f6-5e12dad9d903`
+- Upload delivery UUID: `49321cfb-f69a-4a65-92f6-5e12dad9d903`
+- Build processing state: `VALID`
+- Build audience: `APP_STORE_ELIGIBLE`
 
 ## App Store Connect record
 
-The bundle ID was registered successfully through the App Store Connect API.
-The API does not permit creation of the `apps` resource. The App Store record
-must be created once in the web UI with:
+The App Store record is created:
 
 - Platform: iOS
 - Name: AssemView
 - Primary language: English (U.S.)
 - Bundle ID: com.assemview.app
-- SKU: assemview-ios-001
-- User access: Full Access
+- Apple App ID: 6843963106
+- SKU: 527657787G
 
-After creation, use this command to get the app ID:
+## App Store configuration
 
-```bash
-xcrun altool --list-apps   --apiKey 3K3J8KF8GR   --apiIssuer c14702f8-e357-416a-8ec9-352b02056f43
-```
+- Version string: 1.0.0
+- Build: 202612070001
+- Price: Free (`$0.00` in the USA base territory)
+- Availability: 175 territories, with new territories enabled automatically
+- Primary category: Productivity
+- Secondary category: Graphics & Design
+- Age rating declaration: all content categories none
+- Content rights: does not use third-party content
+- English and Simplified Chinese metadata populated
+- iPhone 6.7/6.9-inch and iPad 13-inch screenshots uploaded and processed
+- Build attached to the 1.0.0 version
+- Upload validation: passed
+- Upload status: `VALID`, `APP_STORE_ELIGIBLE`
 
 ## Public URLs
 
@@ -57,34 +71,44 @@ cd .. && xcodebuild test   -project ios/AssemView.xcodeproj   -scheme AssemView 
 DEVELOPMENT_TEAM=7PA554H6NS BUILD_NUMBER=202612070001 ./scripts/archive-ios.sh
 
 # Upload validation
-xcrun altool --validate-app   -f .build/export-202612070001/AssemView.ipa   -t ios   --apiKey 3K3J8KF8GR   --apiIssuer c14702f8-e357-416a-8ec9-352b02056f43
+xcrun altool --validate-app   -f .build/export-202612070001/AssemView.ipa   -t ios   --apiKey "$ASC_API_KEY" --apiIssuer "$ASC_API_ISSUER"
 ```
 
 ## GPL corresponding source release
 
-Create the source package after the final commit:
+The exact source is publicly referenced from `GPL-SOURCE-OFFER.md`:
+
+- App source tag: `v1.0.0-build.202612070001`
+- App source archive: `https://github.com/wbs21/assemview/archive/refs/tags/v1.0.0-build.202612070001.tar.gz`
+- OCCT source: `https://dev.opencascade.org/release/8.0.2`
+- OCCT archive SHA-256: `ab834000f0b4c39979a1a0312179d03f43bd4477c40cb6e275b9cf0170552916`
+
+A combined source archive has also been generated locally with:
 
 ```bash
 BUILD_NUMBER=202612070001 ./scripts/package-compliance-sources.sh
 ```
 
-Publish the archive and `.sha256` to a GitHub Release with tag:
+Local archive:
 
 ```text
-v1.0.0-build.202612070001
+.build/compliance/AssemView-1.0.0-202612070001-sources.tar.gz
 ```
 
-Then update `GPL-SOURCE-OFFER.md` with the release link.
+SHA-256:
 
-## Manual App Store Connect fields
+```text
+19b6bb9a49f70d83c420776d8b92a9929eed8a7591a278f305f8b6dc21fe696f
+```
 
-- Price: Free
-- Availability: All countries where the App Store supports the app
-- Category: Productivity; secondary Graphics & Design
-- Subtitle: STEP viewer with exact B-Rep
-- Age rating: 4+
-- Privacy: Data Not Collected
-- Tracking: No
-- Encryption: `ITSAppUsesNonExemptEncryption = false`
-- In-App Purchases: None
-- Review notes: see `docs/APP-STORE.md`
+The archive can optionally be uploaded as a GitHub Release asset for convenience.
+
+## Remaining manual App Store Connect fields
+
+- App Privacy: select **Data Not Collected** (no API is exposed for this field).
+- App Review contact: add the required contact phone number before submission.
+- TestFlight: add internal testers and verify the installed build on iPad and iPhone.
+- Submit for review only after the privacy answer and review contact are complete.
+
+All other release settings, build binding, metadata, screenshots, pricing and
+availability have been configured.

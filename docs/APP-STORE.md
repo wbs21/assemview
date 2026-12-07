@@ -5,8 +5,8 @@
 - Name: **AssemView**
 - Version: **1.0.0 (202612070001)**
 - Bundle ID: `com.assemview.app`
-- Apple App ID: `527657787G`
-- SKU: `assemview-ios-001`
+- Apple App ID: `6843963106`
+- SKU: `527657787G`
 - Primary locale: `en-US`
 - Primary category: Productivity (secondary: Graphics & Design)
 - Subtitle: `STEP viewer with exact B-Rep`

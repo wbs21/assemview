@@ -9,7 +9,7 @@ Free, open-source, fully local 3D STEP viewer, licensed GPL-3.0-only.
 - B-Rep accurate measurement (distance, angle, face type/area/radius, edge length, vertex snapping) with Distance/Angle/Edge/Face modes
 - STEP part colors
 - Files never leave the device; offline on iPhone / iPad / Android
-- **English is the base language, with Simplified Chinese localization**
+- **Seven interface languages: English, Simplified Chinese, Traditional Chinese, French, German, Spanish and Japanese**
 
 > Planning docs: [PLAN](docs/PLAN.md), [competitor analysis](docs/COMPETITOR-COMPARISON.md), [OCCT availability](docs/OCCT-AVAILABILITY.md), [mobile strategy](docs/MOBILE-STRATEGY.md), [pre-development checklist](docs/PRE-DEVELOPMENT-CHECKLIST.md).
 
@@ -21,7 +21,7 @@ The first iOS milestone is in `ios/`:
 - iPhone bottom toolbar; structure tree opens as a translucent edge drawer on both iPhone and iPad
 - WKWebView 3D viewport with Three.js, per-part selection, hide/show/isolate/ghost, shaded display with edge overlay, tree, explode, XYZ section
 - Native OCCT 8.0.2 kernel: STEP open, nested XCAF product tree, per-part tessellation, STEP colors, exact measurement + face info + edge length bridge (with edge highlight, vertex snapping, adaptive edge picking, measurement history, simple PDF inspection report with measurement table and basic flat BOM, one-tap viewport screenshots)
-- English base language, Simplified Chinese localization
+- Seven interface languages: English, Simplified Chinese, Traditional Chinese, French, German, Spanish and Japanese
 - Custom `assemview://` scheme for bundled assets and native mesh files
 - File picker + STEP/STP document types; bundled sample for debug
 
@@ -35,6 +35,24 @@ The first iOS milestone is in `ios/`:
 | 3D | Three.js in WKWebView |
 | Native bridge | Swift/ObjC++, Kotlin/JNI |
 | Tests | XCTest + Vitest (Compose tests when Android starts) |
+
+## Website
+
+Static website materials live in `index.html`, `support.html`, `privacy.html`,
+`licenses.html`, `zh/` and `site/`. They are designed for GitHub Pages at:
+
+- https://wbs21.github.io/assemview/
+- https://wbs21.github.io/assemview/support.html
+- https://wbs21.github.io/assemview/privacy.html
+- https://wbs21.github.io/assemview/licenses.html
+
+Preview locally with:
+
+```bash
+python3 -m http.server 8080
+```
+
+Then open `http://localhost:8080/`.
 
 ## Build
 
@@ -79,6 +97,9 @@ See [ios/README.md](ios/README.md) for details.
 ## Release
 
 - License: GPL-3.0-only for the app; see `LICENSE`.
+- Support: `https://wbs21.github.io/assemview/support.html`
+- Privacy: `https://wbs21.github.io/assemview/privacy.html`
+- Licenses: `https://wbs21.github.io/assemview/licenses.html`
 - Third-party notices: `THIRD-PARTY-NOTICES.md`.
 - App Store/TestFlight checklist: `docs/APP-STORE.md`.
 - Privacy policy: `docs/PRIVACY.md` / `docs/privacy.html`.

@@ -46,6 +46,7 @@ BUILD_NUMBER=<bundle-version> ./scripts/package-compliance-sources.sh
 The archive includes:
 
 - the complete GPL-3.0-only AssemView source used by the build;
+- the English and Simplified Chinese static website source;
 - the matching OCCT 8.0.2 source snapshot;
 - OCCT LGPL-2.1 and Open CASCADE Exception 1.0 texts;
 - Three.js source and license notices;

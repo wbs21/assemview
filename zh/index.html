@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AssemView — iPhone 与 iPad 上的 STEP 查看与精确 B-Rep 测量</title>
+  <meta name="description" content="AssemView 是一款完全本地运行的 STEP 装配查看器，支持 iPhone 与 iPad 上的精确 B-Rep 距离、角度、边长和面信息测量、剖切、测量历史和 PDF 报告。">
+  <meta name="theme-color" content="#070b12">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AssemView — 看清装配，测出真实尺寸。">
+  <meta property="og:description" content="在设备本地打开 STEP 装配，查看产品结构树，精确测量 B-Rep 几何并导出 PDF 检查报告。">
+  <meta property="og:url" content="https://wbs21.github.io/assemview/zh/">
+  <meta property="og:image" content="https://wbs21.github.io/assemview/site/assets/app-icon.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://wbs21.github.io/assemview/zh/">
+  <link rel="alternate" hreflang="en" href="https://wbs21.github.io/assemview/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://wbs21.github.io/assemview/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://wbs21.github.io/assemview/">
+  <link rel="icon" href="../site/assets/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../site/assets/app-icon.png">
+  <link rel="manifest" href="../site/site.webmanifest">
+  <link rel="stylesheet" href="../site/styles.css">
+  <script src="../site/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="AssemView 首页"><img src="../site/assets/app-icon.svg" alt="" width="38" height="38"><span>AssemView</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">菜单</button>
+      <nav class="nav" id="site-nav" aria-label="主导航">
+        <a href="#features">功能</a>
+        <a href="#workflow">流程</a>
+        <a href="#screenshots">截图</a>
+        <a href="support.html">支持</a>
+        <a href="licenses.html">许可</a>
+        <a class="lang-link" href="../index.html" lang="en">EN</a>
+        <a class="nav-github" href="https://github.com/wbs21/assemview" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero">
+      <div>
+        <p class="eyebrow">iOS 17+ · iPhone 与 iPad</p>
+        <h1>看清装配。<span>测出真实尺寸。</span></h1>
+        <p class="lead">AssemView 在设备本地打开 STEP 装配，保留完整产品结构，并直接测量精确 B-Rep 几何，而不是根据显示网格推算的近似值。</p>
+        <div class="actions">
+          <a class="button button-primary" href="#features">查看功能</a>
+          <a class="button" href="https://github.com/wbs21/assemview" target="_blank" rel="noopener">在 GitHub 查看源码</a>
+        </div>
+        <p class="release-note">App Store 版本准备中 · 基于 GPL-3.0-only 免费开源。</p>
+      </div>
+      <div class="hero-visual" aria-label="AssemView 应用截图">
+        <div class="glow" aria-hidden="true"></div>
+        <div class="device device-tablet"><img src="../docs/screenshots/en-ipad-tree.png" width="2064" height="2752" alt="iPad 上的 AssemView 产品结构树和装配视图。" fetchpriority="high"></div>
+        <div class="device device-phone"><img src="../docs/screenshots/zh-iphone-measure.png" width="1320" height="2868" alt="iPhone 上的 AssemView 精确角度测量。"></div>
+        <div class="hero-card"><small>设备本地测量</small><strong>90.00°</strong></div>
+      </div>
+    </section>
+
+    <section class="trust-strip" aria-label="产品原则">
+      <div class="wrap trust-grid">
+        <div class="trust-item"><strong>100% 本地</strong><span>无需账号，不上传模型</span></div>
+        <div class="trust-item"><strong>OCCT 8.0.2</strong><span>精确 B-Rep 几何</span></div>
+        <div class="trust-item"><strong>iPhone + iPad</strong><span>为移动评审而设计</span></div>
+        <div class="trust-item"><strong>开源</strong><span>GPL-3.0-only</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="features">
+      <div class="section-heading">
+        <h2>为“模型需要答案”的那一刻而做。</h2>
+        <p>不是把网格塞进网页查看器。AssemView 将原生 OCCT 内核、快速 Three.js 视口和专注的评审流程放在一起。</p>
+      </div>
+      <div class="feature-grid">
+        <article class="card card-wide feature-highlight"><span class="card-index">01 / STEP</span><h3>打开真正的 STEP 装配</h3><p>读取 STEP AP203、AP214 和 AP242，保留嵌套产品结构、零件名称、变换和 STEP 颜色。导入的模型始终留在设备上。</p></article>
+        <article class="card"><span class="card-index">02 / 测量</span><h3>测量模型，而不是网格</h3><p>精确 B-Rep 距离、角度、边长和面信息，支持吸附与可拖动测量点。</p></article>
+        <article class="card"><span class="card-index">03 / 上下文</span><h3>保持装配上下文</h3><p>浏览结构树、选择零件、隐藏、隔离或半透明显示，并在不丢失上下文的情况下播放爆炸视图。</p></article>
+        <article class="card"><span class="card-index">04 / 检查</span><h3>剖开细节</h3><p>使用 X、Y、Z 剖切平面，调整偏移、翻转切割方向，并查看剖面轮廓。</p></article>
+        <article class="card"><span class="card-index">05 / 分享</span><h3>把测量变成评审结果</h3><p>将测量命名并保存到当前模型历史，导出带测量表和基础 BOM 的分页 PDF 检查报告。</p></article>
+        <article class="card"><span class="card-index">06 / 隐私</span><h3>从设计上保持本地</h3><p>没有跟踪、分析或广告 SDK。模型、缓存和测量日志只保存在 App 容器内。</p></article>
+      </div>
+    </section>
+
+    <section class="wrap section-tight" id="workflow">
+      <div class="section-heading">
+        <h2>从文件到结论，四步完成。</h2>
+        <p>围绕工程评审真正关心的问题设计：这是什么零件、尺寸是多少、哪里发生了变化？</p>
+      </div>
+      <div class="workflow">
+        <article class="step"><span class="step-num">01</span><h3>打开</h3><p>从“文件”选择 STEP，或直接从其他 App 共享到 AssemView。</p></article>
+        <article class="step"><span class="step-num">02</span><h3>浏览</h3><p>使用产品结构树、选择、可见性、隔离和爆炸控制。</p></article>
+        <article class="step"><span class="step-num">03</span><h3>测量</h3><p>拾取面、边或顶点，在视口中直接读取精确值。</p></article>
+        <article class="step"><span class="step-num">04</span><h3>保存</h3><p>命名结果、建立测量历史，并导出 PDF 评审报告。</p></article>
+      </div>
+    </section>
+
+    <section class="wrap section" id="screenshots">
+      <div class="section-heading">
+        <h2>精度始终贴近模型。</h2>
+        <p>测量结果直接显示在几何所在的位置。保持模型可见，调整测量点，确认后再保存。</p>
+      </div>
+      <div class="gallery">
+        <figure class="gallery-card gallery-main"><img src="../docs/screenshots/en-ipad-tree.png" width="2064" height="2752" alt="iPad 上的 STEP 装配树与精确距离测量。" loading="lazy"><figcaption class="gallery-caption"><strong>装配上下文</strong><span>结构树 + 精确距离</span></figcaption></figure>
+        <div class="gallery-side">
+          <figure class="gallery-card"><img src="../docs/screenshots/zh-iphone-measure.png" width="1320" height="2868" alt="iPhone 上的 AssemView 角度测量模式。" loading="lazy"><figcaption class="gallery-caption"><strong>测量</strong><span>角度</span></figcaption></figure>
+          <figure class="gallery-card"><img src="../docs/screenshots/en-iphone-section.png" width="1320" height="2868" alt="iPhone 上的 AssemView 剖切平面与精确剖面信息。" loading="lazy"><figcaption class="gallery-caption"><strong>剖切</strong><span>轮廓 + 面积</span></figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap band-inner">
+        <div><h2>评审工具不应该拿走你的模型。</h2><p>AssemView 完全在设备本地运行，不需要账号，不上传 STEP 文件，不包含分析 SDK，也不会把测量数据发送到服务器。</p></div>
+        <a class="button" href="privacy.html">阅读隐私政策</a>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="specs-title">
+      <div class="section-heading">
+        <h2 id="specs-title">实际规格。</h2>
+        <p>原生几何内核、移动优先视口和开源分发模式。</p>
+      </div>
+      <div class="spec-grid">
+        <div class="spec"><small>平台</small><strong>iOS 17+</strong><span>iPhone 与 iPad</span></div>
+        <div class="spec"><small>导入</small><strong>STEP AP203 / 214 / 242</strong><span>OCCT 8.0.2 + XCAF</span></div>
+        <div class="spec"><small>测量</small><strong>精确 B-Rep</strong><span>距离、角度、边、面</span></div>
+        <div class="spec"><small>语言</small><strong>7 种语言</strong><span>EN · 简中 · 繁中 · FR · DE · ES · JA</span></div>
+        <div class="spec"><small>评审</small><strong>历史 + PDF</strong><span>测量表与基础 BOM</span></div>
+        <div class="spec"><small>隐私</small><strong>设备本地</strong><span>无账号、无上传</span></div>
+        <div class="spec"><small>许可</small><strong>GPL-3.0-only</strong><span>开源、可审计</span></div>
+        <div class="spec"><small>源码</small><strong>GitHub</strong><span>公开构建与文档</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section-tight">
+      <div class="report-box">
+        <p class="page-kicker">开源</p>
+        <h2>检查测量背后的代码。</h2>
+        <p>AssemView 使用 GPL-3.0-only。源码仓库包含构建脚本、OCCT 合规打包流程、第三方声明以及 GPL 对应源码索引。</p>
+        <div class="actions">
+          <a class="button button-primary" href="https://github.com/wbs21/assemview" target="_blank" rel="noopener">打开代码仓库</a>
+          <a class="button" href="https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md" target="_blank" rel="noopener">GPL 对应源码</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand"><a class="brand" href="index.html"><img src="../site/assets/app-icon.svg" alt="" width="38" height="38"><span>AssemView</span></a><p>为 iPhone 与 iPad 提供本地 STEP 装配评审和精确 B-Rep 测量。</p></div>
+        <div class="footer-col"><strong>产品</strong><a href="#features">功能</a><a href="#screenshots">截图</a><a href="#workflow">流程</a></div>
+        <div class="footer-col"><strong>帮助</strong><a href="support.html">支持</a><a href="privacy.html">隐私</a><a href="licenses.html">许可</a></div>
+        <div class="footer-col"><strong>社区</strong><a href="https://github.com/wbs21/assemview">GitHub</a><a href="https://github.com/wbs21/assemview/issues">问题反馈</a><a href="https://github.com/wbs21/assemview/blob/main/CLA.md">CLA</a></div>
+      </div>
+      <div class="footer-bottom"><p>© <span data-year>2026</span> AssemView contributors。GPL-3.0-only。</p><p>为留在设备上的模型而做。</p></div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -27,6 +27,7 @@ Build:   $BUILD_NUMBER
 
 This archive contains:
 - complete GPL-3.0-only AssemView source and reproducible iOS build scripts;
+- the English and Simplified Chinese static website source;
 - the OCCT $OCCT_VERSION source snapshot used for the build;
 - AssemView GPL, OCCT LGPL-2.1, and exception texts;
 - the Three.js viewer source and npm lockfile.
@@ -45,6 +46,7 @@ tar -czf "$ARCHIVE" \
   --exclude='step' \
   --exclude='core/AssemViewOCCT.xcframework' \
   -C "$ROOT" \
+  .nojekyll 404.html index.html support.html privacy.html licenses.html robots.txt sitemap.xml site zh \
   LICENSE NOTICE README.md CONTRIBUTING.md CLA.md GPL-SOURCE-OFFER.md THIRD-PARTY-NOTICES.md core docs ios scripts third_party viewer OCCT-8_0_2
 
 shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"

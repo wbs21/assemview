@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AssemView 支持</title>
+  <meta name="description" content="AssemView 使用支持：打开 STEP、精确测量、剖切、PDF 导出、隐私和问题反馈。">
+  <meta name="theme-color" content="#070b12">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AssemView 支持">
+  <meta property="og:description" content="打开模型、测量精确几何、导出评审报告和反馈问题的帮助页面。">
+  <meta property="og:url" content="https://wbs21.github.io/assemview/zh/support.html">
+  <meta property="og:image" content="https://wbs21.github.io/assemview/site/assets/app-icon.png">
+  <link rel="canonical" href="https://wbs21.github.io/assemview/zh/support.html">
+  <link rel="alternate" hreflang="en" href="https://wbs21.github.io/assemview/support.html">
+  <link rel="alternate" hreflang="zh-Hans" href="https://wbs21.github.io/assemview/zh/support.html">
+  <link rel="icon" href="../site/assets/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../site/assets/app-icon.png">
+  <link rel="manifest" href="../site/site.webmanifest">
+  <link rel="stylesheet" href="../site/styles.css">
+  <script src="../site/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到正文</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html"><img src="../site/assets/app-icon.svg" alt="" width="38" height="38"><span>AssemView</span></a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">菜单</button>
+      <nav class="nav" id="site-nav" aria-label="主导航">
+        <a href="index.html">产品</a>
+        <a href="support.html" aria-current="page">支持</a>
+        <a href="privacy.html">隐私</a>
+        <a href="licenses.html">许可</a>
+        <a class="lang-link" href="../support.html" lang="en">EN</a>
+        <a class="nav-github" href="https://github.com/wbs21/assemview/issues" target="_blank" rel="noopener">反馈问题 ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="wrap page-hero">
+      <p class="page-kicker">帮助与故障排查</p>
+      <h1>支持你眼前的模型。</h1>
+      <p>打开 STEP 装配、精确测量、剖切、导出 PDF 以及反馈问题所需的帮助。</p>
+    </section>
+
+    <section class="wrap section-tight" aria-label="快速帮助">
+      <div class="quick-grid">
+        <a class="quick-card" href="#open"><strong>打开模型</strong><span>STEP、文件与共享</span></a>
+        <a class="quick-card" href="#measure"><strong>测量</strong><span>距离、角度、边、面</span></a>
+        <a class="quick-card" href="#export"><strong>导出</strong><span>历史、截图与 PDF</span></a>
+        <a class="quick-card" href="#report"><strong>反馈问题</strong><span>提供可复现的信息</span></a>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="faq-title">
+      <div class="section-heading">
+        <h2 id="faq-title">常见问题。</h2>
+        <p>如果没有找到答案，请在 GitHub 提交问题，并附上 App 版本、设备信息和失败操作的描述。</p>
+      </div>
+      <div class="faq-list">
+        <details id="open" open><summary>AssemView 支持哪些文件格式？</summary><p>AssemView 可导入 STEP 文件，包括 AP203、AP214 和 AP242。可以通过“文件”、文档选择器或 iOS“用其他应用打开”将 STEP/STP 文件发送到 AssemView。</p></details>
+        <details><summary>为什么某个零件的颜色与其他 CAD 软件不同？</summary><p>AssemView 会读取并应用 STEP 产品颜色。如果文件通过厂商私有扩展或 STEP 颜色数据无法完整表达的材质模型来保存外观，AssemView 会使用备用颜色显示。</p></details>
+        <details id="measure"><summary>精确测量是如何工作的？</summary><p>测量基于 OCCT 加载的 B-Rep 几何，而不是显示用三角网格。因此，在底层几何精确的情况下，距离、角度、边长和面信息也保持精确。</p></details>
+        <details><summary>如何保存测量结果？</summary><p>选择测量模式，放置并拖动测量点，然后点击测量工具栏中的保存按钮。输入名称后，结果会加入当前模型的测量历史。</p></details>
+        <details><summary>测量历史保存在哪里？</summary><p>测量历史保存在设备上、与当前模型关联，不会上传，也不会跨模型共享。</p></details>
+        <details id="export"><summary>如何导出评审报告？</summary><p>打开测量历史并选择 PDF 导出。报告包含模型和测量上下文、测量表以及基础平面 BOM，随后可通过 iOS 分享面板保存或发送。</p></details>
+        <details><summary>可以导出视口截图吗？</summary><p>可以。使用视口中的相机按钮捕获当前模型视图，包括当前显示状态，并通过 iOS 分享面板分享。</p></details>
+        <details><summary>大型装配如何处理？</summary><p>AssemView 会逐步加载几何，并按文件哈希缓存原生文档与网格。首次打开可能较慢，之后可以复用缓存。在较旧设备上关闭其他占用内存的 App 可能有帮助。</p></details>
+        <details><summary>AssemView 会上传我的模型吗？</summary><p>不会。STEP 文件、缓存、截图和测量历史都保存在本地。AssemView 没有账号系统、分析 SDK 或广告 SDK。</p></details>
+        <details><summary>如何删除本地数据？</summary><p>删除 AssemView App 即可移除其本地缓存和测量数据。通过分享面板明确导出的文件仍保留在你选择的位置。</p></details>
+        <details><summary>支持哪些界面语言？</summary><p>支持英语、简体中文、繁体中文、法语、德语、西班牙语和日语。</p></details>
+      </div>
+    </section>
+
+    <section class="wrap section-tight" id="report">
+      <div class="report-box">
+        <p class="page-kicker">反馈问题</p>
+        <h2>帮助我们复现问题。</h2>
+        <p>请在公开代码仓库提交问题。不要附加保密 STEP 模型；如果必须提供模型，请使用一个仍能复现问题的最小样例。</p>
+        <pre>App 版本 / 构建号：
+iOS 版本：
+设备型号：
+文件格式和大致大小：
+期望结果：
+实际结果：
+复现步骤：
+截图或简短录屏：
+可公开分享的样例模型（可选）：</pre>
+        <div class="actions">
+          <a class="button button-primary" href="https://github.com/wbs21/assemview/issues/new" target="_blank" rel="noopener">提交 GitHub 问题</a>
+          <a class="button" href="https://github.com/wbs21/assemview/issues" target="_blank" rel="noopener">查看现有问题</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="support-scope-title">
+      <div class="section-heading">
+        <h2 id="support-scope-title">发送模型之前。</h2>
+        <p>STEP 文件可能包含专有几何和名称。公开发布前请先检查文件内容。通常一个裁剪或简化后的样例就足以复现几何或测量问题。</p>
+      </div>
+      <div class="quick-grid">
+        <a class="quick-card" href="privacy.html"><strong>隐私政策</strong><span>本地数据如何处理</span></a>
+        <a class="quick-card" href="licenses.html"><strong>开源许可</strong><span>GPL、OCCT 与 Three.js</span></a>
+        <a class="quick-card" href="https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md" target="_blank" rel="noopener"><strong>GPL 对应源码</strong><span>每个构建对应的源码</span></a>
+        <a class="quick-card" href="https://github.com/wbs21/assemview" target="_blank" rel="noopener"><strong>源码仓库</strong><span>代码、发布与文档</span></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand"><a class="brand" href="index.html"><img src="../site/assets/app-icon.svg" alt="" width="38" height="38"><span>AssemView</span></a><p>为 iPhone 与 iPad 提供本地 STEP 装配评审和精确 B-Rep 测量。</p></div>
+        <div class="footer-col"><strong>产品</strong><a href="index.html">概览</a><a href="index.html#features">功能</a><a href="index.html#screenshots">截图</a></div>
+        <div class="footer-col"><strong>帮助</strong><a href="support.html">支持</a><a href="privacy.html">隐私</a><a href="licenses.html">许可</a></div>
+        <div class="footer-col"><strong>社区</strong><a href="https://github.com/wbs21/assemview">GitHub</a><a href="https://github.com/wbs21/assemview/issues">问题反馈</a><a href="https://github.com/wbs21/assemview/blob/main/CLA.md">CLA</a></div>
+      </div>
+      <div class="footer-bottom"><p>© <span data-year>2026</span> AssemView contributors。GPL-3.0-only。</p><p>支持按尽力而为的方式提供。</p></div>
+    </div>
+  </footer>
+</body>
+</html>

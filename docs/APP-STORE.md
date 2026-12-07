@@ -9,6 +9,9 @@
 - License: GPL-3.0-only (app code); OCCT is LGPL-2.1-only with the Open CASCADE Exception 1.0
 - Minimum iOS: 17.0
 - Devices: iPhone and iPad
+- Marketing URL: `https://wbs21.github.io/assemview/`
+- Support URL: `https://wbs21.github.io/assemview/support.html`
+- Privacy URL: `https://wbs21.github.io/assemview/privacy.html`
 
 ## Positioning
 
@@ -40,7 +43,7 @@ AssemView is a free, open-source STEP viewer built for iPhone and iPad.
   and PDF export.
 - Export a paginated PDF inspection report with a measurement table and a basic
   flat BOM.
-- English and Simplified Chinese.
+- English, Simplified Chinese, Traditional Chinese, French, German, Spanish and Japanese.
 
 AssemView runs on-device. No account, no upload, no tracking.
 
@@ -54,7 +57,7 @@ AssemView 是一款面向 iPhone 和 iPad 的免费开源 STEP 查看器。
 - 精确测量 B-Rep 距离、角度、边长、面积、半径和直径。
 - 顶点吸附、边预览，测量结果保留在历史记录中并可导出 PDF。
 - 生成包含测量表格和基础 BOM 的 PDF 检验报告。
-- 支持英文和简体中文。
+- 支持英语、简体中文、繁体中文、法语、德语、西班牙语和日语。
 
 所有处理均在设备本地完成，无需账号、不上传模型、不做跟踪。
 
@@ -65,9 +68,10 @@ STEP, STP, CAD, viewer, assembly, B-Rep, measure, section, PDF, OCCT,
 
 ## Privacy
 
-Privacy policy URL (replace with your GitHub Pages URL before submitting):
+Support and privacy URLs:
 
 ```text
+https://wbs21.github.io/assemview/support.html
 https://wbs21.github.io/assemview/privacy.html
 ```
 
@@ -109,7 +113,7 @@ networking/WebKit primitives and no custom cryptography.
    - XYZ section with offset/flip;
    - inspection PDF and share sheet;
    - basic flat BOM;
-   - English and Simplified Chinese;
+   - English, Simplified Chinese, Traditional Chinese, French, German, Spanish and Japanese;
    - dark appearance and rotation.
 4. Verify the privacy manifest is present and `plutil -lint` passes in the source, archive, and IPA.
 5. Add internal testers and collect crash/performance feedback.

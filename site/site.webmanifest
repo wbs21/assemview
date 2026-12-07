@@ -1,0 +1,23 @@
+{
+  "name": "AssemView",
+  "short_name": "AssemView",
+  "description": "Local STEP assembly viewer with exact B-Rep measurement for iPhone and iPad.",
+  "start_url": "../",
+  "display": "browser",
+  "background_color": "#070b12",
+  "theme_color": "#070b12",
+  "icons": [
+    {
+      "src": "assets/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

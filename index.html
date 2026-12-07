@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AssemView — STEP viewer and exact B-Rep measurement for iPhone and iPad</title>
+  <meta name="description" content="AssemView is a local STEP assembly viewer for iPhone and iPad with exact B-Rep distance, angle, edge and face measurement, sectioning, measurement history and PDF reports.">
+  <meta name="theme-color" content="#070b12">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="AssemView — See the assembly. Measure the truth.">
+  <meta property="og:description" content="Open STEP assemblies locally, inspect the product tree, measure exact B-Rep geometry and export a clean PDF review.">
+  <meta property="og:url" content="https://wbs21.github.io/assemview/">
+  <meta property="og:image" content="https://wbs21.github.io/assemview/site/assets/app-icon.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://wbs21.github.io/assemview/">
+  <link rel="alternate" hreflang="en" href="https://wbs21.github.io/assemview/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://wbs21.github.io/assemview/zh/">
+  <link rel="alternate" hreflang="x-default" href="https://wbs21.github.io/assemview/">
+  <link rel="icon" href="site/assets/app-icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="site/assets/app-icon.png">
+  <link rel="manifest" href="site/site.webmanifest">
+  <link rel="stylesheet" href="site/styles.css">
+  <script src="site/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="AssemView home">
+        <img src="site/assets/app-icon.svg" alt="" width="38" height="38">
+        <span>AssemView</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+      <nav class="nav" id="site-nav" aria-label="Primary navigation">
+        <a href="#features">Features</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="support.html">Support</a>
+        <a href="licenses.html">Licenses</a>
+        <a class="lang-link" href="zh/index.html" lang="zh-Hans">中文</a>
+        <a class="nav-github" href="https://github.com/wbs21/assemview" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="wrap hero">
+      <div>
+        <p class="eyebrow">iOS 17+ · iPhone &amp; iPad</p>
+        <h1>See the assembly.<span>Measure the truth.</span></h1>
+        <p class="lead">AssemView opens STEP assemblies locally, preserves the product structure and measures the exact B-Rep — not an approximation of the display mesh.</p>
+        <div class="actions">
+          <a class="button button-primary" href="#features">Explore the app</a>
+          <a class="button" href="https://github.com/wbs21/assemview" target="_blank" rel="noopener">View source on GitHub</a>
+        </div>
+        <p class="release-note">App Store release in preparation · Free and open source under GPL-3.0-only.</p>
+      </div>
+      <div class="hero-visual" aria-label="AssemView screenshots">
+        <div class="glow" aria-hidden="true"></div>
+        <div class="device device-tablet">
+          <img src="docs/screenshots/en-ipad-tree.png" width="2064" height="2752" alt="AssemView on iPad showing a STEP product tree beside the 3D assembly." fetchpriority="high">
+        </div>
+        <div class="device device-phone">
+          <img src="docs/screenshots/en-iphone-measure.png" width="1320" height="2868" alt="AssemView on iPhone showing an exact 90 degree angle measurement.">
+        </div>
+        <div class="hero-card">
+          <small>Measured on device</small>
+          <strong>90.00°</strong>
+        </div>
+      </div>
+    </section>
+
+    <section class="trust-strip" aria-label="Product principles">
+      <div class="wrap trust-grid">
+        <div class="trust-item"><strong>100% local</strong><span>No account. No upload.</span></div>
+        <div class="trust-item"><strong>OCCT 8.0.2</strong><span>Exact B-Rep geometry.</span></div>
+        <div class="trust-item"><strong>iPhone + iPad</strong><span>Built for mobile review.</span></div>
+        <div class="trust-item"><strong>Open source</strong><span>GPL-3.0-only.</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="features">
+      <div class="section-heading">
+        <h2>Built for the moment a model needs an answer.</h2>
+        <p>Not a web viewer wrapped around a mesh. AssemView combines a native OCCT kernel with a fast Three.js viewport and a focused review workflow.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="card card-wide feature-highlight">
+          <span class="card-index">01 / STEP</span>
+          <h3>Open real STEP assemblies</h3>
+          <p>Read STEP AP203, AP214 and AP242 files with nested product structure, part names, transforms and STEP colors. The imported model stays on your device.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">02 / MEASURE</span>
+          <h3>Measure the model, not the mesh</h3>
+          <p>Exact B-Rep distance, angle, edge length and face information with snapping and draggable measurement points.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">03 / CONTEXT</span>
+          <h3>Keep the assembly together</h3>
+          <p>Navigate the tree, select parts, hide, isolate or ghost components, and animate an exploded view without losing context.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">04 / INSPECT</span>
+          <h3>Cut through the detail</h3>
+          <p>Apply X, Y or Z section planes, adjust the offset, flip the cutting side and inspect the resulting profile.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">05 / SHARE</span>
+          <h3>Turn measurements into a review</h3>
+          <p>Save named measurements to a per-model history and export a paginated PDF inspection report with a measurement table and basic flat BOM.</p>
+        </article>
+        <article class="card">
+          <span class="card-index">06 / PRIVACY</span>
+          <h3>Local by design</h3>
+          <p>No tracking, analytics or advertising SDKs. Models, caches and measurement logs remain inside the app container.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="wrap section-tight" id="workflow">
+      <div class="section-heading">
+        <h2>From file to finding in four steps.</h2>
+        <p>A review workflow designed around the questions engineers actually ask: what is this part, how big is it, and what changed?</p>
+      </div>
+      <div class="workflow">
+        <article class="step"><span class="step-num">01</span><h3>Open</h3><p>Choose a STEP file from Files or open one directly from another app.</p></article>
+        <article class="step"><span class="step-num">02</span><h3>Navigate</h3><p>Use the product tree, selection, visibility, isolate and explode controls.</p></article>
+        <article class="step"><span class="step-num">03</span><h3>Measure</h3><p>Pick faces, edges or vertices and read exact values in the viewport.</p></article>
+        <article class="step"><span class="step-num">04</span><h3>Save</h3><p>Name the result, build a measurement history and export a PDF review.</p></article>
+      </div>
+    </section>
+
+    <section class="wrap section" id="screenshots">
+      <div class="section-heading">
+        <h2>Precision that stays close to the model.</h2>
+        <p>The measurement is drawn where the geometry lives. Keep the model visible, adjust a point and save the result when it is right.</p>
+      </div>
+      <div class="gallery">
+        <figure class="gallery-card gallery-main">
+          <img src="docs/screenshots/en-ipad-tree.png" width="2064" height="2752" alt="STEP assembly tree and exact distance measurement on iPad." loading="lazy">
+          <figcaption class="gallery-caption"><strong>Assembly context</strong><span>Tree + exact distance</span></figcaption>
+        </figure>
+        <div class="gallery-side">
+          <figure class="gallery-card">
+            <img src="docs/screenshots/en-iphone-measure.png" width="1320" height="2868" alt="AssemView angle measurement mode on iPhone." loading="lazy">
+            <figcaption class="gallery-caption"><strong>Measure</strong><span>Angle</span></figcaption>
+          </figure>
+          <figure class="gallery-card">
+            <img src="docs/screenshots/en-iphone-section.png" width="1320" height="2868" alt="AssemView section plane and exact section profile on iPhone." loading="lazy">
+            <figcaption class="gallery-caption"><strong>Section</strong><span>Profile + area</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="band">
+      <div class="wrap band-inner">
+        <div>
+          <h2>A review tool should not need your model.</h2>
+          <p>AssemView runs entirely on-device. It does not require an account, upload a STEP file, include analytics or send measurement data to a server.</p>
+        </div>
+        <a class="button" href="privacy.html">Read the privacy policy</a>
+      </div>
+    </section>
+
+    <section class="wrap section" aria-labelledby="specs-title">
+      <div class="section-heading">
+        <h2 id="specs-title">The practical details.</h2>
+        <p>Built around a native geometry kernel, a mobile-first viewport and an open-source distribution model.</p>
+      </div>
+      <div class="spec-grid">
+        <div class="spec"><small>Platform</small><strong>iOS 17+</strong><span>iPhone and iPad</span></div>
+        <div class="spec"><small>Import</small><strong>STEP AP203 / 214 / 242</strong><span>OCCT 8.0.2 + XCAF</span></div>
+        <div class="spec"><small>Measurement</small><strong>Exact B-Rep</strong><span>Distance, angle, edge, face</span></div>
+        <div class="spec"><small>Languages</small><strong>7 languages</strong><span>EN · 简中 · 繁中 · FR · DE · ES · JA</span></div>
+        <div class="spec"><small>Review</small><strong>History + PDF</strong><span>Measurement table and flat BOM</span></div>
+        <div class="spec"><small>Privacy</small><strong>On-device</strong><span>No account or upload</span></div>
+        <div class="spec"><small>License</small><strong>GPL-3.0-only</strong><span>Open source and auditable</span></div>
+        <div class="spec"><small>Source</small><strong>GitHub</strong><span>Public builds and documentation</span></div>
+      </div>
+    </section>
+
+    <section class="wrap section-tight">
+      <div class="report-box">
+        <p class="page-kicker">Open source</p>
+        <h2>Inspect the code behind the measurement.</h2>
+        <p>AssemView is licensed under GPL-3.0-only. The source repository includes build scripts, the OCCT compliance package workflow, third-party notices and the GPL corresponding-source index.</p>
+        <div class="actions">
+          <a class="button button-primary" href="https://github.com/wbs21/assemview" target="_blank" rel="noopener">Open the repository</a>
+          <a class="button" href="https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md" target="_blank" rel="noopener">GPL source page</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html"><img src="site/assets/app-icon.svg" alt="" width="38" height="38"><span>AssemView</span></a>
+          <p>Local STEP assembly review with exact B-Rep measurement for iPhone and iPad.</p>
+        </div>
+        <div class="footer-col"><strong>Product</strong><a href="#features">Features</a><a href="#screenshots">Screenshots</a><a href="#workflow">Workflow</a></div>
+        <div class="footer-col"><strong>Help</strong><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="licenses.html">Licenses</a></div>
+        <div class="footer-col"><strong>Community</strong><a href="https://github.com/wbs21/assemview" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/wbs21/assemview/issues" target="_blank" rel="noopener">Issues</a><a href="https://github.com/wbs21/assemview/blob/main/CLA.md" target="_blank" rel="noopener">CLA</a></div>
+      </div>
+      <div class="footer-bottom"><p>© <span data-year>2026</span> AssemView contributors. GPL-3.0-only.</p><p>Made for models that stay on the device.</p></div>
+    </div>
+  </footer>
+</body>
+</html>

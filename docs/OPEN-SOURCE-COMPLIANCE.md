@@ -61,6 +61,7 @@ BUILD_NUMBER=202612060001 ./scripts/package-compliance-sources.sh
 The package under `.build/compliance/` contains:
 
 - the complete GPL-3.0-only AssemView source and build scripts;
+- the English and Simplified Chinese static website source;
 - the OCCT 8.0.2 source snapshot used by the build;
 - OCCT LGPL and exception texts;
 - Three.js viewer source and lockfile;

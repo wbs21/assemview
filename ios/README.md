@@ -63,7 +63,7 @@ Or open `AssemView.xcodeproj` after `xcodegen generate` and set your
 - File-level BinXCAF + mesh + edge cache keyed by SHA-256; the 38.8 MB / 101-part test assembly reopens from cache in 1.61 s on iPad mini.
 - Duplicate instances share local geometry and edge data: the 101-part test assembly exports only 31 geometries and reuses 70 instances.
 - Multi-model LRU keeps up to five cached assemblies; edge sidecars are loaded only when measurement mode is requested.
-- English base language; Simplified Chinese follows system/app language.
+- Seven interface languages: English, Simplified Chinese, Traditional Chinese, French, German, Spanish and Japanese.
 
 ## Debug launch arguments
 

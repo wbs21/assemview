@@ -46,6 +46,9 @@ The App Store record is created:
 - Build attached to the 1.0.0 version
 - Upload validation: passed
 - Upload status: `VALID`, `APP_STORE_ELIGIBLE`
+- App Review contact: complete
+- App Review notes: complete
+- IDFA use: no
 
 ## Public URLs
 
@@ -103,12 +106,15 @@ SHA-256:
 
 The archive can optionally be uploaded as a GitHub Release asset for convenience.
 
-## Remaining manual App Store Connect fields
+## Remaining actions
 
-- App Privacy: select **Data Not Collected** (no API is exposed for this field).
-- App Review contact: add the required contact phone number before submission.
-- TestFlight: add internal testers and verify the installed build on iPad and iPhone.
-- Submit for review only after the privacy answer and review contact are complete.
+- App Privacy has been completed in App Store Connect by the account owner.
+- TestFlight currently has no internal beta group or testers. Create an internal
+  group, add the account owner and install build `202612070001` on an iPad and
+  iPhone for final device QA.
+- After TestFlight verification, use App Store Connect to submit version `1.0.0`
+  for review.
 
-All other release settings, build binding, metadata, screenshots, pricing and
-availability have been configured.
+All App Store metadata, review contact, build binding, screenshots, pricing,
+availability, age rating, content rights and export-compliance declarations are
+configured.

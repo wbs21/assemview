@@ -13,6 +13,9 @@ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
 
 The full license text follows.
 
+Source repository: https://github.com/wbs21/assemview
+Corresponding source: https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md
+
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

@@ -527,6 +527,9 @@
 "Third-Party Notices" = "サードパーティ通知";
 "Application License" = "アプリケーションライセンス";
 "Application License (GPL-3.0-only)" = "アプリケーションライセンス (GPL-3.0-only)";
+"Contributor License Agreement" = "コントリビューターライセンス契約";
+"GPL Corresponding Source" = "GPL 対応ソースコード";
+"AssemView Source Code" = "AssemView ソースコード";
 "OCCT License (LGPL-2.1)" = "OCCTライセンス (LGPL-2.1)";
 "OCCT LGPL Exception" = "OCCT LGPL例外";
 "Three.js License" = "Three.jsライセンス";

@@ -76,6 +76,9 @@ struct AboutView: View {
                 }
 
                 Section("Source Projects") {
+                    Link("AssemView Source Code", destination: URL(string: "https://github.com/wbs21/assemview")!)
+                    Link("GPL Corresponding Source", destination: URL(string: "https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md")!)
+                    Link("Contributor License Agreement", destination: URL(string: "https://github.com/wbs21/assemview/blob/main/CLA.md")!)
                     Link("Open CASCADE Technology", destination: URL(string: "https://dev.opencascade.org/")!)
                     Link("Three.js", destination: URL(string: "https://threejs.org/")!)
                 }

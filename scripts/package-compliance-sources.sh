@@ -45,7 +45,7 @@ tar -czf "$ARCHIVE" \
   --exclude='step' \
   --exclude='core/AssemViewOCCT.xcframework' \
   -C "$ROOT" \
-  LICENSE NOTICE README.md CONTRIBUTING.md THIRD-PARTY-NOTICES.md core docs ios scripts third_party viewer OCCT-8_0_2
+  LICENSE NOTICE README.md CONTRIBUTING.md CLA.md GPL-SOURCE-OFFER.md THIRD-PARTY-NOTICES.md core docs ios scripts third_party viewer OCCT-8_0_2
 
 shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"
 

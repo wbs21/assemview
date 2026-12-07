@@ -7,9 +7,12 @@ separate commercial or distribution terms, external code contributions require
 a signed Contributor License Agreement or copyright assignment. A Developer
 Certificate of Origin is not sufficient for this dual-licensing model.
 
-Until the CLA process is published, please open an issue before preparing a pull
-request and do not submit code intended for merge without prior written
-agreement from the maintainers.
+Before preparing code for merge, complete and sign [CLA.md](CLA.md). Do not
+include personal information in a public issue; open an issue titled
+`CLA Request` and the maintainer will provide a private signing channel.
+
+The current CLA is available at:
+https://github.com/wbs21/assemview/blob/main/CLA.md
 
 Contributors must ensure that submitted code is original or comes from a source
 whose license is compatible with GPL-3.0-only and the project's distribution

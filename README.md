@@ -84,6 +84,7 @@ See [ios/README.md](ios/README.md) for details.
 - Privacy policy: `docs/PRIVACY.md` / `docs/privacy.html`.
 - Screenshots: run `./scripts/capture-screenshots.sh` (output in `docs/screenshots/`).
 - Open-source/relinking package: run `./scripts/package-compliance-sources.sh`; see [compliance notes](docs/OPEN-SOURCE-COMPLIANCE.md).
-- Contribution/licensing policy: `CONTRIBUTING.md`.
+- Contribution/licensing policy: `CONTRIBUTING.md`; signed [CLA](CLA.md) required before merge.
+- Stable GPL corresponding-source page: https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md
 - Privacy manifest: `ios/AssemView/Resources/PrivacyInfo.xcprivacy`.
 - Archive build: `DEVELOPMENT_TEAM=... ./scripts/archive-ios.sh`.

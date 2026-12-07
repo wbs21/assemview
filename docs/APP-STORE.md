@@ -68,7 +68,7 @@ STEP, STP, CAD, viewer, assembly, B-Rep, measure, section, PDF, OCCT,
 Privacy policy URL (replace with your GitHub Pages URL before submitting):
 
 ```text
-https://<your-org>.github.io/AssemView/privacy.html
+https://wbs21.github.io/assemview/privacy.html
 ```
 
 The policy source is `docs/PRIVACY.md` and `docs/privacy.html`.
@@ -91,9 +91,10 @@ networking/WebKit primitives and no custom cryptography.
 ## GPL source and App Store distribution
 
 - Repository source is GPL-3.0-only.
-- Every uploaded build must have a published, matching source package at a stable URL.
+- Stable GPL corresponding-source URL: https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md
+- Every uploaded build must have a matching, immutable source package linked from that page.
 - The copyright holder may distribute the App Store binary under separate terms while keeping the repository under GPL-3.0-only.
-- External contributions require a CLA or copyright assignment that preserves those relicensing rights.
+- External contributions require the signed CLA at https://github.com/wbs21/assemview/blob/main/CLA.md.
 - Confirm the final distribution strategy with counsel before the first public upload.
 
 ## TestFlight checklist
@@ -112,8 +113,9 @@ networking/WebKit primitives and no custom cryptography.
    - dark appearance and rotation.
 4. Verify the privacy manifest is present and `plutil -lint` passes in the source, archive, and IPA.
 5. Add internal testers and collect crash/performance feedback.
-6. Publish the matching GPL source/relinking package from `./scripts/package-compliance-sources.sh` and record its stable URL in App Store Connect.
-7. Confirm the CLA/relicensing process is in place before accepting external contributions.
+6. Publish the matching GPL source/relinking package from `./scripts/package-compliance-sources.sh` to an immutable GitHub Release and add it to `GPL-SOURCE-OFFER.md`.
+7. Record the stable GPL source page in App Store Connect: `https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md`.
+8. Verify the CLA/relicensing process before accepting external contributions.
 
 ## Screenshots
 

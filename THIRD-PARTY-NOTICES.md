@@ -2,6 +2,9 @@
 
 AssemView is licensed under GPL-3.0-only. It also uses the following third-party components.
 
+AssemView source: https://github.com/wbs21/assemview
+GPL corresponding source: https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md
+
 ## Open CASCADE Technology (OCCT) 8.0.2
 
 - Project: https://dev.opencascade.org/

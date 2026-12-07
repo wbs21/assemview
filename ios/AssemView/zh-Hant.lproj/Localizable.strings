@@ -523,6 +523,9 @@
 "Third-Party Notices" = "第三方聲明";
 "Application License" = "應用程式授權條款";
 "Application License (GPL-3.0-only)" = "應用程式授權條款（GPL-3.0-only）";
+"Contributor License Agreement" = "貢獻者授權協議";
+"GPL Corresponding Source" = "GPL 對應原始碼";
+"AssemView Source Code" = "AssemView 原始碼";
 "OCCT License (LGPL-2.1)" = "OCCT 授權條款（LGPL-2.1）";
 "OCCT LGPL Exception" = "OCCT LGPL 例外";
 "Three.js License" = "Three.js 授權條款";

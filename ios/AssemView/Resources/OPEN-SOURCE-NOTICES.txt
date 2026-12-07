@@ -3,6 +3,8 @@ AssemView third-party notices
 AssemView
 - License: GPL-3.0-only
 - The full GPL-3.0-only text is bundled as ASSEMVIEW-LICENSE.txt.
+- Source repository: https://github.com/wbs21/assemview
+- GPL corresponding source: https://github.com/wbs21/assemview/blob/main/GPL-SOURCE-OFFER.md
 
 Open CASCADE Technology (OCCT) 8.0.2
 - Project: https://dev.opencascade.org/

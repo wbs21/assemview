@@ -523,6 +523,9 @@
 "Third-Party Notices" = "第三方声明";
 "Application License" = "应用许可证";
 "Application License (GPL-3.0-only)" = "应用许可证（GPL-3.0-only）";
+"Contributor License Agreement" = "贡献者许可协议";
+"GPL Corresponding Source" = "GPL 对应源码";
+"AssemView Source Code" = "AssemView 源代码";
 "OCCT License (LGPL-2.1)" = "OCCT 许可证（LGPL-2.1）";
 "OCCT LGPL Exception" = "OCCT LGPL 例外";
 "Three.js License" = "Three.js 许可证";

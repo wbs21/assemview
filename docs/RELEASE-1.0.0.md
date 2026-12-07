@@ -17,9 +17,10 @@ uploaded and accepted as `VALID`.
 - App Store version ID: `df8e20c3-37eb-49ae-8efc-eb1e7768f7d6`
 - Superseded build: `202612070001` (`VALID`) — edge-picking regression found during testing
 - Current build: `202612070002` — includes corrected LineSegments edge-index mapping and denser curved-edge sampling
-- Build resource ID: pending upload
-- Upload delivery UUID: pending upload
-- Build processing state: pending upload
+- Build resource ID: `a48f5b6b-7b8e-4bb5-b421-c77c6c044a12`
+- Upload delivery UUID: `a48f5b6b-7b8e-4bb5-b421-c77c6c044a12`
+- Build processing state: `VALID`, `APP_STORE_ELIGIBLE`
+- IPA SHA-256: `a3bf68aa142af8ab0e8d5ae35bead3a7f5aaae2af2d76dd78728985576b0d22e`
 
 ## App Store Connect record
 
